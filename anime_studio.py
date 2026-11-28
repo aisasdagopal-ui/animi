@@ -75,7 +75,7 @@ def retry(fn, tries=4, base=6):
         try:
             return fn()
         except Exception as e:  # noqa: BLE001
-            if i == tries - 1 or "404" in str(e)[:20] or "NOT_FOUND" in str(e)[:30]:
+            if i == tries - 1 or str(e)[:20].strip()[:3] in ("400", "404") or "NOT_FOUND" in str(e)[:30] or "INVALID_ARG" in str(e)[:30]:
                 raise  # model not found: retrying will not help
             wait = base * (2 ** i)
             log(f"  ! {str(e)[:150]}  -> retry {i + 1}/{tries - 1} in {wait}s")
@@ -257,6 +257,69 @@ def read_wav(path: Path):
     return x, sr
 
 
+def _find_audio(obj):
+    """Walk an API response and return (bytes, mime) of the first base64 audio blob."""
+    import base64
+    if isinstance(obj, dict):
+        d = obj.get("data")
+        if isinstance(d, str) and len(d) > 200:
+            mime = str(obj.get("mime_type") or obj.get("mimeType") or "")
+            if not mime or "audio" in mime or "wav" in mime or "pcm" in mime or "L16" in mime:
+                try:
+                    return base64.b64decode(d), mime
+                except Exception:  # noqa: BLE001
+                    pass
+        for v in obj.values():
+            r = _find_audio(v)
+            if r:
+                return r
+    elif isinstance(obj, list):
+        for v in obj:
+            r = _find_audio(v)
+            if r:
+                return r
+    return None
+
+
+def _decode_audio(raw: bytes, mime: str):
+    import io
+    if raw[:4] == b"RIFF":
+        with wave.open(io.BytesIO(raw), "rb") as w:
+            sr, ch = w.getframerate(), w.getnchannels()
+            pcm = w.readframes(w.getnframes())
+        x = np.frombuffer(pcm, "<i2").astype(np.float32) / 32768.0
+        if ch > 1:
+            x = x.reshape(-1, ch).mean(1)
+        return x, sr
+    m = re.search(r"rate=(\d+)", mime or "")
+    sr = int(m.group(1)) if m else 24000
+    return np.frombuffer(raw, "<i2").astype(np.float32) / 32768.0, sr
+
+
+def tts_interactions(model: str, text: str, style: str, voice: str):
+    """Gemini 3.8 TTS: Interactions REST API (verbatim text + style annotation + voice)."""
+    body = {
+        "model": model,
+        "input": [{"type": "user_input", "content": [{
+            "type": "text", "text": text,
+            "annotations": [{"type": "speech_metadata", "style": style}],
+        }]}],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": voice}]},
+    }
+    r = requests.post(
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
+        headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"], "Content-Type": "application/json"},
+        json=body, timeout=300,
+    )
+    if r.status_code != 200:
+        raise RuntimeError(f"{r.status_code} {r.text[:300]}")
+    found = _find_audio(r.json())
+    if not found:
+        raise RuntimeError("no audio in response: " + r.text[:300])
+    return _decode_audio(*found)
+
+
 def make_voice(story: dict, lang: str, out_wav: Path):
     from google.genai import types
 
@@ -264,7 +327,15 @@ def make_voice(story: dict, lang: str, out_wav: Path):
     prompt = CFG["tts_style"][lang] + "\n\n" + text
     voice = CFG["voices"][lang]
     last = None
+    style = CFG["tts_style"][lang].rstrip(": ")
     for model in CFG["models"]["tts"]:
+        try:
+            x, sr = retry(lambda: tts_interactions(model, text, style, voice), tries=2, base=10)
+            write_wav(out_wav, x, sr)
+            return
+        except Exception as e:  # noqa: BLE001
+            last = e
+            log(f"  tts (interactions) {model} failed: {str(e)[:200]}")
         try:
             resp = retry(
                 lambda: gemini().models.generate_content(
