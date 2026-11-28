@@ -1,0 +1,95 @@
+name: ink-wash-anime
+
+on:
+  schedule:
+    - cron: "30 3 * * *"        # every day 09:00 India time (03:30 UTC)
+  workflow_dispatch:
+    inputs:
+      demo:
+        description: "Demo mode (no Gemini, no upload) - tests the renderer"
+        type: boolean
+        default: false
+      upload:
+        description: "Upload to YouTube after rendering"
+        type: boolean
+        default: false
+      privacy:
+        description: "YouTube privacy for this run"
+        type: choice
+        options: [private, unlisted, public]
+        default: private
+      lang:
+        description: "Language (auto = alternate English/Hindi)"
+        type: choice
+        options: [auto, en, hi]
+        default: auto
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ink-wash-anime
+  cancel-in-progress: false
+
+jobs:
+  episode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: System packages (ffmpeg, Hindi font, text shaping)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg libraqm0 fonts-noto-core fonts-freefont-ttf
+
+      - name: Python packages
+        run: pip install -r requirements.txt
+
+      - name: Restore picture cache
+        uses: actions/cache@v4
+        with:
+          path: cache/images
+          key: images-${{ github.run_id }}
+          restore-keys: images-
+
+      - name: Make episode
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID || secrets.YOUTUBE_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET || secrets.YOUTUBE_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN || secrets.YOUTUBE_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ github.event.inputs.privacy || vars.YT_PRIVACY || 'private' }}
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.demo }}" = "true" ]; then ARGS="--demo"; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.upload }}" != "true" ]; then ARGS="$ARGS --no-upload"; fi
+          LANG_IN="${{ github.event.inputs.lang }}"
+          if [ -n "$LANG_IN" ] && [ "$LANG_IN" != "auto" ]; then ARGS="$ARGS --lang $LANG_IN"; fi
+          python anime_studio.py $ARGS
+
+      - name: Keep video, thumbnail and story file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: episode
+          path: |
+            output/*.mp4
+            output/*_thumb.jpg
+            output/*.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Save episode counter
+        if: success() && github.event.inputs.demo != 'true'
+        run: |
+          git config user.name "ink-studio-bot"
+          git config user.email "ink-studio-bot@users.noreply.github.com"
+          git add data/state.json
+          git diff --cached --quiet || (git commit -m "Update episode counter" && git push)
