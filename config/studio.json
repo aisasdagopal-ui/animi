@@ -1,30 +1,29 @@
 {
-  "channel_name": "Finance from Day One",
+  "channel_name": "Money Plot Twist",
   "character_name": "Haru",
   "languages": [
-    "en",
-    "hi"
+    "en"
   ],
-  "currency_note": "Use Indian rupees (₹) and everyday Indian situations (chai stall, kirana shop, salary day, festival spending, monthly saving).",
+  "currency_note": "Audience: adults in the United States. Use US dollars ($) and everyday American situations (rent, paycheck, credit card, student loans, 401(k), car payment, online shopping, text and phone scams).",
   "topics": [
-    "pay yourself first: save before you spend",
-    "emergency fund: why 3 to 6 months of expenses matters",
-    "compound growth: small amounts growing slowly over many years",
-    "inflation: why money sitting idle loses buying power",
-    "needs versus wants and the 50/30/20 budget idea",
-    "lifestyle creep: when income grows but savings do not",
-    "good debt versus bad debt, and how interest grows against you",
-    "credit card minimum payment trap",
-    "do not put all eggs in one basket: diversification",
-    "investing regularly every month instead of waiting for the perfect time",
-    "scams and get-rich-quick promises: how to stay safe",
-    "insurance: protecting savings from one bad event",
-    "the rule of 72: how long money takes to double",
-    "start early: why time matters more than amount",
-    "tracking spending: small leaks sink big ships",
-    "setting a money goal and a deadline"
+    "the fake bank-fraud text that makes smart people hand over their accounts in minutes",
+    "AI voice-clone calls: how scammers fake a family member asking for emergency money",
+    "the 'you owe the IRS' call and why real tax agencies never demand gift cards or crypto",
+    "fake job offers that ask you to deposit a check and send money back",
+    "why a high-yield 'guaranteed' investment is the loudest red flag in money",
+    "the hidden fee costs that quietly eat a 401(k) over thirty years",
+    "buy now pay later: how small installments hide a big total",
+    "the credit card minimum payment trap in real numbers",
+    "romance and crypto scams: how 'pig butchering' builds trust before taking everything",
+    "subscription traps: how free trials turn into yearly charges",
+    "why checking your credit report can protect you from identity theft",
+    "the used-car and rental-deposit scams that target people who are in a hurry",
+    "why 'inflation' hurts savings accounts that pay nothing",
+    "marketplace scams: overpayment, fake shipping labels and payment-app tricks",
+    "what actually happens to your money if your bank fails and what deposit insurance covers",
+    "student-loan relief scams that charge fees for things that are free"
   ],
-  "target_seconds": 45,
+  "target_seconds": 52,
   "max_seconds": 58,
   "words_per_second": {
     "en": 2.4,
@@ -66,11 +65,11 @@
     "hi": "Kore"
   },
   "tts_style": {
-    "en": "Read this as a calm, friendly young storyteller. Leave a clear pause between paragraphs:",
-    "hi": "Read this in Hindi as a calm, friendly young storyteller. Leave a clear pause between paragraphs:"
+    "en": "Read this like a gripping true-story podcast host: tense and intriguing, a little quieter and slower during the suspense, then clear and confident at the takeaway. Leave a short pause between paragraphs:",
+    "hi": "Read this in Hindi like a gripping true-story podcast host: tense and intriguing, with clear pauses between paragraphs:"
   },
-  "style_prompt": "Traditional East Asian ink-wash painting (sumi-e) blended with soft watercolor on rice paper, delicate brush lines, muted palette with warm gold and one small vermilion accent, hand-painted look, no people. Layered depth: a detailed foreground, a middle ground and a hazy far background, with a flat open ground area across the lower third.",
-  "max_ai_images": 6,
+  "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American everyday setting, no people. Layered depth: a detailed foreground, a middle ground and a hazy far background, with a flat open ground area across the lower third.",
+  "max_ai_images": 10,
   "image_sources": {
     "pexels": true,
     "met": true
@@ -81,14 +80,75 @@
     "duck": 0.6
   },
   "youtube": {
-    "privacy": "private",
+    "privacy": "public",
     "category_id": "27",
     "made_for_kids": false,
     "contains_synthetic_media": false,
     "extra_tags": [
       "Shorts",
-      "finance",
-      "moneytips"
+      "personal finance",
+      "money tips",
+      "scam alert",
+      "fraud awareness",
+      "financial literacy",
+      "finance news",
+      "money news",
+      "consumer protection",
+      "scam prevention"
+    ],
+    "hashtags": [
+      "Shorts",
+      "PersonalFinance",
+      "ScamAlert",
+      "MoneyTips",
+      "FinanceNews"
+    ]
+  },
+  "currency": "usd",
+  "news": {
+    "max_age_days": 4,
+    "max_headlines": 40,
+    "feeds": [
+      [
+        "FTC Consumer Protection",
+        "https://www.ftc.gov/feeds/press-release-consumer-protection.xml"
+      ],
+      [
+        "CNBC Personal Finance",
+        "https://www.cnbc.com/id/21324812/device/rss/rss.html"
+      ],
+      [
+        "CNBC Finance",
+        "https://www.cnbc.com/id/10000664/device/rss/rss.html"
+      ],
+      [
+        "MarketWatch",
+        "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+      ],
+      [
+        "Yahoo Finance",
+        "https://finance.yahoo.com/news/rssindex"
+      ],
+      [
+        "CFPB",
+        "https://www.consumerfinance.gov/about-us/newsroom/feed/"
+      ],
+      [
+        "SEC",
+        "https://www.sec.gov/news/pressreleases.rss"
+      ],
+      [
+        "Krebs on Security",
+        "https://krebsonsecurity.com/feed/"
+      ],
+      [
+        "BBC Business",
+        "https://feeds.bbci.co.uk/news/business/rss.xml"
+      ],
+      [
+        "NPR Business",
+        "https://feeds.npr.org/1006/rss.xml"
+      ]
     ]
   }
 }
