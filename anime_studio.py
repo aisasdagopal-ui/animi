@@ -512,7 +512,7 @@ def make_voice(story: dict, lang: str, out_wav: Path):
     voice = CFG["voices"][lang]
     last = None
     style = CFG["tts_style"][lang].rstrip(": ")
-    for model in CFG["models"]["tts"]:
+    for model in model_list("tts", "tts"):
         try:
             x, sr = retry(lambda: tts_interactions(model, text, style, voice), tries=2, base=10)
             write_wav(out_wav, x, sr)
@@ -692,11 +692,36 @@ def cache_path(kind: str, key: str) -> Path:
     return CACHE_DIR / f"{kind}_{hashlib.sha1(key.encode()).hexdigest()[:16]}.jpg"
 
 
+_DISCOVERED: dict = {}
+
+
+def discover_models(word: str) -> list[str]:
+    """Ask the Gemini API which models this key can really use (names change often)."""
+    if word not in _DISCOVERED:
+        found = []
+        try:
+            for m in gemini().models.list():
+                name = (getattr(m, "name", "") or "").replace("models/", "")
+                acts = getattr(m, "supported_actions", None) or []
+                if word in name and "imagen" not in name and (not acts or "generateContent" in acts):
+                    found.append(name)
+        except Exception as e:  # noqa: BLE001
+            log(f"  could not list models: {str(e)[:100]}")
+        _DISCOVERED[word] = sorted(found, reverse=True)
+        log(f"  available '{word}' models: {', '.join(_DISCOVERED[word][:8]) or 'none found'}")
+    return _DISCOVERED[word]
+
+
+def model_list(kind: str, word: str) -> list[str]:
+    base = list(CFG["models"][kind])
+    return base + [m for m in discover_models(word) if m not in base]
+
+
 def fetch_ai(prompt: str):
     from google.genai import types
 
     full = f"{CFG['style_prompt']} {prompt}. Vertical 9:16 composition, no text, no letters, no watermark."
-    for model in CFG["models"]["image"]:
+    for model in model_list("image", "image"):
         for mods in (["IMAGE"], ["TEXT", "IMAGE"]):
             try:
                 try:
@@ -733,16 +758,46 @@ def fetch_pexels(query: str, seed: int):
     return img.content, f"Photo by {p.get('photographer', 'Pexels')} on Pexels ({p.get('url', '')})"
 
 
-def fetch_met(query: str, seed: int):
-    base = "https://collectionapi.metmuseum.org/public/collection/v1"
-    r = requests.get(f"{base}/search", params={"q": query, "hasImages": "true", "isPublicDomain": "true", "departmentId": 6}, timeout=30)
+MET_SEARCH = "https://collectionapi.metmuseum.org/public/collection/v1.1/search"  # v1/search was retired on 2026-10-01 (HTTP 410)
+MET_OBJECT = ["https://collectionapi.metmuseum.org/public/collection/v1/objects", "https://collectionapi.metmuseum.org/public/collection/v1.1/objects"]
+MET_GENERIC = ["landscape mountains", "river landscape", "bamboo", "pine trees", "village landscape", "waterfall"]
+
+
+def _met_ids(query: str) -> list:
+    r = requests.get(MET_SEARCH, params={"q": query, "hasImages": "true", "isPublicDomain": "true", "departmentId": 6, "limit": 20, "offset": 0}, timeout=30)
     r.raise_for_status()
-    ids = (r.json().get("objectIDs") or [])[:12]
+    j = r.json()
+    ids = j.get("objectIDs") or []
+    if not ids:  # tolerate a paged response shape
+        for key in ("results", "items", "objects"):
+            if j.get(key):
+                ids = [x if isinstance(x, int) else (x or {}).get("objectID") for x in j[key]]
+                break
+    return [i for i in ids if i][:12]
+
+
+def _met_object(oid) -> dict:
+    last = None
+    for base in MET_OBJECT:
+        try:
+            r = requests.get(f"{base}/{oid}", timeout=30)
+            r.raise_for_status()
+            return r.json()
+        except Exception as e:  # noqa: BLE001
+            last = e
+    raise last
+
+
+def fetch_met(query: str, seed: int):
+    """Public-domain ink / landscape art from the Met (an art museum: only suits nature scenes)."""
+    ids = _met_ids(query)
+    if not ids:
+        ids = _met_ids(MET_GENERIC[seed % len(MET_GENERIC)])
     if not ids:
         return None
     order = ids[seed % len(ids):] + ids[: seed % len(ids)]
     for oid in order[:6]:
-        o = requests.get(f"{base}/objects/{oid}", timeout=30).json()
+        o = _met_object(oid)
         url = o.get("primaryImage")
         if not url or not o.get("isPublicDomain"):
             continue
@@ -841,6 +896,77 @@ def procedural_landscape(seed: int, w: int, h: int) -> np.ndarray:
     return (out.astype(np.float32) * paper_texture(w, h, seed) * PAPER * 1.04).clip(0, 255).astype(np.uint8)
 
 
+URBAN_WORDS = ("city", "street", "bank", "office", "plaza", "mall", "subway", "rooftop", "pharmacy", "downtown", "station", "gas", "highway", "store", "shop", "market", "lobby", "cubicle", "diner", "bus", "airport", "parking")
+HOME_WORDS = ("suburb", "house", "porch", "driveway", "home", "living", "apartment", "kitchen", "room", "neighborhood", "neighbourhood", "yard", "garage", "bedroom")
+
+
+def scene_kind(sc: dict) -> str:
+    txt = (sc.get("stock_query", "") + " " + " ".join(sc.get("keywords", []))).lower()
+    if any(w in txt for w in HOME_WORDS):
+        return "suburb"
+    if any(w in txt for w in URBAN_WORDS):
+        return "city"
+    return "nature"
+
+
+def procedural_town(kind: str, seed: int, w: int, h: int) -> np.ndarray:
+    """Offline fallback for modern scenes: ink-wash city skyline or suburban street at dusk."""
+    r = np.random.default_rng(seed)
+    yy = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    top = np.array([0.66, 0.72, 0.80], np.float32) if r.random() < 0.5 else np.array([0.52, 0.56, 0.70], np.float32)
+    bot = np.array([0.80, 0.90, 0.96], np.float32)
+    img = ((top * (1 - yy) + bot * yy)[:, None, :] * np.ones((1, w, 1), np.float32)).reshape(h, w, 3)
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
+    sx, sy, sr = r.uniform(0.2, 0.8) * w, r.uniform(0.15, 0.3) * h, 0.08 * w
+    a = np.clip((sr - np.sqrt((X - sx) ** 2 + (Y - sy) ** 2)) / 3.0 + 0.5, 0, 1)[..., None]
+    img = img * (1 - 0.9 * a) + np.array([0.28, 0.30, 0.80], np.float32) * 0.9 * a
+    out = np.clip(img * 255, 0, 255).astype(np.uint8)
+    ground = h * 0.80
+    for k in range(3):
+        base = int(h * (0.62 + 0.065 * k))
+        shade = int(150 - 38 * k)
+        x = -int(r.integers(0, 60))
+        while x < w:
+            if kind == "city":
+                bw = int(r.uniform(0.06, 0.14) * w)
+                bh = int(r.uniform(0.10, 0.34 - 0.06 * k) * h)
+                cv2.rectangle(out, (x, base - bh), (x + bw, base + 4), (shade, shade + 2, shade - 4), -1)
+                cv2.rectangle(out, (x, base - bh), (x + bw, base + 4), (60, 60, 64), 2, cv2.LINE_AA)
+                if k == 2 or r.random() < 0.4:
+                    for wy in range(base - bh + 14, base - 12, 26):
+                        for wx in range(x + 10, x + bw - 14, 22):
+                            if r.random() < 0.38:
+                                cv2.rectangle(out, (wx, wy), (wx + 9, wy + 13), (110, 200, 245), -1)
+            else:
+                bw = int(r.uniform(0.14, 0.24) * w)
+                bh = int(r.uniform(0.05, 0.09) * h)
+                roof = int(bh * 0.7)
+                cv2.rectangle(out, (x, base - bh), (x + bw, base + 4), (min(255, shade + 40), min(255, shade + 46), min(255, shade + 50)), -1)
+                cv2.polylines(out, [np.array([(x - 10, base - bh), (x + bw // 2, base - bh - roof), (x + bw + 10, base - bh)], np.int32)], True, (60, 60, 64), 2, cv2.LINE_AA)
+                cv2.fillPoly(out, [np.array([(x - 10, base - bh), (x + bw // 2, base - bh - roof), (x + bw + 10, base - bh)], np.int32)], (74 + 10 * k, 84 + 10 * k, 150 + 10 * k))
+                cv2.rectangle(out, (x, base - bh), (x + bw, base + 4), (60, 60, 64), 2, cv2.LINE_AA)
+                for wx in (x + bw // 5, x + bw * 3 // 5):
+                    cv2.rectangle(out, (wx, base - bh + 14), (wx + bw // 5, base - bh + 14 + bh // 3), (110, 200, 245) if r.random() < 0.6 else (190, 200, 205), -1)
+                if r.random() < 0.5:  # tree
+                    tx = x + bw + int(r.integers(10, 30))
+                    cv2.line(out, (tx, base), (tx, base - 36), (50, 60, 70), 4, cv2.LINE_AA)
+                    cv2.circle(out, (tx, base - 52), int(r.integers(22, 34)), (84, 130, 96), -1, cv2.LINE_AA)
+            x += bw + int(r.integers(2, 26))
+        mist_y = base + h * 0.03
+        m = np.exp(-(((np.arange(h, dtype=np.float32) - mist_y) / (h * 0.05)) ** 2))[:, None, None] * 0.6
+        out = np.clip(out.astype(np.float32) * (1 - m) + bot * 255 * m, 0, 255).astype(np.uint8)
+    cv2.rectangle(out, (0, int(ground)), (w, h), (118, 124, 128), -1)  # road
+    cv2.rectangle(out, (0, int(ground)), (w, int(ground) + 6), (70, 72, 76), -1)
+    for lx in range(int(w * 0.12), w, int(w * 0.34)):  # street lamps with glow
+        cv2.line(out, (lx, int(ground)), (lx, int(h * 0.60)), (50, 52, 56), 6, cv2.LINE_AA)
+        ov = out.copy()
+        cv2.circle(ov, (lx, int(h * 0.60)), 70, (130, 210, 250), -1, cv2.LINE_AA)
+        out = cv2.addWeighted(ov, 0.28, out, 0.72, 0)
+        cv2.circle(out, (lx, int(h * 0.60)), 11, (190, 235, 255), -1, cv2.LINE_AA)
+    out = cv2.GaussianBlur(out, (0, 0), 1.3)
+    return (out.astype(np.float32) * paper_texture(w, h, seed) * PAPER * 1.04).clip(0, 255).astype(np.uint8)
+
+
 def fit_cover(img: np.ndarray, min_w: int, min_h: int) -> np.ndarray:
     h, w = img.shape[:2]
     s = max(min_w / w, min_h / h)
@@ -853,11 +979,13 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
     rng = random.Random(seed)
     ai_idx = set(np.linspace(0, n - 1, min(CFG["max_ai_images"], n)).round().astype(int).tolist()) if have_gemini else set()
     ai_ok = have_gemini
+    ai_fails = 0
     credits: list[str] = []
     bgs = []
     for i, sc in enumerate(scenes):
         img = None
         src = "procedural"
+        kind = scene_kind(sc)
         if not demo:
             a = find_asset(sc["keywords"])
             if a is not None:
@@ -873,10 +1001,14 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
                         if img is not None:
                             cv2.imwrite(str(cp), img, [cv2.IMWRITE_JPEG_QUALITY, 92])
                     else:
-                        ai_ok = False  # quota or model problem: stop wasting calls
+                        ai_fails += 1
+                        if ai_fails >= 2:
+                            ai_ok = False  # quota or model problem: stop wasting calls
             for provider in ("pexels", "met"):
                 if img is not None or not CFG["image_sources"].get(provider):
                     continue
+                if provider == "met" and kind != "nature":
+                    continue  # an art museum has no American streets: use the drawn town instead
                 cp = cache_path(provider, sc["stock_query"] + str(seed % 5))
                 meta_p = cp.with_suffix(".txt")
                 try:
@@ -900,7 +1032,10 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
                 if a is not None:
                     img, src = cv2.imread(str(a)), "asset"
         if img is None:
-            img, src = procedural_landscape(seed * 31 + i, int(W * 1.4), int(H * 1.4)), "procedural"
+            if kind != "nature" and not demo:
+                img, src = procedural_town(kind, seed * 31 + i, int(W * 1.4), int(H * 1.4)), f"procedural {kind}"
+            else:
+                img, src = procedural_landscape(seed * 31 + i, int(W * 1.4), int(H * 1.4)), "procedural"
         log(f"  scene {i + 1}: picture from {src}")
         bgs.append(fit_cover(img, int(W * 1.3), int(H * 1.3)))
     return bgs, [c for c in dict.fromkeys(credits) if c]
