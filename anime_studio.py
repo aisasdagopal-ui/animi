@@ -98,37 +98,56 @@ def gemini():
 
 
 STORY_PROMPT = Template(
-    """You are the story director of "$channel", a short-video channel that teaches money basics to adults through ink-wash painting style animated Shorts. The recurring main character is $hero, a friendly young traveller who explains money lessons in the first person ("I") to the viewer.
-Write ONE original short story that teaches ONE clear financial idea.
+    """You are the head writer of "$channel", a viral YouTube Shorts channel that tells money news and scam-awareness stories to adults in the United States, as ink-wash animated mini-thrillers. The host is $hero, a calm traveller who investigates money tricks and reports what he found, speaking in the first person to the viewer.
 Language of narration, captions, title and description: $lang_name
-Financial idea: $topic
 $currency_note
-Narration length: about $words words in total (it will be spoken in about $seconds seconds), spoken by $hero in the first person. Calm, simple, friendly sentences. Start with a strong hook. Use one tiny, easy number example. End with one clear takeaway sentence.
-Rules: this is education, not advice. Never recommend specific stocks, funds, apps, banks or brands. Never promise or imply guaranteed returns. No get-rich-quick language. No real people. Keep every fact conservative and correct.
-Split the story into $n_min to $n_max scenes. For every scene give:
+
+TODAY'S ASSIGNMENT
+Topic: $topic
+Story type: $story_type
+The angle nobody talks about: $angle
+Suggested opening line (improve it if you can): $hook
+Facts you may state (use ONLY these for specific claims; never invent numbers, names, dates or statistics): $facts
+Where the facts come from: $sources
+Protective or useful step to give viewers: $action
+
+HOW TO WRITE IT (about $words words, spoken in about $seconds seconds)
+1. HOOK, first 3 seconds: a shocking line or a question that opens a curiosity gap. Never start with "Hi", "Today", "Welcome", "Let me tell you" or the host's name.
+2. STAKES: show what a real-feeling person could lose or gain, with a concrete dollar figure when it is an imagined example (say "imagine" for made-up examples).
+3. SUSPENSE: build tension. Use turns such as "but here is the part nobody mentions". Reveal how the trick or the news really works, step by step, in plain words: name the psychological levers (urgency, fear, authority, secrecy, greed). Describe red flags and mechanisms only. Never give instructions that would help someone commit fraud.
+4. TWIST: one surprising truth most people do not know.
+5. WHAT TO DO: one clear, specific step the viewer can take today.
+6. LOOP ENDING: the last line connects back to the hook or asks a question that makes people comment (for example "Would you have caught it?"), then a short invitation to follow for the next one.
+Style: short punchy spoken sentences, varied rhythm, vivid and concrete, like a gripping true-story podcast. No lecturing. Do not use stock phrases such as "pay yourself first", "start early" or "compound interest" unless that is exactly today's topic. For US viewers write dollars ($), and mention US agencies (FTC, IRS, CFPB, SEC, FBI) only if they appear in the facts. Cite the source naturally once ("according to the FTC ...") when facts come from a source.
+Rules: this is education, not advice. Never recommend or name specific stocks, funds, apps, banks or brands. Never promise or imply guaranteed returns. No get-rich-quick language. No real private people. Keep every claim conservative and correct.
+
+SCENES: split the story into $n_min to $n_max scenes (the first scene is the hook and should be short). For every scene give:
 - narration: the spoken text.
-- caption: 3 to 7 words shown on screen.
-- image_prompt: ENGLISH. The empty painted background for this scene. Describe a layered scene with a foreground, a middle ground and a far background, a flat open ground area across the lower third where the characters will stand, soft light and mood, and a setting that fits the story (Indian village lane, market street, home courtyard, riverside steps, hill path, rooftop at dusk, bus stop, temple fair ...). Vary the setting between scenes. No people, no text or letters.
-- stock_query: ENGLISH, 2 to 3 words for a stock-photo search (landscapes and nature work best).
-- keywords: 1 to 3 ENGLISH lowercase words (mountain, river, bamboo, village, moon, temple, sea, forest ...).
+- caption: 3 to 7 words shown on screen (punchy, curiosity or warning).
+- image_prompt: ENGLISH. The empty painted background for this scene. Describe a layered scene with a foreground, a middle ground and a far background, a flat open ground area across the lower third where the characters will stand, soft light and mood, and a setting that fits the story (small-town main street, suburban driveway at night, bank lobby, diner, apartment living room with a glowing laptop, highway gas station, subway platform, shopping mall, office cubicles, rainy window, city rooftop ...). Change the setting between scenes. No people, no text or letters.
+- stock_query: ENGLISH, 2 to 3 words for a stock-photo search (city street, bank building, suburb night, office, highway ...).
+- keywords: 1 to 3 ENGLISH lowercase words.
 - camera: one of $cams
 - effect: one of $effs
 - emotion of $hero in this scene: one of $emos
 - gesture of $hero: one of $gests
 - action of $hero: one of $acts
 - position of $hero on screen: one of $poss
-- companion standing next to $hero in this scene: one of $comps. dadi = wise grandmother who gives calm traditional advice; uncle = kind local shopkeeper (prices, interest, costs); friend = Meera, a young friend who asks questions or makes the common mistake. Use a companion in 3 to 5 scenes and "none" in the others. When a companion is present, mention them in the narration (for example: Dadi smiled and said ...).
-- props: 0 to 3 objects that act out the idea, chosen ONLY from: $props. Meanings: coin_jar = saving up over time, coin_stack = an amount growing, piggy_bank = a saving habit, tea_stall = small daily spends, shop = buying and prices, wallet = cash in hand, phone = digital payments or scams, calendar = salary day or a monthly habit, sapling = slow growth, graph_up = growth rising, umbrella = protection for a rainy day, lantern = hope, festival or goals, clock = time passing or waiting, shield = safety or insurance, rupee_sign = money or a price, house = a big goal. Pick the props that match what the narration says in that scene.
-Also give: title (max 60 characters), description (2 sentences), tags (6 to 10 short tags, no # sign).
+- companion standing next to $hero in this scene: one of $comps. grandma = Grandma Rose, wise and calm; uncle = Mr. Park, a local shopkeeper (prices, fees, interest); friend = Maya, a young friend who asks questions or falls for the trick; scammer = a sly hooded figure in sunglasses (use only in scenes that show the trick); banker = a banker in glasses and a red tie. Use a companion in 4 to 6 scenes. When one is present, bring them into the narration (for example: "Maya got a text ...").
+- props: 0 to 3 objects that act out the idea, chosen ONLY from: $props. Meanings: coin_jar = savings, coin_stack = an amount growing, piggy_bank = a saving habit, tea_stall = a coffee cart or small daily spends, shop = buying and prices, wallet = cash, phone = digital payments, calls or texts, calendar = due dates or paydays, sapling = slow growth, graph_up = rising numbers, graph_down = falling numbers or losses, umbrella = protection, lantern = hope or goals, clock = time pressure, shield = safety or insurance, money_coin = money or a price, house = a big goal, warning_sign = danger or a red flag, envelope = a suspicious email or letter, credit_card = cards, debt or fraud, lock = security, magnifier = checking details, bank = banks and rates. Pick the props that match the narration of that scene.
+- crowd: true when the place is busy with people (street, market, bank, mall, subway), otherwise false.
+Also give: title (max 60 characters, curiosity-driven, no clickbait lies), description (2 sentences that tease the story), tags (12 to 15 short tags about personal finance, scams, money news and this topic, no # sign).
 Titles already used, do not repeat or imitate: $used
 Return ONLY valid JSON in this shape:
-{"title":"","description":"","tags":[],"scenes":[{"narration":"","caption":"","image_prompt":"","stock_query":"","keywords":[],"camera":"","effect":"","emotion":"","gesture":"","action":"","position":"","companion":"","props":[]}]}"""
+{"title":"","description":"","tags":[],"scenes":[{"narration":"","caption":"","image_prompt":"","stock_query":"","keywords":[],"camera":"","effect":"","emotion":"","gesture":"","action":"","position":"","companion":"","props":[],"crowd":false}]}"""
 )
 
 REVIEW_PROMPT = Template(
     """You are a careful financial-education editor. Below is a short-video story as JSON.
-Check it for factual mistakes, misleading or risky claims (guaranteed returns, specific products or stocks, tax or legal advice, get-rich-quick wording).
-Fix problems by editing the text only. Keep the same JSON structure, the same language ($lang_name), the same number of scenes and the same non-text fields. Keep each narration about the same length.
+Check it for factual mistakes, misleading or risky claims (guaranteed returns, specific products or stocks, tax or legal advice, get-rich-quick wording, invented statistics or names).
+Specific claims must be supported by these allowed facts, or be clearly framed as an imagined example:
+$facts
+Fix problems by editing the text only. Keep the same JSON structure, the same language ($lang_name), the same number of scenes and the same non-text fields. Keep each narration about the same length and keep the suspense and the hook.
 If nothing needs fixing, return the JSON unchanged. Return ONLY the JSON.
 
 $story"""
@@ -137,7 +156,7 @@ $story"""
 EMOTIONS = ["neutral", "happy", "worried", "surprised", "determined"]
 GESTURES = ["none", "point", "coin", "open"]
 ACTIONS = ["stand", "walk", "jump"]
-COMPANIONS = ["none", "dadi", "uncle", "friend"]
+COMPANIONS = ["none", "grandma", "uncle", "friend", "scammer", "banker"]
 COMP_EMO = {"neutral": "neutral", "happy": "happy", "worried": "determined", "surprised": "happy", "determined": "happy"}
 POSITIONS = ["left", "center", "right"]
 
@@ -171,6 +190,7 @@ def clean_story(d: dict) -> dict:
                 "position": s.get("position") if s.get("position") in POSITIONS else random.choice(["left", "right"]),
                 "companion": s.get("companion"),
                 "props": s.get("props") or [],
+                "crowd": bool(s.get("crowd")),
             }
         )
         normalize_scene(scenes[-1])
@@ -179,24 +199,176 @@ def clean_story(d: dict) -> dict:
     return {
         "title": str(d.get("title") or "Ink Story")[:95],
         "description": str(d.get("description") or "").strip(),
-        "tags": [str(t).lstrip("#") for t in (d.get("tags") or [])][:12],
+        "tags": [str(t).lstrip("#") for t in (d.get("tags") or [])][:15],
         "scenes": scenes,
     }
 
 
-def make_story(lang: str, topic: str, used_titles: list[str]) -> dict:
+# ----------------------------------------------------------------------------
+# 0. NEWS  ->  TODAY'S STORY BRIEF  (what is happening in money right now?)
+# ----------------------------------------------------------------------------
+EDITOR_PROMPT = Template(
+    """You are the head editor of "$channel", a fast-growing YouTube Shorts channel that tells money news and scam-awareness stories to adults in the United States as gripping 50-second mini-thrillers.
+Today is $today. Below are real headlines collected in the last few days. Pick the ONE item (or two closely related items) that can become the most gripping, useful and shareable short story for ordinary Americans right now.
+Prefer: new scams and fraud tactics (how they work, the red flags), money news that changes what people pay or earn (taxes, rates, credit, banking, prices, jobs, benefits, crypto fraud, AI voice-clone scams), or a surprising truth most people do not know.
+Avoid: celebrity gossip, politics without a money angle, anything you cannot explain safely, topics too close to these recent ones: $used
+HEADLINES:
+$items
+Return ONLY valid JSON:
+{"topic":"one plain sentence on what happened","story_type":"scam | warning | news | secret","angle":"the surprising thing nobody is telling people about this (one sentence)","hook":"an opening line under 14 words that makes people stop scrolling","facts":["3 to 5 short facts that are stated or clearly implied by the headlines above, nothing else"],"source_ids":[0],"action":"one simple protective or useful step for viewers"}"""
+)
+
+
+def _parse_date(txt: str):
+    from datetime import datetime, timezone
+    from email.utils import parsedate_to_datetime
+
+    if not txt:
+        return None
+    try:
+        d = parsedate_to_datetime(txt)
+    except Exception:  # noqa: BLE001
+        try:
+            d = datetime.fromisoformat(txt.replace("Z", "+00:00"))
+        except Exception:  # noqa: BLE001
+            return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def fetch_feed(name: str, url: str) -> list[dict]:
+    import xml.etree.ElementTree as ET
+
+    r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (compatible; MoneyShortsBot/1.0)"})
+    r.raise_for_status()
+    root = ET.fromstring(r.content)
+    out = []
+    for it in root.iter():
+        if it.tag.split("}")[-1] not in ("item", "entry"):
+            continue
+        title = link = date = summ = ""
+        for ch in it:
+            tg = ch.tag.split("}")[-1]
+            if tg == "title":
+                title = (ch.text or "").strip()
+            elif tg == "link":
+                link = (ch.text or ch.attrib.get("href") or "").strip()
+            elif tg in ("pubDate", "published", "updated"):
+                date = (ch.text or "").strip()
+            elif tg in ("description", "summary"):
+                summ = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", ch.text or "")).strip()[:220]
+        if title:
+            out.append({"title": title, "url": link, "publisher": name, "date": date, "summary": summ})
+    return out
+
+
+def gather_news() -> list[dict]:
+    from datetime import datetime, timedelta, timezone
+
+    cfg = CFG.get("news", {})
+    cutoff = datetime.now(timezone.utc) - timedelta(days=int(cfg.get("max_age_days", 4)))
+    items, seen = [], set()
+    for name, url in cfg.get("feeds", []):
+        try:
+            got = fetch_feed(name, url)
+        except Exception as e:  # noqa: BLE001
+            log(f"  feed {name} failed: {str(e)[:90]}")
+            continue
+        n = 0
+        for it in got[:25]:
+            d = _parse_date(it["date"])
+            key = re.sub(r"\W+", "", it["title"].lower())[:60]
+            if key in seen or (d is not None and d < cutoff):
+                continue
+            seen.add(key)
+            it["_d"] = d
+            items.append(it)
+            n += 1
+        log(f"  feed {name}: {n} fresh headlines")
+    items.sort(key=lambda x: x["_d"] or datetime(2000, 1, 1, tzinfo=timezone.utc), reverse=True)
+    return items[: int(cfg.get("max_headlines", 40))]
+
+
+def grounded_news() -> list[dict]:
+    """Fallback: ask Gemini with Google Search for the latest US money/fraud stories."""
+    from google.genai import types
+
+    prompt = (
+        "Use Google Search. List the 12 most important and attention-grabbing US personal-finance, consumer-fraud and money news stories "
+        "from the last 3 days (scams, banks, taxes, credit, prices, jobs, benefits, markets, crypto). Return ONLY a JSON array of objects "
+        '{"title":"","publisher":"","url":"","date":"","summary":""}.'
+    )
+    for model in CFG["models"]["text"]:
+        try:
+            r = retry(
+                lambda: gemini().models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())], temperature=0.3)),
+                tries=2, base=8,
+            )
+            data = json.loads(re.search(r"\[.*\]", r.text, re.S).group(0))
+            return [{"title": str(d.get("title", "")), "url": str(d.get("url", "")), "publisher": str(d.get("publisher", "web")), "date": str(d.get("date", "")), "summary": str(d.get("summary", ""))[:220]} for d in data if d.get("title")]
+        except Exception as e:  # noqa: BLE001
+            log(f"  grounded news via {model} failed: {str(e)[:120]}")
+    return []
+
+
+def get_brief(state: dict) -> dict:
+    """Today's topic, angle, hook, facts and sources."""
+    from datetime import date
+    from google.genai import types
+
+    items = gather_news()
+    if len(items) < 8:
+        log("  few feed headlines, asking Gemini with Google Search")
+        items += grounded_news()
+    used = "; ".join((state.get("topics", []) + state.get("titles", []))[-25:]) or "none"
+    if items:
+        listing = "\n".join(f"[{i}] {it['publisher']} | {it['date'][:16]} | {it['title']}" + (f" - {it['summary']}" if it["summary"] else "") for i, it in enumerate(items[:40]))
+        prompt = EDITOR_PROMPT.safe_substitute(channel=CFG["channel_name"], today=date.today().isoformat(), used=used, items=listing)
+        for model in CFG["models"]["text"]:
+            try:
+                r = retry(lambda: gemini().models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8)), tries=3)
+                d = parse_json(r.text)
+                if not d.get("topic"):
+                    continue
+                ids = [int(i) for i in (d.get("source_ids") or []) if str(i).isdigit() and int(i) < len(items)][:3]
+                brief = {
+                    "topic": str(d["topic"]),
+                    "story_type": d.get("story_type") if d.get("story_type") in BADGES else "news",
+                    "angle": str(d.get("angle", "")),
+                    "hook": str(d.get("hook", "")),
+                    "facts": [str(f) for f in (d.get("facts") or [])][:5],
+                    "action": str(d.get("action", "")),
+                    "sources": [{"publisher": items[i]["publisher"], "title": items[i]["title"], "url": items[i]["url"]} for i in ids],
+                }
+                log(f"  today's topic ({brief['story_type']}): {brief['topic'][:110]}")
+                return brief
+            except Exception as e:  # noqa: BLE001
+                log(f"  editor model {model} failed: {str(e)[:120]}")
+    topic = CFG["topics"][int(state.get("episode", 0)) % len(CFG["topics"])]
+    log(f"  no news available, using evergreen topic: {topic[:80]}")
+    return {"topic": topic, "story_type": "secret", "angle": "", "hook": "", "facts": [], "action": "", "sources": []}
+
+
+def make_story(lang: str, brief: dict, used_titles: list[str]) -> dict:
     wps = CFG["words_per_second"][lang]
     secs = CFG["target_seconds"]
+    facts = "\n".join(f"- {f}" for f in brief["facts"]) or "- (none: use only general, well-known, conservative knowledge and imagined examples)"
+    srcs = "; ".join(f"{x['publisher']}: {x['title']}" for x in brief["sources"]) or "general knowledge"
     prompt = STORY_PROMPT.safe_substitute(
         channel=CFG["channel_name"],
         hero=CFG["character_name"],
         lang_name=LANG_NAME[lang],
-        topic=topic,
         currency_note=CFG["currency_note"],
+        topic=brief["topic"],
+        story_type=brief["story_type"],
+        angle=brief["angle"] or "what most people get wrong about this",
+        hook=brief["hook"] or "(write your own)",
+        facts=facts,
+        sources=srcs,
+        action=brief["action"] or "one simple, safe step",
         words=int(secs * wps),
         seconds=secs,
-        n_min=7,
-        n_max=9,
+        n_min=8,
+        n_max=11,
         cams=", ".join(CAMERAS),
         effs=", ".join(EFFECTS),
         emos=", ".join(EMOTIONS),
@@ -222,14 +394,14 @@ def make_story(lang: str, topic: str, used_titles: list[str]) -> dict:
     last = None
     for model in CFG["models"]["text"]:
         try:
-            story = clean_story(parse_json(ask(model, prompt, 0.9).text))
+            story = clean_story(parse_json(ask(model, prompt, 0.95).text))
         except Exception as e:  # noqa: BLE001
             last = e
             log(f"  story model {model} failed: {str(e)[:150]}")
             continue
         if CFG.get("review_pass"):
             try:
-                rp = REVIEW_PROMPT.safe_substitute(lang_name=LANG_NAME[lang], story=json.dumps(story, ensure_ascii=False))
+                rp = REVIEW_PROMPT.safe_substitute(lang_name=LANG_NAME[lang], facts=facts, story=json.dumps(story, ensure_ascii=False))
                 fixed = clean_story(parse_json(ask(model, rp, 0.2).text))
                 if len(fixed["scenes"]) == len(story["scenes"]):
                     for old_s, new_s in zip(story["scenes"], fixed["scenes"]):  # keep the visual plan, take reviewed text
@@ -239,6 +411,9 @@ def make_story(lang: str, topic: str, used_titles: list[str]) -> dict:
                     log("  fact-check pass done")
             except Exception as e:  # noqa: BLE001
                 log(f"  fact-check pass skipped: {str(e)[:120]}")
+        story["story_type"] = brief["story_type"]
+        story["sources"] = brief["sources"]
+        story["topic"] = brief["topic"]
         return story
     raise RuntimeError(f"Could not create a story: {last}")
 
@@ -914,6 +1089,8 @@ def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=F
     if st.get("pallu"):
         sp.poly([(124 + ts, 258), (164 + ts, 254), (236, 434), (186, 446)], st["pallu"], True, 2.2)
         sp.line([(142 + ts, 262), (206, 438)], st["robe_d"], 1.6)
+    if st.get("tie"):
+        sp.poly([(160 + ts, 258), (180 + ts, 258), (184 + ts, 322), (170 + ts, 348), (156 + ts, 322)], st["tie"], True, 2.0)
     # sash and knot
     sp.poly([(94 + ts * 0.5, 392), (246 + ts * 0.5, 392), (250 + ts * 0.4, 426), (90 + ts * 0.4, 426)], st["sash"], True, 2.6)
     sp.poly([(212, 396), (264, 406), (252, 458), (210, 426)], st["sash2"], True, 2.4)
@@ -976,6 +1153,14 @@ def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=F
     sp.line([(170 + hx, 188 + hy), (166 + hx, 197 + hy), (173 + hx, 199 + hy)], (110, 140, 190), 1.8)
     _mouth(sp, hx, hy, emotion, mouth)
     # accessories
+    if st.get("sunglasses"):
+        for gx in (140, 200):
+            sp.ellipse((gx + hx, 168 + hy), (27, 20), (30, 28, 30), True, 2.4)
+            sp.line([(gx - 14 + hx, 160 + hy), (gx - 4 + hx, 156 + hy)], (210, 210, 210), 2.0)
+        sp.line([(167 + hx, 164 + hy), (173 + hx, 164 + hy)], (30, 28, 30), 4.0)
+    if st.get("grin"):
+        sp.arc((170 + hx, 206 + hy), (26, 14), 15, 165, INK, 4.0)
+        sp.line([(150 + hx, 214 + hy), (190 + hx, 214 + hy)], (246, 246, 246), 3.0)
     if st.get("cap"):
         sp.poly([(102 + hx, 116 + hy), (238 + hx, 116 + hy), (232 + hx, 84 + hy), (170 + hx, 62 + hy), (108 + hx, 84 + hy)], st["cap"], True, 2.6)
         sp.line([(108 + hx, 106 + hy), (232 + hx, 106 + hy)], (150, 170, 184), 2.0)
@@ -1010,8 +1195,14 @@ UNCLE = dict(robe=(226, 236, 242), robe_d=(176, 190, 204), sash=(46, 86, 150), s
              hat=False, knot=False, bun=False, cap=(246, 248, 250), mustache=True)
 FRIEND = dict(robe=(70, 44, 150), robe_d=(48, 30, 110), sash=(52, 168, 232), sash2=(36, 120, 190), hair=(36, 30, 34), collar=(200, 220, 236),
               hat=False, knot=False, bun=False, braid=True, bindi=True)
-STYLES = {"dadi": DADI, "uncle": UNCLE, "friend": FRIEND}
-COMP_SCALE = {"dadi": 0.86, "uncle": 1.0, "friend": 0.94}
+SCAMMER = dict(robe=(66, 62, 60), robe_d=(44, 40, 40), sash=(36, 36, 190), sash2=(30, 30, 140), hair=(46, 44, 44), collar=(90, 86, 84),
+               hat=False, knot=False, bun=False, cap=(64, 60, 58), sunglasses=True, grin=True)
+BANKER = dict(robe=(92, 52, 30), robe_d=(64, 36, 20), sash=(46, 40, 36), sash2=(36, 32, 30), hair=(168, 166, 162), collar=(246, 246, 246),
+              hat=False, knot=False, bun=False, glasses=True, tie=(48, 48, 200))
+PERSON1 = dict(robe=(44, 124, 232), robe_d=(32, 92, 184), sash=(44, 44, 48), sash2=(34, 34, 38), hair=(52, 40, 40), collar=(226, 236, 244), hat=False, knot=False, bun=False)
+PERSON2 = dict(robe=(96, 156, 74), robe_d=(66, 112, 50), sash=(60, 60, 66), sash2=(40, 40, 46), hair=(120, 150, 190), collar=(226, 236, 244), hat=False, knot=False, bun=False, cap=(46, 44, 44))
+STYLES = {"grandma": DADI, "uncle": UNCLE, "friend": FRIEND, "scammer": SCAMMER, "banker": BANKER, "p1": PERSON1, "p2": PERSON2}
+COMP_SCALE = {"grandma": 0.86, "uncle": 1.0, "friend": 0.94, "scammer": 1.03, "banker": 1.0}
 
 
 def draw_haru(*a, **k):
@@ -1391,7 +1582,7 @@ def prop_shop(p, t, u):
     for x in range(-120, 121, 40):
         p.line([(x, -190), (x * 0.8, -262)], (50, 56, 130), 1.8)
     p.poly([(-104, -184), (104, -184), (104, -146), (-104, -146)], (74, 124, 62), 2.4)
-    _rupee(p, 0, -150, 34, (214, 232, 242), 3.0)
+    _money(p, 0, -150, 34, (214, 232, 242), 3.0)
     p.poly([(-36, -126), (36, -126), (36, 0), (-36, 0)], (46, 70, 108), 2.4)
     p.poly([(62, -130), (126, -130), (126, -52), (62, -52)], (232, 240, 244), 2.2)
     for r in range(2):
@@ -1415,7 +1606,7 @@ def prop_phone(p, t, u):
     p.poly([(-50, -92), (50, -92), (50, 92), (-50, 92)], (60, 56, 56), 3.0)
     p.poly([(-42, -78), (42, -78), (42, 78), (-42, 78)], (240, 226, 190), 1.6)
     _coin(p, 0, -30, 22)
-    _rupee(p, 0, -30, 24, INK, 2.4)
+    _money(p, 0, -30, 24, INK, 2.4)
     pulse = 1 + 0.12 * np.sin(t * 5)
     p.poly([(-34, 14), (34, 14), (34, 46 * pulse), (-34, 46 * pulse)], (110, 190, 120), 1.8)
     p.line([(-24, 30), (14, 30)], (255, 255, 255), 3.0)
@@ -1533,7 +1724,7 @@ def prop_rupee_sign(p, t, u):
     p.cy += 9 * np.sin(t * 2.0)
     p.ell((0, 0), (62, 62), GOLD, 3.4)
     p.ell((0, 0), (48, 48), (96, 206, 244), 2.0)
-    _rupee(p, 0, 4, 66, INK, 5.0)
+    _money(p, 0, 0, 58, INK, 5.0)
     for i in range(4):
         ph = t * 2.2 + i * 1.6
         s = max(0.0, np.sin(ph))
@@ -1553,15 +1744,107 @@ def prop_house(p, t, u):
     p.poly([(44, -92), (78, -92), (78, -52), (44, -52)], (int(120 + 60 * glow), int(200 + 40 * glow), 250), 2.2)
 
 
+def _dollar(p, x, y, s, col=INK, w=3.0):
+    up = [(x + 0.22 * s * np.cos(np.radians(a)), y - 0.22 * s + 0.21 * s * np.sin(np.radians(a))) for a in range(-30, -271, -30)]
+    lo = [(x + 0.22 * s * np.cos(np.radians(a)), y + 0.20 * s + 0.21 * s * np.sin(np.radians(a))) for a in range(-90, 151, 30)]
+    p.line(up + lo, col, w)
+    p.line([(x, y - 0.54 * s), (x, y + 0.54 * s)], col, w)
+
+
+def _money(p, x, y, s, col=INK, w=3.0):
+    (_dollar if CFG.get("currency", "usd") == "usd" else _rupee)(p, x, y, s, col, w)
+
+
+def _rot(pts, deg):
+    a = np.radians(deg)
+    c, s_ = np.cos(a), np.sin(a)
+    return [(x * c - y * s_, x * s_ + y * c) for x, y in pts]
+
+
+def prop_warning_sign(p, t, u):
+    k0 = p.k
+    p.k = k0 * (1 + 0.06 * np.sin(t * 6))
+    flash = 0.5 + 0.5 * np.sin(t * 7)
+    p.poly([(0, -96), (92, 66), (-92, 66)], (int(40 + 20 * flash), int(190 + 30 * flash), 250), 4.0)
+    p.line([(0, -42), (0, 20)], INK, 11.0)
+    p.ell((0, 44), (7, 7), INK, 0)
+    p.k = k0
+
+
+def prop_envelope(p, t, u):
+    p.cy += 8 * np.sin(t * 1.7)
+    p.poly([(-96, -62), (96, -62), (96, 62), (-96, 62)], (228, 238, 244), 3.0)
+    p.line([(-96, -62), (0, 8), (96, -62)], INK, 2.8)
+    p.line([(-96, 62), (-30, 6)], INK, 2.0)
+    p.line([(96, 62), (30, 6)], INK, 2.0)
+    pulse = 1 + 0.12 * np.sin(t * 6)
+    p.ell((90, -60), (22 * pulse, 22 * pulse), (50, 50, 214), 2.6)
+    p.line([(90, -70), (90, -56)], (255, 255, 255), 4.0)
+    p.line([(0, 62), (0, 104)], INK, 2.6)  # phishing hook
+    p.ell((9, 112), (11, 11), None, 3.0, 0.0, 100, 330)
+
+
+def prop_credit_card(p, t, u):
+    p.cy += 7 * np.sin(t * 1.5)
+    deg = 7 * np.sin(t * 1.1)
+    p.poly(_rot([(-98, -62), (98, -62), (98, 62), (-98, 62)], deg), (156, 96, 44), 3.0)
+    p.poly(_rot([(-98, -40), (98, -40), (98, -16), (-98, -16)], deg), (50, 46, 46), 0)
+    p.poly(_rot([(-76, 2), (-36, 2), (-36, 32), (-76, 32)], deg), GOLD, 2.2)
+    for i in range(4):
+        p.poly(_rot([(-76 + i * 44, 46), (-48 + i * 44, 46), (-48 + i * 44, 54), (-76 + i * 44, 54)], deg), (236, 236, 236), 0)
+
+
+def prop_lock(p, t, u):
+    k = 14 * (0.5 + 0.5 * np.sin(t * 1.6))
+    p.line([(-30, -4), (-30, -44 - k), (30, -44 - k), (30, -4)], (190, 190, 196), 11.0)
+    p.line([(-30, -4), (-30, -44 - k), (30, -44 - k), (30, -4)], INK, 3.0)
+    p.poly([(-56, -8), (56, -8), (56, 76), (-56, 76)], GOLD, 3.2)
+    p.ell((0, 28), (9, 9), INK, 0)
+    p.line([(0, 30), (0, 54)], INK, 5.0)
+
+
+def prop_magnifier(p, t, u):
+    p.cx += 16 * np.sin(t * 1.8)
+    p.cy += 9 * np.cos(t * 2.3)
+    p.line([(34, 34), (92, 92)], (60, 90, 140), 15.0)
+    p.line([(34, 34), (92, 92)], INK, 3.0)
+    p.ell((0, 0), (54, 54), (244, 238, 214), 6.0)
+    p.line([(-30, -22), (-16, -38)], (255, 255, 255), 5.0)
+
+
+def prop_bank(p, t, u):
+    stone = (214, 226, 232)
+    p.poly([(-150, -20), (150, -20), (150, 0), (-150, 0)], (176, 188, 194), 2.8)
+    for x in (-110, -55, 0, 55, 110):
+        p.poly([(x - 14, -170), (x + 14, -170), (x + 14, -22), (x - 14, -22)], stone, 2.4)
+    p.poly([(-160, -170), (160, -170), (160, -190), (-160, -190)], (176, 188, 194), 2.6)
+    p.poly([(-160, -190), (0, -270), (160, -190)], stone, 3.0)
+    p.ell((0, -218), (24, 24), GOLD, 2.6)
+    _money(p, 0, -218, 30, INK, 2.6)
+
+
+def prop_graph_down(p, t, u):
+    p.poly([(-112, -88), (112, -88), (112, 88), (-112, 88)], (216, 234, 244), 2.8)
+    p.line([(-90, 66), (-90, -66)], INK, 3.0)
+    p.line([(-90, 66), (92, 66)], INK, 3.0)
+    prog = min(1.0, 0.12 + 0.9 * u)
+    pts = [(-84 + 176 * q, -52 + 108 * q ** 2.2) for q in np.linspace(0, prog, 24)]
+    p.line(pts, (50, 50, 210), 4.0)
+    p.ell(pts[-1], (9 + 2 * np.sin(t * 7), 9 + 2 * np.sin(t * 7)), (50, 50, 210), 2.0)
+
+
 PROPS = {
     "coin_jar": (prop_coin_jar, True, 1.0), "coin_stack": (prop_coin_stack, True, 1.0), "piggy_bank": (prop_piggy_bank, True, 1.0),
     "tea_stall": (prop_tea_stall, True, 1.05), "shop": (prop_shop, True, 1.0), "wallet": (prop_wallet, True, 1.0),
     "sapling": (prop_sapling, True, 1.0), "umbrella": (prop_umbrella, True, 1.0), "house": (prop_house, True, 1.0),
     "phone": (prop_phone, False, 1.0), "calendar": (prop_calendar, False, 1.0), "graph_up": (prop_graph_up, False, 1.0),
     "lantern": (prop_lantern, False, 1.0), "clock": (prop_clock, False, 1.0), "shield": (prop_shield, False, 1.0),
-    "rupee_sign": (prop_rupee_sign, False, 1.0),
+    "money_coin": (prop_rupee_sign, False, 1.0), "rupee_sign": (prop_rupee_sign, False, 1.0),
+    "warning_sign": (prop_warning_sign, False, 1.0), "envelope": (prop_envelope, False, 1.0), "credit_card": (prop_credit_card, False, 1.0),
+    "lock": (prop_lock, False, 1.0), "magnifier": (prop_magnifier, False, 1.0), "graph_down": (prop_graph_down, False, 1.0),
+    "bank": (prop_bank, True, 1.0),
 }
-PROP_KINDS = list(PROPS)
+PROP_KINDS = [k for k in PROPS if k != "rupee_sign"]
 
 
 def _ease_back(x):
@@ -1594,7 +1877,7 @@ def layout_props(sc, hero_x, comp_x):
         slots = [(free, 0.925, 1.30), (free + (0.20 if free > 0.5 else -0.20), 0.89, 0.8)]
     for i, n in enumerate(ground[: len(slots)]):
         x, y, s = slots[i]
-        if n in ("tea_stall", "shop"):
+        if n in ("tea_stall", "shop", "bank"):
             s *= 0.62 if comp_x is not None else 0.8
         out.append((n, W * x, H * y, s, 0.25 + 0.3 * i, True))
     fl_slots = [(free, 0.37), (0.5 + (0.5 - free) * 0.6, 0.30)] if len(floating) > 1 else [(0.5 if comp_x is not None else free, 0.36)]
@@ -1687,10 +1970,71 @@ def draw_birds(frame, t, seed):
         cv2.polylines(frame, [np.array([(x - 16, y - w * 0.3), (x - 7, y - w), (x, y), (x + 7, y - w), (x + 16, y - w * 0.3)], np.int32)], False, (46, 44, 44), 2, cv2.LINE_AA)
 
 
+CROWD_STYLES = ["grandma", "uncle", "friend", "banker", "p1", "p2"]
+_CROWD_CACHE: dict = {}
+
+
+def _crowd_sprite(name: str, phase: int):
+    key = (name, phase)
+    if key not in _CROWD_CACHE:
+        a = 2 * np.pi * phase / 8
+        sp = draw_person(STYLES[name], "neutral", 0, False, 8.0, False, False, 3 * np.sin(a), 0, 0, 15 * np.sin(a), (0, 0))
+        col, msk = sp.finish(H * 0.20 / SPRITE_H, False)
+        a3 = cv2.merge([msk, msk, msk]).astype(np.float32) / 255.0  # sprite colour is pre-multiplied by its mask
+        col = np.clip(col.astype(np.float32) * 0.78 + np.array((206, 222, 228), np.float32) * 0.22 * a3, 0, 255).astype(np.uint8)  # distance haze
+        _CROWD_CACHE[key] = (col, msk, cv2.flip(col, 1), cv2.flip(msk, 1))
+    return _CROWD_CACHE[key]
+
+
+class Crowd:
+    """A few tiny people strolling along the far street: more life and a sense of place."""
+
+    def __init__(self, seed: int, n: int = 4):
+        r = random.Random(seed)
+        self.w = []
+        for i, nm in enumerate(r.sample(CROWD_STYLES, n)):
+            self.w.append(dict(name=nm, x0=r.uniform(0, W + 240), v=r.choice([-1, 1]) * r.uniform(24, 44), y=H * (0.795 + 0.011 * i), ph=r.random() * 8))
+
+    def draw(self, frame, t):
+        for w in self.w:
+            x = (w["x0"] + w["v"] * t) % (W + 240) - 120
+            phase = int((t * 5.2 + w["ph"]) % 8)
+            col, msk, fc, fm = _crowd_sprite(w["name"], phase)
+            if w["v"] < 0:
+                col, msk = fc, fm
+            paste_sprite(frame, col, msk, x, w["y"] - 2.5 * abs(np.sin(t * 5.2 * np.pi / 8 * 2 + w["ph"])))
+
+
+def make_badge(text: str, lang: str):
+    font = font_for(lang, 38)
+    probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    tw = int(probe.textlength(text, font=font))
+    bw, bh = tw + 92, 70
+    img = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, bw - 1, bh - 1), radius=16, fill=(196, 36, 44, 242))
+    d.ellipse((14, 14, 54, 54), fill=(255, 255, 255, 255))
+    d.rectangle((32, 20, 36, 38), fill=(196, 36, 44, 255))
+    d.ellipse((31, 42, 37, 48), fill=(196, 36, 44, 255))
+    d.text((66, 14), text, font=font, fill=(255, 255, 255, 255))
+    arr = np.asarray(img).astype(np.float32) / 255.0
+    return {"rgb": arr[..., 2::-1].copy(), "a": arr[..., 3:4].copy(), "w": bw, "h": bh}
+
+
+BADGES = {"scam": "SCAM ALERT", "warning": "WARNING", "news": "MONEY NEWS", "secret": "NOBODY TELLS YOU THIS"}
+
+
+def make_danger_vig():
+    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+    v = np.clip((((X - W / 2) / (W / 2)) ** 2 + ((Y - H / 2) / (H / 2)) ** 2) ** 1.1 - 0.35, 0, 1)
+    return np.stack([v * 0.0, v * 0.1, v * 1.0], axis=2).__mul__(190).astype(np.uint8)
+
+
 def normalize_scene(sc: dict) -> dict:
     if sc.get("companion") not in COMPANIONS:
         sc["companion"] = "none"
     sc["props"] = [x for x in (sc.get("props") or []) if x in PROPS][:3]
+    sc["crowd"] = bool(sc.get("crowd"))
     if sc["companion"] != "none":
         if sc["position"] == "center":
             sc["position"] = "left"
@@ -1728,6 +2072,8 @@ def render(story: dict, lang: str, bgs: list, bounds: list, total: float, audio:
         combos.append(np.ascontiguousarray(np.repeat((c * 255).astype(np.uint8), 3, axis=2)))
     mist = Mist(seed)
     rays = make_rays()
+    dvig = make_danger_vig()
+    badge = make_badge(BADGES.get(story.get("story_type", ""), ""), lang) if story.get("story_type") in BADGES else None
     fg_kinds = ["bamboo", "branch", "grass", "lanterns"]
     prev = (np.ones((H, W, 3), np.float32) * PAPER * 255).astype(np.uint8)
     total_frames = int(round(total * FPS))
@@ -1756,7 +2102,9 @@ def render(story: dict, lang: str, bgs: list, bounds: list, total: float, audio:
         fg = make_foreground(fg_kinds[(si + seed) % len(fg_kinds)], seed + si * 17)
         fg_dir = 1 if si % 2 == 0 else -1
         bg = cv2.GaussianBlur(bgs[si], (0, 0), 1.3)  # soft focus: the world sits behind the cast
-        birds = si % 2 == 0 and sc["effect"] in ("mist", "none", "petals", "leaves")
+        birds = si % 2 == 0 and sc["effect"] in ("mist", "none", "petals", "leaves") and not sc.get("crowd")
+        crowd = Crowd(seed + si * 7) if sc.get("crowd") else None
+        danger = comp == "scammer" or sc["emotion"] == "worried"
         rev_frames = max(2, min(int(1.1 * FPS), nf // 2))
         last = prev
         for k in range(nf):
@@ -1764,8 +2112,12 @@ def render(story: dict, lang: str, bgs: list, bounds: list, total: float, audio:
             u = k / max(1, nf - 1)
             cur = camera_frame(bg, sc["camera"], u, t)
             cur = cv2.add(cur, cv2.convertScaleAbs(rays, alpha=0.20 + 0.14 * np.sin(t * 0.55 + si)))  # soft light shafts
+            if danger:  # darker, tenser world behind the cast
+                cur = cv2.convertScaleAbs(cur, alpha=0.80, beta=-6)
             if sc["effect"] == "mist":
                 cur = mist.apply(cur, t + si * 3)
+            if crowd is not None:
+                crowd.draw(cur, t)
             if birds:
                 draw_birds(cur, t + si * 5, seed + si)
             gf = min(f0 + k, total_frames - 1)
@@ -1808,6 +2160,14 @@ def render(story: dict, lang: str, bgs: list, bounds: list, total: float, audio:
                         ly = y + ch + 16
                         half = int(cw * 0.5 * grow)
                         cv2.line(out_u8, (W // 2 - half, ly), (W // 2 + half, ly), VERMILION, 4, cv2.LINE_AA)
+            if badge is not None and si == 0 and t < 3.8:  # SCAM ALERT / MONEY NEWS tag, first seconds only
+                ba = smooth(t / 0.25) * smooth((3.8 - t) / 0.4)
+                bx, by = 36, int(H * 0.045)
+                roi = out_u8[by : by + badge["h"], bx : bx + badge["w"]].astype(np.float32)
+                al = badge["a"] * ba
+                out_u8[by : by + badge["h"], bx : bx + badge["w"]] = np.clip(roi * (1 - al) + badge["rgb"] * 255 * al, 0, 255).astype(np.uint8)
+            if comp == "scammer":
+                out_u8 = cv2.add(out_u8, cv2.convertScaleAbs(dvig, alpha=0.35 + 0.30 * np.sin(t * 5)))
             final = cv2.multiply(out_u8, combos[written % 4], scale=1 / 255.0)
             if not thumb_done and si == min(1, len(story["scenes"]) - 1) and k >= nf * 0.6:
                 cv2.imwrite(str(thumb), cv2.resize(final, (R["out_width"], R["out_height"]), interpolation=cv2.INTER_CUBIC), [cv2.IMWRITE_JPEG_QUALITY, 90])
@@ -1828,7 +2188,7 @@ def render(story: dict, lang: str, bgs: list, bounds: list, total: float, audio:
 # ----------------------------------------------------------------------------
 # 5. YOUTUBE
 # ----------------------------------------------------------------------------
-def upload_youtube(video: Path, story: dict, lang: str, credits: list[str], privacy: str):
+def upload_youtube(video: Path, story: dict, lang: str, credits: list[str], privacy: str, thumb: Path | None = None):
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
@@ -1843,15 +2203,25 @@ def upload_youtube(video: Path, story: dict, lang: str, credits: list[str], priv
     )
     yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
     yc = CFG["youtube"]
-    desc = story["description"] + "\n\n" + " ".join(f"#{t.replace(' ', '')}" for t in yc["extra_tags"][:3])
+    tags = []
+    for t in story["tags"] + yc["extra_tags"]:  # YouTube allows about 500 characters of tags in total
+        t = str(t).strip()
+        if t and t.lower() not in [x.lower() for x in tags] and sum(len(x) + 1 for x in tags) + len(t) < 480:
+            tags.append(t)
+    hashtags = " ".join("#" + re.sub(r"\W+", "", t.title()) for t in (yc["hashtags"] if yc.get("hashtags") else tags[:3])[:5])
+    desc = story["description"].strip()
+    if story.get("sources"):
+        desc += "\n\nSources:\n" + "\n".join(f"- {x['publisher']}: {x['title']}" + (f" {x['url']}" if x.get("url") else "") for x in story["sources"][:4])
+    desc += "\n\n" + hashtags
     if credits:
         desc += "\n\nImage credits:\n" + "\n".join(credits)
-    desc += "\n\nEducational content only, not financial advice. Story, images and voice created with AI."
+    desc += "\n\nEducational content only, not financial, legal or tax advice. Story, images and voice created with AI. Characters and examples are fictional."
+    title = story["title"][:100]
     body = {
         "snippet": {
-            "title": story["title"][:100],
+            "title": title,
             "description": desc[:4900],
-            "tags": (story["tags"] + yc["extra_tags"])[:15],
+            "tags": tags,
             "categoryId": yc["category_id"],
             "defaultLanguage": lang,
             "defaultAudioLanguage": lang,
@@ -1870,6 +2240,11 @@ def upload_youtube(video: Path, story: dict, lang: str, credits: list[str], priv
         if status:
             log(f"  upload {int(status.progress() * 100)}%")
     log(f"  uploaded: https://youtu.be/{resp['id']}  (privacy: {privacy})")
+    if thumb is not None and thumb.exists():
+        try:
+            yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(str(thumb), mimetype="image/jpeg")).execute()
+        except Exception as e:  # noqa: BLE001
+            log(f"  thumbnail not set (fine for Shorts): {str(e)[:100]}")
     return resp["id"]
 
 
@@ -1878,16 +2253,18 @@ def upload_youtube(video: Path, story: dict, lang: str, credits: list[str], priv
 # ----------------------------------------------------------------------------
 DEMO = {
     "en": {
-        "title": "The Coin Jar Secret",
+        "title": "The Text That Emptied Maya's Account",
         "description": "A tiny demo story rendered without any API.",
         "tags": ["demo"],
         "scenes": [
-            ("Hi, I am Haru. Today I will tell you a coin jar secret.", "The coin jar secret", "zoom_in", "mist", "happy", "open", "stand", "left"),
-            ("Most people wait to save whatever is left at month end.", "Saving what is left?", "drift_left", "petals", "worried", "none", "stand", "right"),
-            ("But there is usually nothing left. So I do it the other way.", "Nothing is ever left", "pan_up", "rain", "surprised", "point", "stand", "left"),
-            ("On salary day, I drop one coin in the jar first.", "Pay yourself first", "drift_right", "mist", "determined", "coin", "walk", "left"),
-            ("Small coins, every month, add up much faster than you think.", "Small steps add up", "zoom_out", "snow", "happy", "open", "stand", "right"),
-            ("Save first, spend what remains. Try it this month.", "Save first, spend later", "pan_down", "petals", "happy", "coin", "stand", "left"),
+            ("Maya lost four thousand dollars in eleven minutes.", "$4,000 gone in 11 minutes", "zoom_in", "rain", "surprised", "point", "stand", "left"),
+            ("It began with one text. Your bank account has been locked. Tap here.", "One text. One link.", "drift_left", "fireflies", "worried", "none", "stand", "right"),
+            ("The page looked perfect. Same colors. Same logo. Even the same fonts.", "It looked perfect", "pan_up", "mist", "worried", "open", "stand", "left"),
+            ("Then a calm voice called. Same bank, same urgency. Do it now, or lose everything.", "Then the phone rang", "drift_right", "rain", "worried", "point", "stand", "left"),
+            ("The trick is not technology. It is panic. Fear makes smart people hurry.", "The real weapon: panic", "zoom_out", "snow", "determined", "open", "stand", "right"),
+            ("According to the FTC, scammers love urgency. A real bank never rushes you.", "Real banks never rush you", "pan_down", "leaves", "neutral", "open", "stand", "left"),
+            ("So here is the rule. Hang up. Call the number on the back of your card.", "Hang up. Call back.", "drift_left", "mist", "determined", "coin", "stand", "right"),
+            ("Would you have caught it? Follow for tomorrow's money trap.", "Would you catch it?", "zoom_in", "coins", "happy", "open", "stand", "left"),
         ],
     },
     "hi": {
@@ -1906,23 +2283,37 @@ DEMO = {
 }
 
 
-DEMO_EXTRA = [  # companion, props, action override, effect
-    ("none", ["coin_jar"], None, "fireflies"),
-    ("dadi", ["wallet", "calendar"], None, "leaves"),
-    ("none", ["clock", "phone"], None, "rain"),
-    ("uncle", ["tea_stall", "lantern"], None, "lanterns"),
-    ("friend", ["sapling", "graph_up"], None, "coins"),
-    ("dadi", ["piggy_bank", "rupee_sign"], "jump", "petals"),
-]
+DEMO_EXTRA = {  # companion, props, action override, effect, crowd
+    "en": [
+        ("none", ["warning_sign", "phone"], None, "rain", False),
+        ("friend", ["envelope"], None, "fireflies", True),
+        ("none", ["credit_card", "magnifier"], None, "mist", False),
+        ("scammer", ["clock"], None, "rain", False),
+        ("none", ["clock", "lock"], None, "snow", False),
+        ("banker", ["bank"], None, "leaves", True),
+        ("grandma", ["lock", "shield"], None, "mist", False),
+        ("friend", ["magnifier", "money_coin"], "jump", "coins", False),
+    ],
+    "hi": [
+        ("none", ["coin_jar"], None, "fireflies", False),
+        ("grandma", ["wallet", "calendar"], None, "leaves", False),
+        ("none", ["clock", "phone"], None, "rain", False),
+        ("uncle", ["tea_stall", "lantern"], None, "lanterns", False),
+        ("friend", ["sapling", "graph_up"], None, "coins", False),
+        ("grandma", ["piggy_bank", "money_coin"], "jump", "petals", False),
+    ],
+}
 
 
 def demo_story(lang: str) -> dict:
     story = _demo_story(lang)
-    for sc, (cp, pr, act, eff) in zip(story["scenes"], DEMO_EXTRA):
-        sc["companion"], sc["props"], sc["effect"] = cp, pr, eff
+    for sc, (cp, pr, act, eff, cr) in zip(story["scenes"], DEMO_EXTRA[lang]):
+        sc["companion"], sc["props"], sc["effect"], sc["crowd"] = cp, pr, eff, cr
         if act:
             sc["action"] = act
         normalize_scene(sc)
+    story["story_type"] = "scam" if lang == "en" else "secret"
+    story["sources"] = []
     return story
 
 
@@ -1970,7 +2361,6 @@ def main():
     ep = int(state["episode"])
     langs = CFG["languages"]
     lang = args.lang or langs[ep % len(langs)]
-    topic = CFG["topics"][ep % len(CFG["topics"])]
     tag = f"demo_{lang}" if args.demo else f"episode_{ep + 1:03d}"
     log(f"== {tag}  language={lang}")
 
@@ -1983,7 +2373,9 @@ def main():
         story = demo_story(lang)
         demo_voice(story, wav)
     else:
-        log("1) story"); story = make_story(lang, topic, state.get("titles", []))
+        log("0) news")
+        brief = get_brief(state)
+        log("1) story"); story = make_story(lang, brief, state.get("titles", []))
         log(f"   title: {story['title']}  ({len(story['scenes'])} scenes)")
         log("2) voice"); make_voice(story, lang, wav)
         fit_audio_length(wav, CFG["max_seconds"] - CFG["lead_seconds"] - CFG["tail_seconds"])
@@ -2014,9 +2406,10 @@ def main():
         log("5) upload skipped" + ("" if args.no_upload else " (YouTube secrets not set)"))
         log("   episode counter NOT advanced (nothing was published)")
         return
-    log("5) upload"); upload_youtube(mp4, story, lang, credits, privacy)
+    log("5) upload"); upload_youtube(mp4, story, lang, credits, privacy, thumb)
     state["episode"] = ep + 1
     state["titles"] = (state.get("titles", []) + [story["title"]])[-60:]
+    state["topics"] = (state.get("topics", []) + [story.get("topic", "")])[-60:]
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     log("done")
 
