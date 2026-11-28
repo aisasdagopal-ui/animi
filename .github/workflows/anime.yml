@@ -2,7 +2,7 @@ name: ink-wash-anime
 
 on:
   schedule:
-    - cron: "30 3 * * *"        # every day 09:00 India time (03:30 UTC)
+    - cron: "0 */6 * * *"        # every 6 hours (00:00, 06:00, 12:00, 18:00 UTC)
   workflow_dispatch:
     inputs:
       demo:
@@ -19,7 +19,7 @@ on:
         options: [private, unlisted, public]
         default: private
       lang:
-        description: "Language (auto = alternate English/Hindi)"
+        description: "Language (auto = the languages listed in config/studio.json, English by default)"
         type: choice
         options: [auto, en, hi]
         default: auto
@@ -34,7 +34,7 @@ concurrency:
 jobs:
   episode:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -65,7 +65,7 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID || secrets.YOUTUBE_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET || secrets.YOUTUBE_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN || secrets.YOUTUBE_REFRESH_TOKEN }}
-          YT_PRIVACY: ${{ github.event.inputs.privacy || vars.YT_PRIVACY || 'private' }}
+          YT_PRIVACY: ${{ github.event.inputs.privacy || vars.YT_PRIVACY || 'public' }}
         run: |
           ARGS=""
           if [ "${{ github.event.inputs.demo }}" = "true" ]; then ARGS="--demo"; fi
@@ -92,4 +92,4 @@ jobs:
           git config user.name "ink-studio-bot"
           git config user.email "ink-studio-bot@users.noreply.github.com"
           git add data/state.json
-          git diff --cached --quiet || (git commit -m "Update episode counter" && git push)
+          git diff --cached --quiet || (git commit -m "Update episode counter" && git pull --rebase origin "${{ github.ref_name }}" && git push)
