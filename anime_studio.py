@@ -3715,7 +3715,8 @@ def main():
     log("done")
 
 
+import studio_boost
+studio_boost.install(globals())
+
 if __name__ == "__main__":
     main()
-  import studio_boost
-studio_boost.install(globals())
