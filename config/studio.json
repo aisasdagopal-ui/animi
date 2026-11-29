@@ -71,16 +71,19 @@
   "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American everyday setting, no people. Layered depth: a detailed foreground, a middle ground and a hazy far background, with a flat open ground area across the lower third.",
   "max_ai_images": 10,
   "image_sources": {
-    "pexels": true,
-    "commons": true,
-    "met": true,
-    "aic": true,
-    "cleveland": true
+    "art": true,
+    "pexels": false,
+    "commons": false,
+    "met": false,
+    "aic": false,
+    "cleveland": false
   },
   "music": {
     "enabled": true,
-    "volume": 0.2,
-    "duck": 0.6
+    "volume": 0.58,
+    "duck": 0.55,
+    "sfx": true,
+    "sfx_volume": 0.34
   },
   "youtube": {
     "privacy": "public",
@@ -153,5 +156,6 @@
         "https://feeds.npr.org/1006/rss.xml"
       ]
     ]
-  }
+  },
+  "use_gemini_images": false
 }
