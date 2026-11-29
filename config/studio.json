@@ -72,7 +72,10 @@
   "max_ai_images": 10,
   "image_sources": {
     "pexels": true,
-    "met": true
+    "commons": true,
+    "met": true,
+    "aic": true,
+    "cleveland": true
   },
   "music": {
     "enabled": true,
