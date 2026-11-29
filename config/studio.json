@@ -6,22 +6,239 @@
   ],
   "currency_note": "Audience: adults in the United States. Use US dollars ($) and everyday American situations (rent, paycheck, credit card, student loans, 401(k), car payment, online shopping, text and phone scams).",
   "topics": [
-    "the fake bank-fraud text that makes smart people hand over their accounts in minutes",
-    "AI voice-clone calls: how scammers fake a family member asking for emergency money",
-    "the 'you owe the IRS' call and why real tax agencies never demand gift cards or crypto",
-    "fake job offers that ask you to deposit a check and send money back",
-    "why a high-yield 'guaranteed' investment is the loudest red flag in money",
-    "the hidden fee costs that quietly eat a 401(k) over thirty years",
-    "buy now pay later: how small installments hide a big total",
-    "the credit card minimum payment trap in real numbers",
-    "romance and crypto scams: how 'pig butchering' builds trust before taking everything",
-    "subscription traps: how free trials turn into yearly charges",
-    "why checking your credit report can protect you from identity theft",
-    "the used-car and rental-deposit scams that target people who are in a hurry",
-    "why 'inflation' hurts savings accounts that pay nothing",
-    "marketplace scams: overpayment, fake shipping labels and payment-app tricks",
-    "what actually happens to your money if your bank fails and what deposit insurance covers",
-    "student-loan relief scams that charge fees for things that are free"
+    "the fake bank-fraud text that pressures customers to share a one-time code",
+    "AI voice-clone emergency calls and the verification step that can stop the scam",
+    "fake job checks and why a deposited check can still be reversed",
+    "the credit-card minimum-payment trap and how interest keeps a balance alive",
+    "subscription renewals and the annual cost hidden behind monthly charges",
+    "why a broad market index can rise while many individual shares fall",
+    "how to read an earnings headline without reacting to one number",
+    "how to read an IPO prospectus before a company lists",
+    "what a lock-up period can mean after a public listing",
+    "what a Federal Reserve rate change can mean for borrowers and savers",
+    "how inflation data affects everyday household costs",
+    "the hidden fees that can reduce a retirement account over time"
+  ],
+  "content_rotation": [
+    {
+      "id": "scam_alert",
+      "label": "Scam alert",
+      "keywords": [
+        "scam",
+        "scams",
+        "fraud",
+        "phishing",
+        "identity theft",
+        "fake bank",
+        "account takeover",
+        "impersonation",
+        "spoof",
+        "stolen",
+        "robocall",
+        "fraudster",
+        "cybercrime",
+        "ransomware",
+        "one-time code",
+        "consumer alert",
+        "FTC",
+        "Krebs"
+      ],
+      "fallback_topics": [
+        "the fake bank-fraud text that pressures customers to share a one-time code",
+        "AI voice-clone emergency calls and the family verification step that can stop the scam",
+        "fake job checks and why a deposited check can still be reversed",
+        "marketplace overpayment scams and how to verify payment independently"
+      ]
+    },
+    {
+      "id": "personal_finance",
+      "label": "Personal finance",
+      "keywords": [
+        "personal finance",
+        "credit card",
+        "minimum payment",
+        "student loan",
+        "mortgage",
+        "rent",
+        "paycheck",
+        "budget",
+        "saving",
+        "savings",
+        "retirement",
+        "401(k)",
+        "401k",
+        "subscription",
+        "household debt",
+        "consumer spending",
+        "bank account",
+        "interest rate",
+        "fees",
+        "insurance"
+      ],
+      "fallback_topics": [
+        "the credit-card minimum-payment trap and how interest keeps a balance alive",
+        "subscription renewals and the annual cost hidden behind monthly charges",
+        "how to build a realistic cash buffer from a paycheck",
+        "the hidden fees that can reduce a retirement account over time"
+      ]
+    },
+    {
+      "id": "scam_alert",
+      "label": "Scam alert",
+      "keywords": [
+        "scam",
+        "scams",
+        "fraud",
+        "phishing",
+        "identity theft",
+        "fake bank",
+        "account takeover",
+        "impersonation",
+        "spoof",
+        "stolen",
+        "robocall",
+        "fraudster",
+        "cybercrime",
+        "ransomware",
+        "one-time code",
+        "consumer alert",
+        "FTC",
+        "Krebs"
+      ],
+      "fallback_topics": [
+        "the fake tax or bank call that uses urgency to make people pay immediately",
+        "romance and crypto scams that build trust before asking for money",
+        "fake delivery and payment-app messages that steal account access",
+        "student-loan relief scams that charge for free government help"
+      ]
+    },
+    {
+      "id": "stock_market",
+      "label": "Stock market and investing",
+      "keywords": [
+        "stock",
+        "stocks",
+        "stock market",
+        "share price",
+        "shares",
+        "equities",
+        "S&P 500",
+        "Nasdaq",
+        "Dow Jones",
+        "Wall Street",
+        "earnings",
+        "market rally",
+        "market selloff",
+        "trading",
+        "investor",
+        "dividend",
+        "index fund",
+        "bond yield",
+        "market volatility"
+      ],
+      "fallback_topics": [
+        "why a broad market index can rise while many individual shares fall",
+        "how to read an earnings headline without reacting to one number",
+        "diversification and why one company is not a complete investment plan",
+        "what volatility means when market prices move sharply"
+      ]
+    },
+    {
+      "id": "scam_alert",
+      "label": "Scam alert",
+      "keywords": [
+        "scam",
+        "scams",
+        "fraud",
+        "phishing",
+        "identity theft",
+        "fake bank",
+        "account takeover",
+        "impersonation",
+        "spoof",
+        "stolen",
+        "robocall",
+        "fraudster",
+        "cybercrime",
+        "ransomware",
+        "one-time code",
+        "consumer alert",
+        "FTC",
+        "Krebs"
+      ],
+      "fallback_topics": [
+        "the fake bank-fraud text that pressures customers to share a one-time code",
+        "AI voice-clone emergency calls and the family verification step that can stop the scam",
+        "fake job checks and why a deposited check can still be reversed",
+        "marketplace overpayment scams and how to verify payment independently"
+      ]
+    },
+    {
+      "id": "latest_money_news",
+      "label": "Latest money and economic news",
+      "keywords": [],
+      "fallback_topics": [
+        "what a Federal Reserve rate change can mean for borrowers and savers",
+        "how inflation data affects everyday household costs",
+        "what jobs and wage reports do and do not reveal",
+        "how to separate a financial headline from the confirmed policy detail"
+      ]
+    },
+    {
+      "id": "scam_alert",
+      "label": "Scam alert",
+      "keywords": [
+        "scam",
+        "scams",
+        "fraud",
+        "phishing",
+        "identity theft",
+        "fake bank",
+        "account takeover",
+        "impersonation",
+        "spoof",
+        "stolen",
+        "robocall",
+        "fraudster",
+        "cybercrime",
+        "ransomware",
+        "one-time code",
+        "consumer alert",
+        "FTC",
+        "Krebs"
+      ],
+      "fallback_topics": [
+        "the fake tax or bank call that uses urgency to make people pay immediately",
+        "romance and crypto scams that build trust before asking for money",
+        "fake delivery and payment-app messages that steal account access",
+        "student-loan relief scams that charge for free government help"
+      ]
+    },
+    {
+      "id": "ipo_watch",
+      "label": "IPO watch",
+      "keywords": [
+        "IPO",
+        "initial public offering",
+        "go public",
+        "public listing",
+        "stock listing",
+        "listing debut",
+        "share offering",
+        "prospectus",
+        "underwriter",
+        "lock-up",
+        "lockup",
+        "SEC filing",
+        "new listing"
+      ],
+      "fallback_topics": [
+        "how to read an IPO prospectus before a company lists",
+        "what a lock-up period can mean after a public listing",
+        "why IPO first-day trading can be volatile",
+        "how share count and use of proceeds shape an IPO story"
+      ]
+    }
   ],
   "target_seconds": 52,
   "max_seconds": 58,
@@ -44,9 +261,9 @@
   },
   "models": {
     "text": [
-      "gemini-3.8-flash",
       "gemini-3.7-flash",
       "gemini-3.6-flash",
+      "gemini-3.8-flash",
       "gemini-3.5-flash-lite"
     ],
     "image": [
@@ -60,30 +277,54 @@
       "gemini-3.1-flash-tts-preview"
     ]
   },
+  "retry_attempts": 3,
+  "retry_base_seconds": 4,
+  "retry_max_seconds": 16,
+  "retry_429_seconds": 20,
+  "call_deadline_s": 40,
+  "gemini_timeout_s": 40,
+  "step_budget_s": 600,
+  "editor_step_budget_s": 420,
+  "tts_timeout_s": 90,
+  "tts_call_deadline_s": 100,
+  "allow_offline_tts_fallback": true,
+  "offline_tts_voice": "en-us",
+  "offline_tts_rate": 150,
+  "offline_tts_amplitude": 145,
+  "audio": {
+    "voice_loudnorm": true,
+    "voice_lufs": -15.0,
+    "voice_true_peak_db": -2.0,
+    "fallback_voice_peak": 0.86
+  },
   "voices": {
     "en": "Charon",
     "hi": "Kore"
   },
   "tts_style": {
-    "en": "Read this like a gripping true-story podcast host: tense and intriguing, a little quieter and slower during the suspense, then clear and confident at the takeaway. Leave a short pause between paragraphs:",
+    "en": "Read this like a gripping true-story podcast host: tense and intriguing, a little quieter and slower during the suspense, then clear and confident at the takeaway. Keep the voice forward and easy to understand. Leave a short pause between paragraphs:",
     "hi": "Read this in Hindi like a gripping true-story podcast host: tense and intriguing, with clear pauses between paragraphs:"
   },
-  "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American everyday setting, no people. Layered depth: a detailed foreground, a middle ground and a hazy far background, with a flat open ground area across the lower third.",
+  "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American finance-related setting, relevant financial objects, no people. Layered depth: detailed foreground and middle ground, hazy financial-district or home-office background, flat open ground area across the lower third.",
   "max_ai_images": 10,
   "image_sources": {
-    "art": true,
-    "pexels": false,
-    "commons": false,
+    "art": false,
+    "pexels": true,
+    "commons": true,
     "met": false,
     "aic": false,
     "cleveland": false
   },
   "music": {
     "enabled": true,
-    "volume": 0.12,
-    "duck": 0.55,
+    "volume": 0.035,
+    "duck": 0.95,
     "sfx": true,
-    "sfx_volume": 0.11
+    "sfx_volume": 0.012,
+    "sfx_duck": 0.95,
+    "transition_sfx_scale": 0.1,
+    "ending_sfx_scale": 0.12,
+    "mix_headroom": 0.95
   },
   "youtube": {
     "privacy": "public",
@@ -100,7 +341,10 @@
       "finance news",
       "money news",
       "consumer protection",
-      "scam prevention"
+      "scam prevention",
+      "stock market education",
+      "IPO news",
+      "investing basics"
     ],
     "hashtags": [
       "Shorts",
@@ -113,7 +357,8 @@
   "currency": "usd",
   "news": {
     "max_age_days": 4,
-    "max_headlines": 40,
+    "max_headlines": 60,
+    "use_gemini_search_fallback": false,
     "feeds": [
       [
         "FTC Consumer Protection",
@@ -130,10 +375,6 @@
       [
         "MarketWatch",
         "https://feeds.content.dowjones.io/public/rss/mw_topstories"
-      ],
-      [
-        "Yahoo Finance",
-        "https://finance.yahoo.com/news/rssindex"
       ],
       [
         "CFPB",
@@ -158,9 +399,6 @@
     ]
   },
   "use_gemini_images": false,
-  "gemini_timeout_s": 90,
-  "tts_timeout_s": 120,
-  "art_time_budget_s": 240,
-  "call_deadline_s": 100,
-  "step_budget_s": 420
+  "art_time_budget_s": 180,
+  "discover_additional_models": false
 }
