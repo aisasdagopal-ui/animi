@@ -80,10 +80,10 @@
   },
   "music": {
     "enabled": true,
-    "volume": 0.20,
-    "duck": 0.75,
+    "volume": 0.12,
+    "duck": 0.55,
     "sfx": true,
-    "sfx_volume": 0.08
+    "sfx_volume": 0.11
   },
   "youtube": {
     "privacy": "public",
