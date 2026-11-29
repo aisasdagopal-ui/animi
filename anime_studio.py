@@ -3717,3 +3717,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+  import studio_boost
+studio_boost.install(globals())
