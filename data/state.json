@@ -1,5 +1,5 @@
 {
-  "episode": 8,
+  "episode": 9,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -8,7 +8,8 @@
     "The $51,000 New Car Trap Nobody Warned You About",
     "The Hidden Fees Eating Your Retirement Accounts",
     "The $4 Payment Trap That Quietly Drains Your Paycheck",
-    "The 5,100 Millionaire IPO Trap Nobody Talks About"
+    "The 5,100 Millionaire IPO Trap Nobody Talks About",
+    "The AI Holiday Shopping Scam Exposed"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -17,7 +18,8 @@
     "The average price of a new car hit an all-time record of $51,109.",
     "the hidden fee costs that quietly eat a 401(k) over thirty years",
     "buy now pay later: how small installments hide a big total",
-    "Anthropic's IPO created roughly 5,100 paper millionaires among its employees, bringing unexpected sudden wealth risks."
+    "Anthropic's IPO created roughly 5,100 paper millionaires among its employees, bringing unexpected sudden wealth risks.",
+    "Scammers are using AI tools to build fake storefronts and misleading product listings during the holiday shopping season."
   ],
   "art_used": [
     "wc:12133692",
@@ -36,9 +38,20 @@
     "cma:711657",
     "met:671028",
     "wc:65056391",
-    "aic:64754"
+    "aic:64754",
+    "met:37905",
+    "met:45095",
+    "wc:64634389",
+    "met:78709",
+    "cma:137291",
+    "met:54038",
+    "met:54154",
+    "met:55888",
+    "met:55156",
+    "met:849493"
   ],
   "pillar_history": [
-    "ipo_watch"
+    "ipo_watch",
+    "scam_alert"
   ]
 }
