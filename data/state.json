@@ -1,19 +1,21 @@
 {
-  "episode": 6,
+  "episode": 7,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
     "The £9,000 Home Repair Scam Trap",
     "Another Major U.S. Bank Just Collapsed",
     "The $51,000 New Car Trap Nobody Warned You About",
-    "The Hidden Fees Eating Your Retirement Accounts"
+    "The Hidden Fees Eating Your Retirement Accounts",
+    "The $4 Payment Trap That Quietly Drains Your Paycheck"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
     "Organized networks of rogue plumbers and electricians are scamming homeowners by blowing up routine repairs into massive bills.",
     "Federal regulators have shut down United Fidelity Bank in the largest U.S. bank failure since 2024.",
     "The average price of a new car hit an all-time record of $51,109.",
-    "the hidden fee costs that quietly eat a 401(k) over thirty years"
+    "the hidden fee costs that quietly eat a 401(k) over thirty years",
+    "buy now pay later: how small installments hide a big total"
   ],
   "art_used": [
     "wc:12133692",
@@ -24,6 +26,14 @@
     "wc:317092",
     "cma:140301",
     "met:829411",
-    "met:58389"
+    "met:58389",
+    "cma:106965",
+    "met:56935",
+    "wc:44883962",
+    "aic:159534",
+    "cma:711657",
+    "met:671028",
+    "wc:65056391",
+    "aic:64754"
   ]
 }
