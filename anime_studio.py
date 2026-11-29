@@ -138,10 +138,15 @@ SCENES: split the story into $n_min to $n_max scenes (the first scene is the hoo
 - companion standing next to $hero in this scene: one of $comps. grandma = Grandma Rose, wise and calm; uncle = Mr. Park, a local shopkeeper (prices, fees, interest); friend = Maya, a young friend who asks questions or falls for the trick; scammer = a sly hooded figure in sunglasses (use only in scenes that show the trick); banker = a banker in glasses and a red tie. Use a companion in 4 to 6 scenes. When one is present, bring them into the narration (for example: "Maya got a text ...").
 - props: 0 to 3 objects that act out the idea, chosen ONLY from: $props. Meanings: coin_jar = savings, coin_stack = an amount growing, piggy_bank = a saving habit, tea_stall = a coffee cart or small daily spends, shop = buying and prices, wallet = cash, phone = digital payments, calls or texts, calendar = due dates or paydays, sapling = slow growth, graph_up = rising numbers, graph_down = falling numbers or losses, umbrella = protection, lantern = hope or goals, clock = time pressure, shield = safety or insurance, money_coin = money or a price, house = a big goal, warning_sign = danger or a red flag, envelope = a suspicious email or letter, credit_card = cards, debt or fraud, lock = security, magnifier = checking details, bank = banks and rates. Pick the props that match the narration of that scene.
 - crowd: true when the place is busy with people (street, market, bank, mall, subway), otherwise false.
+- art_queries: 3 museum search terms, 1 to 3 plain English words each, for a picture of classical East Asian art (Japanese woodblock prints, Chinese ink paintings) that fits this scene. The pictures come from museum collections, so name CLASSICAL subjects, never modern objects. Translate the idea into a classical motif: bank or vault = castle gate, storehouse, merchant house; scam or trick = fox, mask, night, mist, shadow; panic or time pressure = storm, rain, waves, fire, bridge in rain; money = merchant, rice, market, boats, coins; loss or falling = waterfall, autumn leaves, snow, sinking boat; hope = sunrise, cherry blossom, spring, mountain; crowd = festival, street, ferry; a secret = moon, lantern, mist; a warning = tiger, dragon, thunder. Useful subjects: storm, rain, snow, moon, night, bridge, boat, waves, mountain, river, waterfall, village, market, merchant, castle, gate, temple, teahouse, festival, fox, crane, carp, tiger, dragon, bamboo, pine, plum blossom, cherry blossom, sunrise, harbor, ferry, scroll, lantern, fireworks, road. Make the 3 terms different and ordered from best match to safest.
+- art_style: japanese (woodblock print) or chinese (ink painting) or any. Mix them across the story, and use the style that suits the mood (storms and night scenes: japanese; calm mountains and rivers: chinese).
+- music: the mood of the background music for this scene, one of $moods. Let it change with the story (for example tense, then mystery, then hopeful at the solution).
+- sfx: 0 to 2 sound effects for this scene, only when they add to the moment, from: $sfxs. coin = money moment, gong = big reveal or shock, taiko = drum hit for danger or a decision, whoosh = fast change, heartbeat = fear or suspense, tick = clock or time pressure, bell = calm insight.
+Acting: change $hero's emotion from scene to scene to match the moment and use at least six different emotions across the story. Use the stronger ones (shocked, scared, angry, laughing, sad) at the real turning points. Use gestures that fit: think (hand on chin) when working something out, facepalm for a mistake, cheek (hands on cheeks) for shock, cheer for the happy ending, shrug, wave, stop (palm out) for a warning. Do not repeat the same emotion in two scenes in a row.
 Also give: title (max 60 characters, curiosity-driven, no clickbait lies), description (2 sentences that tease the story), tags (12 to 15 short tags about personal finance, scams, money news and this topic, no # sign).
 Titles already used, do not repeat or imitate: $used
 Return ONLY valid JSON in this shape:
-{"title":"","description":"","tags":[],"scenes":[{"narration":"","caption":"","image_prompt":"","stock_query":"","keywords":[],"camera":"","effect":"","emotion":"","gesture":"","action":"","position":"","companion":"","props":[],"crowd":false}]}"""
+{"title":"","description":"","tags":[],"scenes":[{"narration":"","caption":"","image_prompt":"","stock_query":"","keywords":[],"camera":"","effect":"","emotion":"","gesture":"","action":"","position":"","companion":"","props":[],"crowd":false,"art_queries":["","",""],"art_style":"","music":"","sfx":[]}]}"""
 )
 
 REVIEW_PROMPT = Template(
@@ -155,11 +160,14 @@ If nothing needs fixing, return the JSON unchanged. Return ONLY the JSON.
 $story"""
 )
 
-EMOTIONS = ["neutral", "happy", "worried", "surprised", "determined"]
-GESTURES = ["none", "point", "coin", "open"]
+EMOTIONS = ["neutral", "happy", "worried", "surprised", "determined", "shocked", "sad", "angry", "suspicious", "laughing", "scared", "thinking"]
+MUSIC_MOODS = ["tense", "mystery", "sad", "hopeful", "upbeat", "triumphant", "calm"]
+SFX_KINDS = ["coin", "gong", "taiko", "whoosh", "heartbeat", "tick", "bell"]
+ART_STYLES = ["japanese", "chinese", "any"]
+GESTURES = ["none", "point", "coin", "open", "think", "facepalm", "cheek", "cheer", "shrug", "wave", "stop"]
 ACTIONS = ["stand", "walk", "jump"]
 COMPANIONS = ["none", "grandma", "uncle", "friend", "scammer", "banker"]
-COMP_EMO = {"neutral": "neutral", "happy": "happy", "worried": "determined", "surprised": "happy", "determined": "happy"}
+COMP_EMO = {"neutral": "neutral", "happy": "happy", "worried": "determined", "surprised": "happy", "determined": "happy", "shocked": "scared", "sad": "sad", "angry": "worried", "suspicious": "suspicious", "laughing": "happy", "scared": "determined", "thinking": "thinking"}
 POSITIONS = ["left", "center", "right"]
 
 
@@ -193,6 +201,10 @@ def clean_story(d: dict) -> dict:
                 "companion": s.get("companion"),
                 "props": s.get("props") or [],
                 "crowd": bool(s.get("crowd")),
+                "art_queries": [str(q).strip().lower()[:40] for q in (s.get("art_queries") or []) if str(q).strip()][:3],
+                "art_style": s.get("art_style") if s.get("art_style") in ART_STYLES else "any",
+                "music": s.get("music") if s.get("music") in MUSIC_MOODS else None,
+                "sfx": [x for x in (s.get("sfx") or []) if x in SFX_KINDS][:2],
             }
         )
         normalize_scene(scenes[-1])
@@ -379,6 +391,8 @@ def make_story(lang: str, brief: dict, used_titles: list[str]) -> dict:
         poss=", ".join(POSITIONS),
         comps=", ".join(COMPANIONS),
         props=", ".join(PROP_KINDS),
+        moods=", ".join(MUSIC_MOODS),
+        sfxs=", ".join(SFX_KINDS),
         used="; ".join(used_titles[-30:]) or "none yet",
     )
     from google.genai import types
@@ -646,6 +660,252 @@ def make_music(duration: float, seed: int, sr: int) -> np.ndarray:
     return (out / (np.abs(out).max() + 1e-9) * 0.9).astype(np.float32)
 
 
+# ----------------------------------------------------------------------------
+# 2c. STORY SCORE: mood-driven music + sound effects, all synthesised by code
+#     instruments: koto, shamisen, shakuhachi-style flute, taiko, gong, temple bell, pad
+# ----------------------------------------------------------------------------
+SCALES = {"hirajoshi": [0, 2, 3, 7, 8], "in": [0, 1, 5, 7, 8], "yo": [0, 2, 5, 7, 9]}
+MOODS = {  # bpm, root Hz, scale, pad intervals, koto prob, step (beats), octave, shamisen, heartbeat, taiko(bar), taiko on beats, flute, bell, riser
+    "tense": dict(bpm=80, root=110.0, scale="in", pad=[0, 1, 7], koto=0.34, step=0.5, oct=1, sham=0.0, heart=True, taiko=0.45, beats=False, flute=0.0, bell=0.0, riser=True, padv=0.11),
+    "mystery": dict(bpm=58, root=146.8, scale="in", pad=[0, 7, 10], koto=0.26, step=1.0, oct=1, sham=0.0, heart=False, taiko=0.0, beats=False, flute=0.55, bell=0.3, riser=False, padv=0.09),
+    "sad": dict(bpm=54, root=130.8, scale="hirajoshi", pad=[0, 3, 7], koto=0.24, step=1.0, oct=1, sham=0.0, heart=False, taiko=0.0, beats=False, flute=0.75, bell=0.15, riser=False, padv=0.09),
+    "hopeful": dict(bpm=84, root=196.0, scale="yo", pad=[0, 7, 12], koto=0.62, step=0.5, oct=1, sham=0.0, heart=False, taiko=0.0, beats=False, flute=0.35, bell=0.2, riser=False, padv=0.08),
+    "upbeat": dict(bpm=112, root=220.0, scale="yo", pad=[0, 7], koto=0.7, step=0.5, oct=1, sham=0.55, heart=False, taiko=0.0, beats=True, flute=0.12, bell=0.0, riser=False, padv=0.06),
+    "triumphant": dict(bpm=96, root=196.0, scale="yo", pad=[0, 7, 12, 16], koto=0.55, step=0.5, oct=1, sham=0.25, heart=False, taiko=0.85, beats=False, flute=0.4, bell=0.1, riser=False, padv=0.10),
+    "calm": dict(bpm=60, root=146.8, scale="hirajoshi", pad=[0, 7], koto=0.3, step=1.0, oct=1, sham=0.0, heart=False, taiko=0.0, beats=False, flute=0.2, bell=0.1, riser=False, padv=0.07),
+}
+
+
+def _tt(dur: float, sr: int) -> np.ndarray:
+    return np.arange(int(dur * sr), dtype=np.float32) / sr
+
+
+def _lowpass(x: np.ndarray, k: int) -> np.ndarray:
+    return np.convolve(x, np.ones(k, np.float32) / k, mode="same")
+
+
+def i_koto(f, sr, dur=2.4, bright=1.0):
+    t = _tt(dur, sr)
+    sig = np.zeros_like(t)
+    for h, amp in enumerate((1.0, 0.55, 0.32, 0.18, 0.10), start=1):
+        sig += amp * np.sin(2 * np.pi * f * h * t * (1 + 0.0006 * h * h)) * np.exp(-t * (2.2 + 1.6 * h / bright))
+    click = np.random.default_rng(int(f * 10)).normal(0, 1, len(t)).astype(np.float32) * np.exp(-t * 90) * 0.12 * bright
+    return (sig + click) * (1 - np.exp(-t * 600))
+
+
+def i_shamisen(f, sr, dur=1.1):
+    t = _tt(dur, sr)
+    sig = sum(a * np.sin(2 * np.pi * f * h * t) * np.exp(-t * (4.5 + 0.7 * h)) for h, a in enumerate((1.0, 0.8, 0.6, 0.5, 0.35, 0.25, 0.15), start=1))
+    twang = np.random.default_rng(int(f)).normal(0, 1, len(t)).astype(np.float32) * np.exp(-t * 60) * 0.3
+    return (sig + twang) * (1 - np.exp(-t * 800))
+
+
+def i_flute(f, sr, dur=3.0):
+    t = _tt(dur, sr)
+    vib = 1 + 0.006 * np.sin(2 * np.pi * 5.2 * t) * np.clip(t / 0.8, 0, 1)
+    ph = 2 * np.pi * f * np.cumsum(vib) / sr
+    tone = np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.08 * np.sin(3 * ph)
+    breath = _lowpass(np.random.default_rng(int(f * 3)).normal(0, 1, len(t)).astype(np.float32), 10) * 0.9
+    env = np.clip(t / 0.18, 0, 1) * np.clip((dur - t) / 0.45, 0, 1) * (0.85 + 0.15 * np.sin(2 * np.pi * 4.1 * t))
+    return (tone * 0.7 + breath * 0.35) * env
+
+
+def i_taiko(sr, dur=1.5, lo=50.0):
+    t = _tt(dur, sr)
+    ph = 2 * np.pi * np.cumsum(lo + 75 * np.exp(-t * 13)) / sr
+    slap = _lowpass(np.random.default_rng(7).normal(0, 1, len(t)).astype(np.float32), 3) * np.exp(-t * 38) * 0.5
+    return np.sin(ph) * np.exp(-t * 4.6) + slap
+
+
+def i_gong(sr, dur=5.0, f=98.0):
+    t = _tt(dur, sr)
+    sig = sum(a * np.sin(2 * np.pi * f * r * t + k) * np.exp(-t * d) for k, (r, a, d) in enumerate(((1, 1, 0.9), (1.47, 0.7, 1.1), (2.09, 0.55, 1.4), (2.57, 0.4, 1.8), (3.31, 0.3, 2.2), (4.15, 0.2, 2.8))))
+    return sig * (1 - np.exp(-t * 14)) * 0.6
+
+
+def i_bell(f, sr, dur=3.5):
+    t = _tt(dur, sr)
+    return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t * d) for r, a, d in ((1, 1, 1.2), (2.76, 0.6, 1.7), (5.4, 0.35, 2.4), (8.93, 0.2, 3.2))) * (1 - np.exp(-t * 900)) * 0.7
+
+
+def i_heart(sr):
+    out = np.zeros(int(0.7 * sr), np.float32)
+    for off, amp in ((0.0, 1.0), (0.27, 0.7)):
+        t = _tt(0.2, sr)
+        th = np.sin(2 * np.pi * (58 - 20 * t) * t) * np.exp(-t * 20) * amp
+        a = int(off * sr)
+        out[a : a + len(th)] += th
+    return out
+
+
+def i_tick(sr):
+    t = _tt(0.06, sr)
+    return np.sin(2 * np.pi * 2300 * t) * np.exp(-t * 130) * 0.7 + np.random.default_rng(3).normal(0, 1, len(t)).astype(np.float32) * np.exp(-t * 300) * 0.2
+
+
+def i_coin(sr):
+    out = np.zeros(int(0.9 * sr), np.float32)
+    for off, amp in ((0.0, 1.0), (0.13, 0.7)):
+        t = _tt(0.55, sr)
+        c = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t * d) for f, a, d in ((2093, 1.0, 6.0), (3136, 0.7, 8.0), (4186, 0.45, 11.0))) * amp * 0.5
+        a = int(off * sr)
+        out[a : a + len(c)] += c
+    return out
+
+
+def _sweep_noise(sr, dur, rising=True, seed=1):
+    n = int(dur * sr)
+    x = np.random.default_rng(seed).normal(0, 1, n).astype(np.float32)
+    a = np.linspace(0.02, 0.55, n) if rising else np.linspace(0.55, 0.02, n)
+    y = np.empty(n, np.float32)
+    v = 0.0
+    for i in range(n):
+        v += a[i] * (x[i] - v)
+        y[i] = v
+    env = np.sin(np.linspace(0, np.pi, n)) ** 2
+    return y * env * 3.0
+
+
+def render_mood(mood: str, dur: float, sr: int, rng, change: bool, first: bool) -> np.ndarray:
+    c = MOODS[mood]
+    out = np.zeros(int((dur + 1.0) * sr) + sr * 4, np.float32)
+    beat = 60.0 / c["bpm"]
+    root, scale = c["root"], SCALES[c["scale"]]
+
+    def deg(i, o=0):
+        return root * 2 ** ((scale[i % 5] + 12 * (i // 5) + 12 * o) / 12)
+
+    def put(sig, t, g=1.0):
+        a = int(t * sr)
+        if 0 <= a < len(out):
+            sig = sig[: len(out) - a]
+            out[a : a + len(sig)] += sig * g
+
+    tt = _tt(dur + 1.0, sr)  # pad: a slow chord
+    lfo = 0.65 + 0.35 * np.sin(2 * np.pi * 0.11 * tt + rng.uniform(0, 6))
+    for k, iv in enumerate(c["pad"]):
+        f = root / 2 * 2 ** (iv / 12)
+        pad = (np.sin(2 * np.pi * f * tt) + 0.5 * np.sin(2 * np.pi * f * 2.004 * tt) + 0.3 * np.sin(2 * np.pi * f * 0.996 * tt)) * lfo
+        out[: len(pad)] += pad * c["padv"] / (1 + 0.3 * k)
+    idx, t, n_step = int(rng.integers(0, 5)), 0.2, 0
+    while t < dur:
+        accent = 1.0 if n_step % int(max(1, round(1 / c["step"]))) == 0 else 0.72
+        if rng.random() < c["koto"]:
+            idx = int(np.clip(idx + rng.choice([-2, -1, -1, 1, 1, 2]), -2, 9))
+            put(i_koto(deg(idx, c["oct"]), sr), t, 0.5 * accent * rng.uniform(0.7, 1.0))
+        if c["sham"] and rng.random() < c["sham"]:
+            put(i_shamisen(deg(idx + int(rng.choice([0, 2])), c["oct"]), sr), t, 0.28 * accent)
+        if c["beats"] and n_step % 2 == 0 and rng.random() < 0.7:
+            put(i_taiko(sr, 0.7, 62.0), t, 0.45 if n_step % 4 == 0 else 0.25)
+        t += beat * c["step"]
+        n_step += 1
+    if c["heart"]:
+        t = 0.0
+        while t < dur:
+            put(i_heart(sr), t, 0.55)
+            t += beat * 1.5
+    bar = beat * 4
+    t = 0.0
+    while t < dur and c["taiko"]:
+        if rng.random() < c["taiko"]:
+            put(i_taiko(sr), t, 0.6)
+            if mood == "triumphant" and rng.random() < 0.5:
+                put(i_taiko(sr, 0.9, 58.0), t + beat * 0.5, 0.35)
+        t += bar
+    t = beat
+    while t < dur - 1.0 and c["flute"]:
+        if rng.random() < c["flute"] * 0.6:
+            put(i_flute(deg(int(rng.integers(0, 6)), 1 if mood in ("sad", "mystery") else 2), sr, float(rng.uniform(2.2, 3.6))), t, 0.34)
+            t += beat * 3
+        t += beat * 2
+    t = beat * 2
+    while t < dur - 1.0 and c["bell"]:
+        if rng.random() < c["bell"]:
+            put(i_bell(deg(int(rng.integers(0, 5)), 2), sr), t, 0.18)
+        t += beat * 4
+    if mood in ("triumphant", "hopeful") and (change or first):  # guzheng-style rising run
+        for k in range(8):
+            put(i_koto(deg(k, 1), sr, 1.8, 1.2), 0.05 + 0.07 * k, 0.4)
+    if c["riser"] and dur > 2.5:  # tension swell into the next scene
+        r = _sweep_noise(sr, 1.4, True, int(rng.integers(1, 99))) * 0.06
+        put(r, dur - 1.3)
+    return out
+
+
+def _reverb(x: np.ndarray, sr: int, seed: int) -> np.ndarray:
+    ir_len = int(1.6 * sr)
+    ir = np.random.default_rng(seed).normal(0, 1, ir_len).astype(np.float32) * np.exp(-np.arange(ir_len) / sr * 3.2)
+    size = 1 << int(np.ceil(np.log2(len(x) + ir_len)))
+    wet = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(ir, size), size)[: len(x)].astype(np.float32)
+    wet *= (np.abs(x).max() + 1e-9) / (np.abs(wet).max() + 1e-9)
+    return x * 0.68 + wet * 0.42
+
+
+def make_score(story: dict, bounds: list, n_total: int, sr: int, seed: int) -> np.ndarray:
+    """One continuous score: each scene gets the mood Gemini chose; moods crossfade at the scene changes."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(n_total + sr * 4, np.float32)
+    prev = None
+    for i, sc in enumerate(story["scenes"]):
+        s0, e0 = bounds[i]
+        mood = sc.get("music") if sc.get("music") in MOODS else "calm"
+        seg = render_mood(mood, e0 - s0, sr, rng, prev is not None and mood != prev, i == 0)
+        L = int((e0 - s0) * sr) + sr
+        seg = seg[:L].copy()
+        fi, fo = (int(0.6 * sr) if i else int(0.05 * sr)), int(0.9 * sr)
+        seg[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)
+        seg[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)
+        a = int(s0 * sr)
+        out[a : a + len(seg)] += seg[: len(out) - a]
+        prev = mood
+    out = _reverb(out, sr, seed)[:n_total]
+    fade = int(min(2.0, len(out) / sr / 4) * sr)
+    out[:fade] *= np.linspace(0, 1, fade, dtype=np.float32)
+    out[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)
+    return (out / (np.abs(out).max() + 1e-9) * 0.9).astype(np.float32)
+
+
+def make_sfx(story: dict, bounds: list, n_total: int, sr: int) -> np.ndarray:
+    """Short sound effects placed where Gemini asked for them, plus a soft whoosh into every mood change."""
+    out = np.zeros(n_total + sr * 6, np.float32)
+
+    def put(sig, t, g=1.0):
+        a = max(0, int(t * sr))
+        if a < len(out):
+            sig = sig[: len(out) - a]
+            out[a : a + len(sig)] += sig * g
+
+    prev = None
+    for i, sc in enumerate(story["scenes"]):
+        t0 = bounds[i][0]
+        mood = sc.get("music")
+        wanted = list(sc.get("sfx") or [])
+        if i == 0 and not wanted:
+            wanted = ["gong"] if mood not in ("upbeat", "hopeful") else ["bell"]
+        if i > 0 and prev is not None and mood != prev and "whoosh" not in wanted:
+            put(_sweep_noise(sr, 0.9, True, 10 + i), t0 - 0.55, 0.35)
+        for kind in wanted:
+            if kind == "coin":
+                put(i_coin(sr), t0 + 0.3, 0.9)
+            elif kind == "gong":
+                put(i_gong(sr), t0 + 0.05, 0.9)
+            elif kind == "taiko":
+                put(i_taiko(sr), t0 + 0.05, 1.0)
+            elif kind == "whoosh":
+                put(_sweep_noise(sr, 0.9, True, 20 + i), t0 - 0.55, 0.6)
+            elif kind == "heartbeat":
+                for k in range(3):
+                    put(i_heart(sr), t0 + 0.3 + k * 0.85, 0.9)
+            elif kind == "tick":
+                for k in range(5):
+                    put(i_tick(sr), t0 + 0.4 + k * 0.5, 0.8)
+            elif kind == "bell":
+                put(i_bell(880.0, sr), t0 + 0.15, 0.7)
+        prev = mood
+    out = out[:n_total]
+    return out / max(1.0, float(np.abs(out).max()))  # effects never exceed full scale
+
+
 def load_music_file(path: str, duration: float, sr: int) -> np.ndarray:
     tmp = OUT_DIR / "_music_tmp.wav"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", path, "-t", f"{duration:.2f}", "-ac", "1", "-ar", str(sr), str(tmp)], check=True)
@@ -654,7 +914,7 @@ def load_music_file(path: str, duration: float, sr: int) -> np.ndarray:
     return x
 
 
-def make_mix(voice_wav: Path, out_wav: Path, seed: int):
+def make_mix(voice_wav: Path, out_wav: Path, seed: int, story: dict | None = None, bounds: list | None = None):
     """Voice + music. Music gets quieter whenever the voice speaks (ducking)."""
     x, sr = read_wav(voice_wav)
     peak = float(np.abs(x).max())
@@ -666,7 +926,12 @@ def make_mix(voice_wav: Path, out_wav: Path, seed: int):
         return
     dur = len(x) / sr
     files = [p for ext in ("mp3", "wav", "m4a", "ogg") for p in glob.glob(str(ROOT / "assets" / "music" / f"*.{ext}"))]
-    m = load_music_file(random.Random(seed).choice(files), dur, sr) if files else make_music(dur, seed, sr)
+    if files:
+        m = load_music_file(random.Random(seed).choice(files), dur, sr)  # your own music, if you add files to assets/music
+    elif story is not None and bounds is not None:
+        m = make_score(story, bounds, len(x), sr, seed)  # a score that follows the story's moods
+    else:
+        m = make_music(dur, seed, sr)
     m = np.pad(m, (0, max(0, len(x) - len(m))))[: len(x)]
     win = int(sr * 0.05)
     k = len(x) // win
@@ -676,6 +941,8 @@ def make_mix(voice_wav: Path, out_wav: Path, seed: int):
     env_full = np.interp(np.arange(len(x)) / sr, (np.arange(k) + 0.5) * 0.05, env)
     gain = mc["volume"] * (1 - mc["duck"] * np.clip(env_full * 1.5, 0, 1))
     mix = x + m * gain
+    if story is not None and bounds is not None and mc.get("sfx", True):
+        mix = mix + make_sfx(story, bounds, len(x), sr) * mc.get("sfx_volume", 0.30) * (1 - 0.4 * np.clip(env_full * 1.5, 0, 1))
     pk = float(np.abs(mix).max())
     if pk > 0.97:
         mix *= 0.97 / pk
@@ -892,6 +1159,176 @@ PROVIDERS = {"pexels": fetch_pexels, "commons": fetch_commons, "met": fetch_met,
 ART_PROVIDERS = ("met", "aic", "cleveland")  # museums: paintings only suit nature scenes
 
 
+# ---- ART DIRECTION: Gemini names classical motifs, we find matching museum paintings (no repeats) ----
+ART_SOURCES = ["aic", "cleveland", "met", "commons"]
+STYLE_WORD = {"japanese": "Japan", "chinese": "China", "any": ""}
+MOOD_MOTIFS = {
+    "tense": ["storm", "night bridge", "fox"], "mystery": ["moon night", "mist mountain", "lantern"], "sad": ["winter snow", "autumn river", "rain"],
+    "hopeful": ["sunrise", "cherry blossom", "spring river"], "upbeat": ["festival", "market street", "harbor boats"],
+    "triumphant": ["sunrise mountain", "crane", "waves"], "calm": ["pine river", "bamboo", "village"],
+}
+SRC_FAILS: dict = {}
+
+
+def _dl(url: str) -> bytes:
+    for i in range(4):
+        r = requests.get(url, headers=UA, timeout=60)
+        if r.status_code == 429:  # rate limited: wait politely and try again
+            try:
+                wait = min(20.0, float(r.headers.get("Retry-After", 4 * (i + 1))))
+            except ValueError:
+                wait = 4.0 * (i + 1)
+            time.sleep(wait)
+            continue
+        r.raise_for_status()
+        return r.content
+    raise RuntimeError("429 Too Many Requests (rate limited)")
+
+
+def _cands_aic(q: str, style: str) -> list[dict]:
+    r = requests.get("https://api.artic.edu/api/v1/artworks/search", headers=UA, timeout=30,
+                     params={"q": f"{STYLE_WORD[style]} {q}".strip(), "query[term][is_public_domain]": "true", "fields": "id,title,image_id,artist_display,thumbnail", "limit": 20})
+    r.raise_for_status()
+    out = []
+    for d in r.json().get("data", []):
+        if d.get("image_id"):
+            th = d.get("thumbnail") or {}
+            who = (d.get("artist_display") or "Unknown artist").split("\n")[0]
+            out.append({"uid": f"aic:{d['id']}", "url": f"https://www.artic.edu/iiif/2/{d['image_id']}/full/843,/0/default.jpg", "w": th.get("width") or 0, "h": th.get("height") or 0,
+                        "credit": f"{d.get('title', 'Artwork')} - {who}, Art Institute of Chicago (public domain)"})
+    return out
+
+
+def _cands_cleveland(q: str, style: str) -> list[dict]:
+    r = requests.get("https://openaccess-api.clevelandart.org/api/artworks/", headers=UA, timeout=30,
+                     params={"q": f"{q} {STYLE_WORD[style]}".strip(), "has_image": 1, "cc0": 1, "limit": 20})
+    r.raise_for_status()
+    out = []
+    for d in r.json().get("data", []):
+        web = (d.get("images") or {}).get("web") or {}
+        if web.get("url"):
+            who = ((d.get("creators") or [{}])[0].get("description") or "Unknown artist").split("(")[0].strip()
+            to_i = lambda v: int(float(v)) if str(v).replace(".", "", 1).isdigit() else 0  # noqa: E731
+            out.append({"uid": f"cma:{d.get('id')}", "url": web["url"], "w": to_i(web.get("width")), "h": to_i(web.get("height")),
+                        "credit": f"{d.get('title', 'Artwork')} - {who}, Cleveland Museum of Art (CC0)"})
+    return out
+
+
+def _cands_met(q: str, style: str) -> list[dict]:
+    return [{"uid": f"met:{i}", "oid": i, "url": None, "w": 0, "h": 0, "credit": None} for i in _met_ids(q)]
+
+
+def _cands_commons(q: str, style: str) -> list[dict]:
+    kw = {"japanese": "ukiyo-e", "chinese": "Chinese ink painting", "any": "painting"}[style]
+    r = requests.get("https://commons.wikimedia.org/w/api.php", headers=UA, timeout=30, params={
+        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrlimit": 30, "gsrsearch": f"{kw} {q} filetype:bitmap",
+        "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1200})
+    r.raise_for_status()
+    out = []
+    for pg in sorted((r.json().get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 0)):
+        ii = (pg.get("imageinfo") or [{}])[0]
+        md = ii.get("extmetadata") or {}
+        lic = ((md.get("LicenseShortName") or {}).get("value") or "").lower()
+        if ii.get("mime") == "image/jpeg" and (ii.get("width") or 0) >= 900 and ii.get("thumburl") and ("public domain" in lic or "cc0" in lic or lic.startswith("pd")):
+            who = re.sub(r"<[^>]+>", "", (md.get("Artist") or {}).get("value", "") or "Unknown artist").strip()[:60]
+            title = re.sub(r"^File:|\.\w+$", "", pg.get("title", "artwork"))[:70]
+            out.append({"uid": f"wc:{pg.get('pageid')}", "url": ii["thumburl"], "w": ii.get("thumbwidth") or 0, "h": ii.get("thumbheight") or 0,
+                        "credit": f"{title} - {who}, Wikimedia Commons (public domain) {ii.get('descriptionurl', '')}".strip()})
+    return out
+
+
+CAND_FUNCS = {"aic": _cands_aic, "cleveland": _cands_cleveland, "met": _cands_met, "commons": _cands_commons}
+
+
+def _art_download(c: dict):
+    if c.get("oid"):  # Met: look up the object to get its image
+        o = _met_object(c["oid"])
+        url = o.get("primaryImage")
+        if not url or not o.get("isPublicDomain"):
+            raise RuntimeError("no public-domain image")
+        try:
+            if int(requests.head(url, headers=UA, timeout=30, allow_redirects=True).headers.get("content-length", 0) or 0) > 8_000_000:
+                url = o.get("primaryImageSmall") or url
+        except Exception:  # noqa: BLE001
+            url = o.get("primaryImageSmall") or url
+        c["credit"] = f"{o.get('title', 'Artwork')} - {o.get('artistDisplayName') or 'Unknown artist'}, The Metropolitan Museum of Art (public domain)"
+    else:
+        url = c["url"]
+    data = _dl(url)
+    time.sleep(0.4)
+    return data, c["credit"]
+
+
+def pick_art(si: int, sc: dict, used: set, seed: int):
+    """Find a painting for this scene: Gemini's motifs first, then mood motifs; rotate museums; never reuse a picture."""
+    style = sc.get("art_style") if sc.get("art_style") in STYLE_WORD else "any"
+    queries = list(sc.get("art_queries") or []) + MOOD_MOTIFS.get(sc.get("music", "calm"), []) + [MET_GENERIC[(seed + si) % len(MET_GENERIC)]]
+    queries = list(dict.fromkeys(q for q in queries if q))
+    for qi, q in enumerate(queries[:6]):
+        k = (seed + si + qi) % len(ART_SOURCES)
+        for src in ART_SOURCES[k:] + ART_SOURCES[:k]:
+            if SRC_FAILS.get(src, 0) >= 3:
+                continue
+            try:
+                cands = [c for c in CAND_FUNCS[src](q, style) if c["uid"] not in used]
+            except Exception as e:  # noqa: BLE001
+                SRC_FAILS[src] = SRC_FAILS.get(src, 0) + 1
+                log(f"  {src} search failed for '{q}': {str(e)[:90]}")
+                continue
+            if not cands:
+                continue
+            cands.sort(key=lambda c: 0 if (c["h"] and c["w"] and c["h"] >= c["w"] * 0.95) else 1)  # tall pictures fit a phone screen best
+            top = cands[:5]
+            c = top[(seed + si) % len(top)]
+            try:
+                data, credit = _art_download(c)
+            except Exception as e:  # noqa: BLE001
+                log(f"  {src} download failed: {str(e)[:90]}")
+                continue
+            return data, credit, c["uid"], src, q
+    return None
+
+
+def art_grade(img: np.ndarray, seed: int) -> np.ndarray:
+    """Make museum art feel like one series: soft rice-paper tint and grain, no heavy filtering of the painting itself."""
+    h, w = img.shape[:2]
+    if max(h, w) > 2600:
+        k = 2600 / max(h, w)
+        img = cv2.resize(img, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA)
+        h, w = img.shape[:2]
+    f = img.astype(np.float32)
+    f = f * 0.90 + (PAPER * 255) * 0.10
+    return np.clip(f * paper_texture(w, h, seed) * 1.02, 0, 255).astype(np.uint8)
+
+
+def _best_window(energy: np.ndarray, win: int) -> int:
+    """Start index of the window with the most detail, gently biased toward the centre."""
+    n = len(energy)
+    if win >= n:
+        return 0
+    cs = np.concatenate([[0.0], np.cumsum(energy)])
+    sums = cs[win:] - cs[:-win]
+    centre = np.exp(-(((np.arange(len(sums)) - (n - win) / 2) / (0.45 * n)) ** 2))
+    return int(np.argmax(sums * (0.6 + 0.4 * centre)))
+
+
+def smart_cover(img: np.ndarray, min_w: int, min_h: int) -> np.ndarray:
+    """Fill the frame (cover) and crop to the most interesting part of the painting instead of always the middle."""
+    h, w = img.shape[:2]
+    s = max(min_w / w, min_h / h)
+    nw, nh = round(w * s), round(h * s)
+    big = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
+    if nw == min_w and nh == min_h:
+        return big
+    small = cv2.cvtColor(cv2.resize(big, (max(8, nw // 6), max(8, nh // 6)), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY).astype(np.float32)
+    gx, gy = cv2.Sobel(small, cv2.CV_32F, 1, 0), cv2.Sobel(small, cv2.CV_32F, 0, 1)
+    mag = np.sqrt(gx * gx + gy * gy)
+    x0 = _best_window(mag.sum(0), max(1, round(min_w / 6))) * 6 if nw > min_w else 0
+    y0 = _best_window(mag.sum(1), max(1, round(min_h / 6))) * 6 if nh > min_h else 0
+    x0, y0 = min(x0, nw - min_w), min(y0, nh - min_h)
+    return big[y0 : y0 + min_h, x0 : x0 + min_w]
+
+
 def find_asset(keywords: list[str]):
     files = [p for ext in ("jpg", "jpeg", "png", "webp") for p in glob.glob(str(ROOT / "assets" / "backgrounds" / f"*.{ext}"))]
     for f in files:
@@ -1057,12 +1494,15 @@ def fit_cover(img: np.ndarray, min_w: int, min_h: int) -> np.ndarray:
     return cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
 
 
-def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
+def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool, used_art: set | None = None):
     scenes = story["scenes"]
     n = len(scenes)
     rng = random.Random(seed)
+    have_gemini = have_gemini and bool(CFG.get("use_gemini_images", False))  # off by default: the free tier has no image quota
     ai_idx = set(np.linspace(0, n - 1, min(CFG["max_ai_images"], n)).round().astype(int).tolist()) if have_gemini else set()
     ai_ok = have_gemini
+    used = set(used_art or set())
+    new_ids: list[str] = []
     ai_fails = 0
     credits: list[str] = []
     bgs = []
@@ -1088,6 +1528,16 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
                         ai_fails += 1
                         if ai_fails >= 2:
                             ai_ok = False  # quota or model problem: stop wasting calls
+            if img is None and CFG["image_sources"].get("art", True):
+                got = pick_art(i, sc, used, seed)
+                if got:
+                    data, credit, uid, srcname, q = got
+                    dec = decode(data)
+                    if dec is not None:
+                        img, src = smart_cover(art_grade(dec, seed + i), int(W * 1.3), int(H * 1.3)), f"art {srcname} '{q}'"
+                        used.add(uid)
+                        new_ids.append(uid)
+                        credits.append(credit)
             for provider in ("pexels", "commons", "met", "aic", "cleveland"):
                 if img is not None or not CFG["image_sources"].get(provider):
                     continue
@@ -1123,7 +1573,7 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
                 img, src = procedural_landscape(seed * 31 + i, int(W * 1.4), int(H * 1.4)), "procedural"
         log(f"  scene {i + 1}: picture from {src}")
         bgs.append(fit_cover(img, int(W * 1.3), int(H * 1.3)))
-    return bgs, [c for c in dict.fromkeys(credits) if c]
+    return bgs, [c for c in dict.fromkeys(credits) if c], new_ids
 
 
 # ----------------------------------------------------------------------------
@@ -1228,6 +1678,11 @@ def _eye(sp, cx, cy, state, look, side):
     if state == "happy":
         sp.arc((cx, cy + 4), (18, 12), 195, 345, INK, 4.0)
         return
+    if state == "shock":
+        sp.ellipse((cx, cy), (22, 25), (250, 250, 250), True, 2.2)
+        sp.ellipse((cx + look[0] * 3, cy + 2 + look[1] * 3), (5.5, 7.5), INK, False)
+        sp.ellipse((cx - 2, cy - 3), (2.4, 2.4), (255, 255, 255), False)
+        return
     big = 1.15 if state == "wide" else 1.0
     squint = 0.78 if state == "narrow" else 1.0
     sp.ellipse((cx, cy), (18 * big, 21 * big * squint), (250, 250, 250), True, 1.8)
@@ -1252,8 +1707,21 @@ def _brows(sp, hx, hy, emotion):
             pts = [(cx - 18, by + 8), (cx + 18, by - 6)] if side == 0 else [(cx - 18, by - 6), (cx + 18, by + 8)]
         elif emotion == "determined":
             pts = [(cx - 18, by - 6), (cx + 18, by + 5)] if side == 0 else [(cx - 18, by + 5), (cx + 18, by - 6)]
-        elif emotion == "surprised":
-            pts = [(cx - 18, by - 6), (cx, by - 14), (cx + 18, by - 6)]
+        elif emotion in ("surprised", "shocked"):
+            lift = 14 if emotion == "shocked" else 6
+            pts = [(cx - 18, by - 6 - lift * 0.5), (cx, by - 14 - lift), (cx + 18, by - 6 - lift * 0.5)]
+        elif emotion == "scared":
+            pts = [(cx - 18, by + 2), (cx + 18, by - 14)] if side == 0 else [(cx - 18, by - 14), (cx + 18, by + 2)]
+        elif emotion == "sad":
+            pts = [(cx - 18, by + 10), (cx + 18, by - 4)] if side == 0 else [(cx - 18, by - 4), (cx + 18, by + 10)]
+        elif emotion == "angry":
+            pts = [(cx - 20, by - 12), (cx + 18, by + 10)] if side == 0 else [(cx - 18, by + 10), (cx + 20, by - 12)]
+        elif emotion == "suspicious":
+            pts = [(cx - 18, by - 2), (cx, by - 12), (cx + 18, by - 2)] if side == 0 else [(cx - 18, by + 4), (cx + 18, by - 2)]
+        elif emotion == "thinking":
+            pts = [(cx - 18, by - 2), (cx, by - 13), (cx + 18, by - 3)] if side == 1 else [(cx - 18, by + 1), (cx + 18, by - 3)]
+        elif emotion == "laughing":
+            pts = [(cx - 18, by - 2), (cx, by - 11), (cx + 18, by - 2)]
         elif emotion == "happy":
             pts = [(cx - 18, by + 2), (cx, by - 6), (cx + 18, by + 2)]
         else:
@@ -1270,19 +1738,113 @@ def _mouth(sp, hx, hy, emotion, level):
             sp.line([(mx - 14, my + 4), (mx - 5, my), (mx + 5, my + 4), (mx + 14, my)], INK, 3.0)
         elif emotion == "surprised":
             sp.ellipse((mx, my + 2), (7, 9), MOUTH_IN, True, 2.5)
+        elif emotion == "shocked":
+            sp.ellipse((mx, my + 6), (13, 17), MOUTH_IN, True, 2.8)
+        elif emotion == "scared":
+            sp.line([(mx - 16, my + 3), (mx - 8, my - 2), (mx, my + 4), (mx + 8, my - 2), (mx + 16, my + 3)], INK, 3.0)
+        elif emotion == "sad":
+            sp.arc((mx, my + 9), (16, 9), 210, 330, INK, 3.4)
+        elif emotion == "angry":
+            sp.line([(mx - 15, my + 5), (mx - 4, my - 1), (mx + 4, my - 1), (mx + 15, my + 5)], INK, 3.6)
+        elif emotion == "suspicious":
+            sp.line([(mx - 13, my + 1), (mx + 4, my + 1), (mx + 15, my - 5)], INK, 3.2)
+        elif emotion == "laughing":
+            sp.ellipse((mx, my + 4), (18, 14), MOUTH_IN, True, 2.8)
+            sp.ellipse((mx, my + 11), (10, 5), (120, 130, 228), False)
+        elif emotion == "thinking":
+            sp.ellipse((mx + 6, my + 2), (5, 6), MOUTH_IN, True, 2.3)
         elif emotion == "determined":
             sp.line([(mx - 14, my), (mx + 14, my)], INK, 3.4)
         else:
             sp.arc((mx, my - 5), (14, 8), 30, 150, INK, 3.0)
         return
-    wide = 1.25 if emotion == "happy" else 1.0
+    wide = 1.25 if emotion in ("happy", "laughing") else 1.0
     rx, ry = [(10, 5), (12, 9), (14, 14)][level - 1]
     sp.ellipse((mx, my + ry * 0.4), (rx * wide, ry), MOUTH_IN, True, 2.6)
     if level >= 2:
         sp.ellipse((mx, my + ry * 0.4 + ry * 0.45), (rx * 0.6, ry * 0.4), (120, 130, 228), False)
 
 
-def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=False, point=False, sway=0.0, hx=0.0, hy=0.0, step=0.0, look=(0.0, 0.0)):
+REST_R, REST_L = (250.0, 424.0), (86.0, 456.0)
+IK_GESTURES = {"think", "facepalm", "cheek", "cheer", "shrug", "wave", "stop"}
+
+
+def _ik_arm(sp, P, T, L1, L2, bend, st, big_hand=False):
+    P, T = np.array(P, float), np.array(T, float)
+    d = T - P
+    ln = float(np.hypot(*d)) + 1e-6
+    dist = max(12.0, min(ln, L1 + L2 - 2.0))
+    u = d / ln
+    a = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist)
+    h = float(np.sqrt(max(L1 * L1 - a * a, 0.0)))
+    n = np.array([-u[1], u[0]])
+    E = P + u * a + n * h * bend
+    Hd = P + u * dist
+    for A, B, wa, wb in ((P, E, 24, 22), (E, Hd, 22, 19)):
+        dd = (B - A) / (float(np.hypot(*(B - A))) + 1e-6)
+        nn = np.array([-dd[1], dd[0]])
+        sp.poly([tuple(A + nn * wa), tuple(A - nn * wa), tuple(B - nn * wb), tuple(B + nn * wb)], st["robe"], True, 2.8)
+    sp.ellipse(tuple(E), (21, 21), st["robe"], False)
+    r = 21 if big_hand else 16
+    sp.ellipse(tuple(Hd + dd * 6), (r, r), SKIN, True, 2.2)
+    if big_hand:
+        for k in (-1, 0, 1):
+            sp.line([tuple(Hd + dd * 6 + nn * k * 9 - dd * 2), tuple(Hd + dd * 6 + nn * k * 9 + dd * 14)], (150, 170, 200), 1.6)
+
+
+def pose_for(gesture: str, amt: float, t: float, hx: float, hy: float):
+    """Hand targets (sprite coordinates) for the acting gestures, eased from the resting hands by amt (0..1)."""
+    R = L = None
+    if gesture == "think":
+        R = (212 + hx, 232 + hy)
+    elif gesture == "facepalm":
+        R = (172 + hx, 170 + hy)
+    elif gesture == "cheek":
+        R, L = (240 + hx, 204 + hy), (100 + hx, 204 + hy)
+    elif gesture == "cheer":
+        R, L = (272 + 7 * np.sin(t * 9), 30), (68 - 7 * np.sin(t * 9 + 1), 30)
+    elif gesture == "shrug":
+        R, L = (300, 338 - 7 * np.sin(t * 6)), (40, 338 - 7 * np.sin(t * 6))
+    elif gesture == "wave":
+        R = (286 + 15 * np.sin(t * 10), 148)
+    elif gesture == "stop":
+        R = (270, 208)
+    else:
+        return None
+
+    def mix(rest, T):
+        return None if T is None else tuple(np.array(rest) + (np.array(T) - np.array(rest)) * amt)
+
+    return {"R": mix(REST_R, R), "L": mix(REST_L, L), "kind": gesture}
+
+
+def reaction(emotion: str, t: float, pos_x: float):
+    """Small body reactions that make feelings visible: recoil, hop, tremble, slump, laugh-bounce."""
+    away = -1.0 if pos_x < 0.5 else 1.0
+    dx = lift = sw = hy = 0.0
+    sy = 1.0
+    if emotion in ("shocked", "surprised"):
+        k = 1.0 if emotion == "shocked" else 0.55
+        dx = away * 16 * k * np.exp(-t * 3.0)
+        lift = H * 0.030 * k * max(0.0, np.sin(t * 9)) * np.exp(-t * 3.2)
+        sy = 1 + 0.04 * k * np.exp(-t * 6) * np.sin(t * 20)
+    elif emotion == "scared":
+        sw, hy = 3.2 * np.sin(t * 38), 1.6 * np.sin(t * 41)
+        dx = away * 10 * np.exp(-t * 2.0)
+    elif emotion == "angry":
+        sw, hy = 1.8 * np.sin(t * 29), 0.8 * np.sin(t * 33)
+    elif emotion == "laughing":
+        hy, sy = 3.0 * abs(np.sin(t * 12)), 1 + 0.012 * np.sin(t * 12)
+    elif emotion == "sad":
+        hy = 6.0 * smooth(t / 0.8)
+    return dx, lift, sw, hy, sy
+
+
+def emotion_look(emotion: str, t: float):
+    return {"suspicious": (1.0, 0.0), "thinking": (-0.9, -1.0), "sad": (0.0, 1.0), "scared": (np.sin(t * 6), 0.0)}.get(emotion, (np.sin(t * 0.5) * 0.5, 0.0))
+
+
+def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=False, point=False, sway=0.0, hx=0.0, hy=0.0, step=0.0, look=(0.0, 0.0), pose=None):
     sp = Sprite()
     ts = sway
     if st["hat"]:
@@ -1315,26 +1877,28 @@ def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=F
     sp.poly([(94 + ts * 0.5, 392), (246 + ts * 0.5, 392), (250 + ts * 0.4, 426), (90 + ts * 0.4, 426)], st["sash"], True, 2.6)
     sp.poly([(212, 396), (264, 406), (252, 458), (210, 426)], st["sash2"], True, 2.4)
     # resting arm (viewer's left)
-    sp.poly([(120 + ts, 258), (138 + ts, 302), (112, 452), (60, 438), (78, 330)], st["robe"], True, 2.8)
-    sp.ellipse((86, 456), (15, 15), SKIN, True, 2.2)
+    if not (pose and pose.get("L") is not None):
+        sp.poly([(120 + ts, 258), (138 + ts, 302), (112, 452), (60, 438), (78, 330)], st["robe"], True, 2.8)
+        sp.ellipse((86, 456), (15, 15), SKIN, True, 2.2)
     # working arm (viewer's right)
-    a = np.radians(arm_deg)
-    d = np.array([np.sin(a), np.cos(a)])
-    n = np.array([-d[1], d[0]])
-    P = np.array([224 + ts, 268])
-    L = 132
-    E = P + d * L
-    sp.poly([tuple(P + n * 25), tuple(P - n * 25), tuple(E - n * 31), tuple(E + n * 31)], st["robe"], True, 2.8)
-    sp.line([tuple(E - n * 31 + d * 10), tuple(E + n * 31 + d * 10)], st["robe_d"], 2.2)
-    hand = E + d * 20
-    sp.ellipse(tuple(hand), (16, 16), SKIN, True, 2.2)
-    if point:
-        sp.ellipse(tuple(hand + d * 24), (17, 6.5), SKIN, True, 2.0, float(np.degrees(np.arctan2(d[1], d[0]))))
-    if coin:
-        cpos = hand + d * 30 + np.array([0, -10])
-        sp.ellipse(tuple(cpos), (24, 24), GOLD, True, 2.8)
-        sp.ellipse(tuple(cpos), (17, 17), (40, 150, 210), False)
-        sp.poly([(cpos[0] - 7, cpos[1] - 7), (cpos[0] + 7, cpos[1] - 7), (cpos[0] + 7, cpos[1] + 7), (cpos[0] - 7, cpos[1] + 7)], st["robe_d"], True, 1.8)
+    if not (pose and pose.get("R") is not None):
+        a = np.radians(arm_deg)
+        d = np.array([np.sin(a), np.cos(a)])
+        n = np.array([-d[1], d[0]])
+        P = np.array([224 + ts, 268])
+        L = 132
+        E = P + d * L
+        sp.poly([tuple(P + n * 25), tuple(P - n * 25), tuple(E - n * 31), tuple(E + n * 31)], st["robe"], True, 2.8)
+        sp.line([tuple(E - n * 31 + d * 10), tuple(E + n * 31 + d * 10)], st["robe_d"], 2.2)
+        hand = E + d * 20
+        sp.ellipse(tuple(hand), (16, 16), SKIN, True, 2.2)
+        if point:
+            sp.ellipse(tuple(hand + d * 24), (17, 6.5), SKIN, True, 2.0, float(np.degrees(np.arctan2(d[1], d[0]))))
+        if coin:
+            cpos = hand + d * 30 + np.array([0, -10])
+            sp.ellipse(tuple(cpos), (24, 24), GOLD, True, 2.8)
+            sp.ellipse(tuple(cpos), (17, 17), (40, 150, 210), False)
+            sp.poly([(cpos[0] - 7, cpos[1] - 7), (cpos[0] + 7, cpos[1] - 7), (cpos[0] + 7, cpos[1] + 7), (cpos[0] - 7, cpos[1] + 7)], st["robe_d"], True, 1.8)
     # head
     if st["knot"]:
         sp.ellipse((170 + hx, 54 + hy), (20, 16), st["hair"], True, 2.4)  # top-knot
@@ -1346,7 +1910,7 @@ def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=F
     sp.ellipse((100 + hx, 164 + hy), (11, 17), SKIN, True, 2.2)  # ears
     sp.ellipse((240 + hx, 164 + hy), (11, 17), SKIN, True, 2.2)
     sp.ellipse((170 + hx, 160 + hy), (70, 78), SKIN, True, 3.0)  # face
-    blush = 1.0 if emotion in ("happy", "surprised") else 0.7
+    blush = {"happy": 1.0, "surprised": 1.0, "laughing": 1.0, "shocked": 0.25, "scared": 0.2, "angry": 1.2}.get(emotion, 0.7)
     sp.ellipse((124 + hx, 192 + hy), (16 * blush, 8 * blush), BLUSH, False)
     sp.ellipse((216 + hx, 192 + hy), (16 * blush, 8 * blush), BLUSH, False)
     # bangs + side locks
@@ -1359,11 +1923,13 @@ def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=F
     # eyes, brows, nose, mouth
     if blink:
         es = "closed"
-    elif emotion == "happy":
+    elif emotion in ("happy", "laughing"):
         es = "happy"
     elif emotion == "surprised":
         es = "wide"
-    elif emotion == "determined":
+    elif emotion in ("shocked", "scared"):
+        es = "shock"
+    elif emotion in ("determined", "angry", "suspicious"):
         es = "narrow"
     else:
         es = "open"
@@ -1401,9 +1967,40 @@ def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=F
     if st.get("mustache"):
         sp.poly([(172 + hx, 203 + hy), (150 + hx, 199 + hy), (134 + hx, 208 + hy), (152 + hx, 209 + hy)], st["hair"], False)
         sp.poly([(168 + hx, 203 + hy), (190 + hx, 199 + hy), (206 + hx, 208 + hy), (188 + hx, 209 + hy)], st["hair"], False)
-    if emotion == "worried":  # sweat drop
+    # manga-style emotion marks
+    if emotion == "shocked":
+        for ang in (-55, -72, -90, -108, -125):
+            r_ = np.radians(ang)
+            sp.line([(170 + hx + np.cos(r_) * 94, 122 + hy + np.sin(r_) * 94), (170 + hx + np.cos(r_) * 120, 122 + hy + np.sin(r_) * 120)], INK, 3.2)
+    elif emotion == "scared":
+        for gx in (126, 150, 190, 214):
+            sp.line([(gx + hx, 92 + hy), (gx + hx, 120 + hy)], (150, 112, 146), 3.0)
+    elif emotion == "angry":
+        c_ = (40, 40, 214)
+        sp.line([(222 + hx, 96 + hy), (230 + hx, 96 + hy), (230 + hx, 88 + hy)], c_, 3.4)
+        sp.line([(246 + hx, 96 + hy), (238 + hx, 96 + hy), (238 + hx, 88 + hy)], c_, 3.4)
+        sp.line([(222 + hx, 110 + hy), (230 + hx, 110 + hy), (230 + hx, 118 + hy)], c_, 3.4)
+        sp.line([(246 + hx, 110 + hy), (238 + hx, 110 + hy), (238 + hx, 118 + hy)], c_, 3.4)
+    elif emotion == "sad":
+        sp.line([(124 + hx, 188 + hy), (121 + hx, 214 + hy)], (236, 220, 172), 4.0)
+        sp.ellipse((121 + hx, 218 + hy), (5, 6), (236, 220, 172), True, 1.4)
+    elif emotion == "laughing":
+        for sx in (-1, 1):
+            tx = 170 + sx * 76 + hx
+            sp.ellipse((tx + sx * 8, 150 + hy), (5, 7), (236, 220, 172), True, 1.4)
+            sp.ellipse((tx + sx * 18, 142 + hy), (4, 6), (236, 220, 172), True, 1.4)
+    elif emotion == "thinking":
+        sp.arc((252 + hx, 66 + hy), (14, 14), 175, 335, INK, 4.0)
+        sp.line([(264 + hx, 72 + hy), (252 + hx, 86 + hy), (252 + hx, 94 + hy)], INK, 4.0)
+        sp.ellipse((252 + hx, 106 + hy), (3.4, 3.4), INK, False)
+    if emotion in ("worried", "scared", "shocked"):  # sweat drop
         sp.poly([(246 + hx, 110 + hy), (236 + hx, 130 + hy), (256 + hx, 130 + hy)], (240, 222, 176), True, 1.8)
         sp.ellipse((246 + hx, 131 + hy), (10, 10), (240, 222, 176), True, 1.8)
+    if pose:  # two-bone arms for the acting gestures (drawn over the face when the hand reaches it)
+        if pose.get("L") is not None:
+            _ik_arm(sp, (116 + ts, 268), pose["L"], 70, 70, -1, st)
+        if pose.get("R") is not None:
+            _ik_arm(sp, (224 + ts, 268), pose["R"], 70, 70, 1, st, pose.get("kind") == "facepalm")
     return sp
 
 
@@ -1501,15 +2098,21 @@ def character_state(sc: dict, k: int, nf: int, t: float, mouth_lv: int, blink: b
             s_ = np.sin(2 * np.pi * 0.85 * t)
             lift = max(0.0, s_) ** 0.85 * H * 0.06
             sy = 1.04 if lift > 0 else (0.94 if s_ > -0.35 else sy)
-    target = 168.0 if act == "jump" else GESTURE_ANGLE[sc["gesture"]]
+    dx, lift2, sw2, hy2, sy2 = reaction(sc["emotion"], t, pos_x)
+    cx += dx
+    lift += lift2
+    sway += sw2
+    sy *= sy2
+    target = 168.0 if act == "jump" else GESTURE_ANGLE.get(sc["gesture"], 8.0)
     ramp = smooth(t / 0.7)
     arm = 8.0 + (target - 8.0) * ramp
     if (sc["gesture"] in ("point", "open") or act == "jump") and mouth_lv > 0:
         arm += 5 * np.sin(2 * np.pi * 2.2 * t)
     hx = sway * 0.8 + 2.0 * np.sin(t * 0.9)
-    hy = -bob / max(scale, 1e-6) * 0.25 + 1.5 * np.sin(t * 1.1) + 0.8 * mouth_lv
-    look = (np.sin(t * 0.5) * 0.5, 0.0)
-    sp = draw_haru(sc["emotion"], mouth_lv, blink, arm, sc["gesture"] == "coin" and ramp > 0.3, sc["gesture"] == "point", sway, hx, hy, step, look)
+    hy = -bob / max(scale, 1e-6) * 0.25 + 1.5 * np.sin(t * 1.1) + 0.8 * mouth_lv + hy2
+    look = emotion_look(sc["emotion"], t)
+    pose = pose_for(sc["gesture"], ramp, t, hx, hy) if (sc["gesture"] in IK_GESTURES and act != "jump") else None
+    sp = draw_haru(sc["emotion"], mouth_lv, blink, arm, sc["gesture"] == "coin" and ramp > 0.3, sc["gesture"] == "point", sway, hx, hy, step, look, pose)
     col, msk = sp.finish(scale, flip, sy)
     return col, msk, cx, foot_y - bob - lift, CH, lift
 
@@ -1529,7 +2132,7 @@ def companion_state(sc: dict, k: int, nf: int, t: float, blink: bool):
     nod = max(0.0, np.sin(2 * np.pi * 0.5 * t + 0.8)) ** 3
     arm = 8.0 + 62.0 * smooth((u - 0.25) / 0.2) * (1 - smooth((u - 0.68) / 0.2))
     sy = 1.0 + 0.010 * np.sin(2 * np.pi * 0.4 * t + 1.3)
-    sp = draw_person(STYLES[kind], COMP_EMO[sc["emotion"]], 0, blink, arm, False, False, sway, sway * 0.8, 2.4 * nod - bob / max(scale, 1e-6) * 0.25, 0.0, (0.7, 0.0))
+    sp = draw_person(STYLES[kind], ("determined" if kind == "scammer" else COMP_EMO.get(sc["emotion"], "neutral")), 0, blink, arm, False, False, sway, sway * 0.8, 2.4 * nod - bob / max(scale, 1e-6) * 0.25, 0.0, (0.7, 0.0))
     col, msk = sp.finish(scale, flip, sy)
     return col, msk, cx, H * 0.915 - bob, CH
 
@@ -2255,6 +2858,8 @@ def normalize_scene(sc: dict) -> dict:
         sc["companion"] = "none"
     sc["props"] = [x for x in (sc.get("props") or []) if x in PROPS][:3]
     sc["crowd"] = bool(sc.get("crowd"))
+    if sc.get("music") not in MUSIC_MOODS:
+        sc["music"] = {"worried": "tense", "surprised": "tense", "scared": "tense", "shocked": "tense", "angry": "tense", "suspicious": "mystery", "thinking": "mystery", "sad": "sad", "happy": "hopeful", "laughing": "upbeat"}.get(sc.get("emotion"), "calm")
     if sc["companion"] != "none":
         if sc["position"] == "center":
             sc["position"] = "left"
@@ -2324,7 +2929,7 @@ def render(story: dict, lang: str, bgs: list, bounds: list, total: float, audio:
         bg = cv2.GaussianBlur(bgs[si], (0, 0), 1.3)  # soft focus: the world sits behind the cast
         birds = si % 2 == 0 and sc["effect"] in ("mist", "none", "petals", "leaves") and not sc.get("crowd")
         crowd = Crowd(seed + si * 7) if sc.get("crowd") else None
-        danger = comp == "scammer" or sc["emotion"] == "worried"
+        danger = comp == "scammer" or sc["emotion"] in ("worried", "scared", "shocked", "angry")
         rev_frames = max(2, min(int(1.1 * FPS), nf // 2))
         last = prev
         for k in range(nf):
@@ -2525,6 +3130,10 @@ DEMO_EXTRA = {  # companion, props, action override, effect, crowd
 }
 
 
+DEMO_ACT = [("shocked", "cheek"), ("worried", "none"), ("suspicious", "open"), ("scared", "stop"), ("thinking", "think"), ("determined", "open"), ("determined", "point"), ("laughing", "cheer")]
+DEMO_MUSIC = [("tense", ["gong"]), ("tense", []), ("mystery", ["tick"]), ("tense", ["heartbeat", "taiko"]), ("mystery", []), ("calm", ["bell"]), ("hopeful", []), ("triumphant", ["coin"])]
+
+
 def demo_story(lang: str) -> dict:
     story = _demo_story(lang)
     for sc, (cp, pr, act, eff, cr) in zip(story["scenes"], DEMO_EXTRA[lang]):
@@ -2532,6 +3141,9 @@ def demo_story(lang: str) -> dict:
         if act:
             sc["action"] = act
         normalize_scene(sc)
+    if lang == "en":
+        for sc, (emo, ges), (mood, fx) in zip(story["scenes"], DEMO_ACT, DEMO_MUSIC):
+            sc["emotion"], sc["gesture"], sc["music"], sc["sfx"] = emo, ges, mood, fx
     story["story_type"] = "scam" if lang == "en" else "secret"
     story["sources"] = []
     return story
@@ -2606,11 +3218,11 @@ def main():
         log("   ! warning: longer than 60s, YouTube may not treat it as a Short")
 
     mix = OUT_DIR / f"{tag}_mix.wav"
-    make_mix(wav, mix, (ep + 1) * 104729)
+    make_mix(wav, mix, (ep + 1) * 104729, story, bounds)
 
     log("3) pictures")
     seed = (ep + 1) * 7919
-    bgs, credits = get_backgrounds(story, seed, args.demo, have_gemini)
+    bgs, credits, new_art = get_backgrounds(story, seed, args.demo, have_gemini, set(state.get("art_used", [])))
 
     log("4) render")
     mp4, thumb = OUT_DIR / f"{tag}.mp4", OUT_DIR / f"{tag}_thumb.jpg"
@@ -2630,6 +3242,7 @@ def main():
     state["episode"] = ep + 1
     state["titles"] = (state.get("titles", []) + [story["title"]])[-60:]
     state["topics"] = (state.get("topics", []) + [story.get("topic", "")])[-60:]
+    state["art_used"] = (state.get("art_used", []) + new_art)[-400:]
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     log("done")
 
