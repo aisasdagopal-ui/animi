@@ -57,8 +57,12 @@ PAPER = np.array([0.86, 0.93, 0.97], np.float32)  # warm rice-paper colour, BGR 
 VERMILION = (45, 60, 205)  # BGR
 
 
+_T0 = time.time()
+
+
 def log(*a):
-    print(*a, flush=True)
+    m, sec = divmod(int(time.time() - _T0), 60)
+    print(f"[{m:02d}:{sec:02d}]", *a, flush=True)
 
 
 def env(*names):
@@ -70,12 +74,32 @@ def env(*names):
     return None
 
 
-def retry(fn, tries=4, base=6):
+def with_deadline(seconds: float, fn):
+    """Run fn() but raise TimeoutError if it takes longer than `seconds`: a stuck network call can never block the whole run."""
+    import signal
+
+    if not hasattr(signal, "SIGALRM"):
+        return fn()
+
+    def _boom(signum, frame):
+        raise TimeoutError(f"timed out after {int(seconds)}s")
+
+    old = signal.signal(signal.SIGALRM, _boom)
+    signal.setitimer(signal.ITIMER_REAL, float(seconds))
+    try:
+        return fn()
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+
+
+def retry(fn, tries=4, base=6, deadline=None):
     for i in range(tries):
         try:
-            return fn()
+            return with_deadline(deadline or float(CFG.get("call_deadline_s", 100)), fn)
         except Exception as e:  # noqa: BLE001
-            if i == tries - 1 or str(e)[:20].strip()[:3] in ("400", "404") or "NOT_FOUND" in str(e)[:30] or "INVALID_ARG" in str(e)[:30]:
+            low = (type(e).__name__ + " " + str(e)).lower()
+            if i == tries - 1 or any(w in low for w in ("timed out", "timeout", "deadline_exceeded", "readerror")) or str(e)[:20].strip()[:3] in ("400", "404") or "NOT_FOUND" in str(e)[:30] or "INVALID_ARG" in str(e)[:30]:
                 raise  # model not found: retrying will not help
             wait = base * (2 ** i)
             if "429" in str(e)[:12] or "RESOURCE_EXHAUSTED" in str(e)[:40]:
@@ -95,7 +119,9 @@ def gemini():
     if _client is None:
         from google import genai
 
-        _client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+        from google.genai import types
+
+        _client = genai.Client(api_key=os.environ["GEMINI_API_KEY"], http_options=types.HttpOptions(timeout=int(CFG.get("gemini_timeout_s", 90)) * 1000))
     return _client
 
 
@@ -252,7 +278,7 @@ def _parse_date(txt: str):
 def fetch_feed(name: str, url: str) -> list[dict]:
     import xml.etree.ElementTree as ET
 
-    r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (compatible; MoneyShortsBot/1.0)"})
+    r = requests.get(url, timeout=12, headers={"User-Agent": "Mozilla/5.0 (compatible; MoneyShortsBot/1.0)"})
     r.raise_for_status()
     root = ET.fromstring(r.content)
     out = []
@@ -337,7 +363,11 @@ def get_brief(state: dict) -> dict:
     if items:
         listing = "\n".join(f"[{i}] {it['publisher']} | {it['date'][:16]} | {it['title']}" + (f" - {it['summary']}" if it["summary"] else "") for i, it in enumerate(items[:40]))
         prompt = EDITOR_PROMPT.safe_substitute(channel=CFG["channel_name"], today=date.today().isoformat(), used=used, items=listing)
+        t_start = time.time()
         for model in CFG["models"]["text"]:
+            if time.time() - t_start > float(CFG.get("step_budget_s", 420)) / 2:
+                log("  editor step used its time budget, using a backup topic")
+                break
             try:
                 r = retry(lambda: gemini().models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8)), tries=3)
                 d = parse_json(r.text)
@@ -408,7 +438,11 @@ def make_story(lang: str, brief: dict, used_titles: list[str]) -> dict:
         )
 
     last = None
+    t_start = time.time()
     for model in CFG["models"]["text"]:
+        if time.time() - t_start > float(CFG.get("step_budget_s", 420)):
+            log("  story step used its time budget")
+            break
         try:
             story = clean_story(parse_json(ask(model, prompt, 0.95).text))
         except Exception as e:  # noqa: BLE001
@@ -510,7 +544,7 @@ def tts_interactions(model: str, text: str, style: str, voice: str):
     r = requests.post(
         "https://generativelanguage.googleapis.com/v1beta/interactions",
         headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"], "Content-Type": "application/json"},
-        json=body, timeout=300,
+        json=body, timeout=int(CFG.get("tts_timeout_s", 120)),
     )
     if r.status_code != 200:
         raise RuntimeError(f"{r.status_code} {r.text[:300]}")
@@ -530,7 +564,7 @@ def make_voice(story: dict, lang: str, out_wav: Path):
     style = CFG["tts_style"][lang].rstrip(": ")
     for model in model_list("tts", "tts"):
         try:
-            x, sr = retry(lambda: tts_interactions(model, text, style, voice), tries=2, base=10)
+            x, sr = retry(lambda: tts_interactions(model, text, style, voice), tries=2, base=10, deadline=170)
             write_wav(out_wav, x, sr)
             return
         except Exception as e:  # noqa: BLE001
@@ -1168,11 +1202,12 @@ MOOD_MOTIFS = {
     "triumphant": ["sunrise mountain", "crane", "waves"], "calm": ["pine river", "bamboo", "village"],
 }
 SRC_FAILS: dict = {}
+ART_DEADLINE = 0.0
 
 
 def _dl(url: str) -> bytes:
     for i in range(4):
-        r = requests.get(url, headers=UA, timeout=60)
+        r = requests.get(url, headers=UA, timeout=40)
         if r.status_code == 429:  # rate limited: wait politely and try again
             try:
                 wait = min(20.0, float(r.headers.get("Retry-After", 4 * (i + 1))))
@@ -1186,7 +1221,7 @@ def _dl(url: str) -> bytes:
 
 
 def _cands_aic(q: str, style: str) -> list[dict]:
-    r = requests.get("https://api.artic.edu/api/v1/artworks/search", headers=UA, timeout=30,
+    r = requests.get("https://api.artic.edu/api/v1/artworks/search", headers=UA, timeout=15,
                      params={"q": f"{STYLE_WORD[style]} {q}".strip(), "query[term][is_public_domain]": "true", "fields": "id,title,image_id,artist_display,thumbnail", "limit": 20})
     r.raise_for_status()
     out = []
@@ -1200,7 +1235,7 @@ def _cands_aic(q: str, style: str) -> list[dict]:
 
 
 def _cands_cleveland(q: str, style: str) -> list[dict]:
-    r = requests.get("https://openaccess-api.clevelandart.org/api/artworks/", headers=UA, timeout=30,
+    r = requests.get("https://openaccess-api.clevelandart.org/api/artworks/", headers=UA, timeout=15,
                      params={"q": f"{q} {STYLE_WORD[style]}".strip(), "has_image": 1, "cc0": 1, "limit": 20})
     r.raise_for_status()
     out = []
@@ -1220,7 +1255,7 @@ def _cands_met(q: str, style: str) -> list[dict]:
 
 def _cands_commons(q: str, style: str) -> list[dict]:
     kw = {"japanese": "ukiyo-e", "chinese": "Chinese ink painting", "any": "painting"}[style]
-    r = requests.get("https://commons.wikimedia.org/w/api.php", headers=UA, timeout=30, params={
+    r = requests.get("https://commons.wikimedia.org/w/api.php", headers=UA, timeout=15, params={
         "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrlimit": 30, "gsrsearch": f"{kw} {q} filetype:bitmap",
         "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1200})
     r.raise_for_status()
@@ -1247,7 +1282,7 @@ def _art_download(c: dict):
         if not url or not o.get("isPublicDomain"):
             raise RuntimeError("no public-domain image")
         try:
-            if int(requests.head(url, headers=UA, timeout=30, allow_redirects=True).headers.get("content-length", 0) or 0) > 8_000_000:
+            if int(requests.head(url, headers=UA, timeout=15, allow_redirects=True).headers.get("content-length", 0) or 0) > 8_000_000:
                 url = o.get("primaryImageSmall") or url
         except Exception:  # noqa: BLE001
             url = o.get("primaryImageSmall") or url
@@ -1265,6 +1300,9 @@ def pick_art(si: int, sc: dict, used: set, seed: int):
     queries = list(sc.get("art_queries") or []) + MOOD_MOTIFS.get(sc.get("music", "calm"), []) + [MET_GENERIC[(seed + si) % len(MET_GENERIC)]]
     queries = list(dict.fromkeys(q for q in queries if q))
     for qi, q in enumerate(queries[:6]):
+        if time.time() > ART_DEADLINE:
+            log("  museum search time budget used up: drawn background for this scene")
+            return None
         k = (seed + si + qi) % len(ART_SOURCES)
         for src in ART_SOURCES[k:] + ART_SOURCES[:k]:
             if SRC_FAILS.get(src, 0) >= 3:
@@ -1495,6 +1533,8 @@ def fit_cover(img: np.ndarray, min_w: int, min_h: int) -> np.ndarray:
 
 
 def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool, used_art: set | None = None):
+    global ART_DEADLINE
+    ART_DEADLINE = time.time() + float(CFG.get("art_time_budget_s", 240))
     scenes = story["scenes"]
     n = len(scenes)
     rng = random.Random(seed)
