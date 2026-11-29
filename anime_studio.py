@@ -78,6 +78,8 @@ def retry(fn, tries=4, base=6):
             if i == tries - 1 or str(e)[:20].strip()[:3] in ("400", "404") or "NOT_FOUND" in str(e)[:30] or "INVALID_ARG" in str(e)[:30]:
                 raise  # model not found: retrying will not help
             wait = base * (2 ** i)
+            if "429" in str(e)[:12] or "RESOURCE_EXHAUSTED" in str(e)[:40]:
+                wait = max(wait, 25)  # per-minute rate limit: give it time to reset
             log(f"  ! {str(e)[:150]}  -> retry {i + 1}/{tries - 1} in {wait}s")
             time.sleep(wait)
 
@@ -124,8 +126,8 @@ Rules: this is education, not advice. Never recommend or name specific stocks, f
 SCENES: split the story into $n_min to $n_max scenes (the first scene is the hook and should be short). For every scene give:
 - narration: the spoken text.
 - caption: 3 to 7 words shown on screen (punchy, curiosity or warning).
-- image_prompt: ENGLISH. The empty painted background for this scene. Describe a layered scene with a foreground, a middle ground and a far background, a flat open ground area across the lower third where the characters will stand, soft light and mood, and a setting that fits the story (small-town main street, suburban driveway at night, bank lobby, diner, apartment living room with a glowing laptop, highway gas station, subway platform, shopping mall, office cubicles, rainy window, city rooftop ...). Change the setting between scenes. No people, no text or letters.
-- stock_query: ENGLISH, 2 to 3 words for a stock-photo search (city street, bank building, suburb night, office, highway ...).
+- image_prompt: ENGLISH, one rich sentence of 35 to 60 words for an AI painter. Name the exact place, the time of day, the weather and the light, then three concrete objects: one in the foreground, one in the middle ground, one far away, and a mood colour. Keep a flat open ground area across the lower third where the characters will stand. Settings to choose from: small-town main street, suburban driveway at night, bank lobby, diner, apartment living room with a glowing laptop, highway gas station, subway platform, shopping mall, office cubicles, rainy window, city rooftop. Change the setting between scenes. The scene must match what the narration says. No people, no text or letters.
+- stock_query: ENGLISH, 2 to 4 plain words naming something you can PHOTOGRAPH in that place, used to search free photo libraries. Good: "bank building exterior", "suburban street night", "office interior", "empty highway", "city skyline dusk", "diner interior". Bad: abstract words such as scam, fraud, money, panic, crisis. Never a person or a brand.
 - keywords: 1 to 3 ENGLISH lowercase words.
 - camera: one of $cams
 - effect: one of $effs
@@ -693,6 +695,7 @@ def cache_path(kind: str, key: str) -> Path:
 
 
 _DISCOVERED: dict = {}
+AI_QUOTA_DEAD = False
 
 
 def discover_models(word: str) -> list[str]:
@@ -718,7 +721,11 @@ def model_list(kind: str, word: str) -> list[str]:
 
 
 def fetch_ai(prompt: str):
+    global AI_QUOTA_DEAD
     from google.genai import types
+
+    if AI_QUOTA_DEAD:
+        return None
 
     full = f"{CFG['style_prompt']} {prompt}. Vertical 9:16 composition, no text, no letters, no watermark."
     for model in model_list("image", "image"):
@@ -728,13 +735,17 @@ def fetch_ai(prompt: str):
                     conf = types.GenerateContentConfig(response_modalities=mods, image_config=types.ImageConfig(aspect_ratio="9:16"))
                 except Exception:  # noqa: BLE001
                     conf = types.GenerateContentConfig(response_modalities=mods)
-                resp = retry(lambda: gemini().models.generate_content(model=model, contents=full, config=conf), tries=2, base=8)
+                resp = gemini().models.generate_content(model=model, contents=full, config=conf)
                 for part in resp.candidates[0].content.parts:
                     inl = getattr(part, "inline_data", None)
                     if inl and inl.data:
                         return inl.data
             except Exception as e:  # noqa: BLE001
                 log(f"  image model {model} ({'+'.join(mods)}) failed: {str(e)[:120]}")
+                if "429" in str(e)[:12] or "RESOURCE_EXHAUSTED" in str(e)[:40]:
+                    AI_QUOTA_DEAD = True  # free tier has no image quota: stop asking, use photos and paintings instead
+                    log("  Gemini image quota is exhausted for this key: using free photo and museum sources for all scenes")
+                    return None
     return None
 
 
@@ -808,6 +819,77 @@ def fetch_met(query: str, seed: int):
         img.raise_for_status()
         return img.content, f"{o.get('title', 'Artwork')} - {o.get('artistDisplayName') or 'Unknown artist'}, The Metropolitan Museum of Art (public domain)"
     return None
+
+
+UA = {"User-Agent": "MoneyShortsBot/1.0 (educational video project; contact via GitHub)"}
+
+
+def fetch_aic(query: str, seed: int):
+    """Art Institute of Chicago: public-domain (CC0) paintings, no key needed."""
+    j = None
+    for q in (query, MET_GENERIC[seed % len(MET_GENERIC)]):
+        r = requests.get("https://api.artic.edu/api/v1/artworks/search", headers=UA, timeout=30,
+                         params={"q": q, "query[term][is_public_domain]": "true", "fields": "id,title,image_id,artist_display", "limit": 20})
+        r.raise_for_status()
+        data = [d for d in r.json().get("data", []) if d.get("image_id")]
+        if data:
+            j = data
+            break
+    if not j:
+        return None
+    d = j[seed % len(j)]
+    img = requests.get(f"https://www.artic.edu/iiif/2/{d['image_id']}/full/843,/0/default.jpg", headers=UA, timeout=60)
+    img.raise_for_status()
+    who = (d.get("artist_display") or "Unknown artist").split("\n")[0]
+    return img.content, f"{d.get('title', 'Artwork')} - {who}, Art Institute of Chicago (public domain)"
+
+
+def fetch_cleveland(query: str, seed: int):
+    """Cleveland Museum of Art open access: CC0 images, no key needed."""
+    data = []
+    for q in (query, MET_GENERIC[seed % len(MET_GENERIC)]):
+        r = requests.get("https://openaccess-api.clevelandart.org/api/artworks/", headers=UA, timeout=30,
+                         params={"q": q, "has_image": 1, "cc0": 1, "limit": 20})
+        r.raise_for_status()
+        data = [d for d in r.json().get("data", []) if ((d.get("images") or {}).get("web") or {}).get("url")]
+        if data:
+            break
+    if not data:
+        return None
+    d = data[seed % len(data)]
+    img = requests.get(d["images"]["web"]["url"], headers=UA, timeout=60)
+    img.raise_for_status()
+    who = ((d.get("creators") or [{}])[0].get("description") or "Unknown artist").split("(")[0].strip()
+    return img.content, f"{d.get('title', 'Artwork')} - {who}, Cleveland Museum of Art (CC0)"
+
+
+def fetch_commons(query: str, seed: int):
+    """Wikimedia Commons photos with a free licence (public domain, CC0 or CC BY). Share-alike licences are skipped."""
+    r = requests.get("https://commons.wikimedia.org/w/api.php", headers=UA, timeout=30, params={
+        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrlimit": 30,
+        "gsrsearch": f"{query} filetype:bitmap", "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1400})
+    r.raise_for_status()
+    pages = sorted((r.json().get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 0))
+    good = []
+    for pg in pages:
+        ii = (pg.get("imageinfo") or [{}])[0]
+        md = ii.get("extmetadata") or {}
+        lic = ((md.get("LicenseShortName") or {}).get("value") or "").lower()
+        free = ("public domain" in lic or "cc0" in lic or lic.startswith("pd") or (lic.startswith("cc by") and "sa" not in lic and "nc" not in lic and "nd" not in lic))
+        if ii.get("mime") == "image/jpeg" and (ii.get("width") or 0) >= 900 and ii.get("thumburl") and free:
+            good.append((pg, ii, md, lic))
+    if not good:
+        return None
+    pg, ii, md, lic = good[seed % len(good)]
+    img = requests.get(ii["thumburl"], headers=UA, timeout=60)
+    img.raise_for_status()
+    who = re.sub(r"<[^>]+>", "", (md.get("Artist") or {}).get("value", "") or "Unknown author").strip()[:60]
+    title = re.sub(r"^File:|\.\w+$", "", pg.get("title", "photo"))[:70]
+    return img.content, f"{title} - {who}, Wikimedia Commons ({lic.upper() if lic else 'free licence'}) {ii.get('descriptionurl', '')}"
+
+
+PROVIDERS = {"pexels": fetch_pexels, "commons": fetch_commons, "met": fetch_met, "aic": fetch_aic, "cleveland": fetch_cleveland}
+ART_PROVIDERS = ("met", "aic", "cleveland")  # museums: paintings only suit nature scenes
 
 
 def find_asset(keywords: list[str]):
@@ -909,12 +991,14 @@ def scene_kind(sc: dict) -> str:
     return "nature"
 
 
-def procedural_town(kind: str, seed: int, w: int, h: int) -> np.ndarray:
+def procedural_town(kind: str, seed: int, w: int, h: int, night: bool = False) -> np.ndarray:
     """Offline fallback for modern scenes: ink-wash city skyline or suburban street at dusk."""
     r = np.random.default_rng(seed)
     yy = np.linspace(0, 1, h, dtype=np.float32)[:, None]
     top = np.array([0.66, 0.72, 0.80], np.float32) if r.random() < 0.5 else np.array([0.52, 0.56, 0.70], np.float32)
     bot = np.array([0.80, 0.90, 0.96], np.float32)
+    if night:
+        top, bot = np.array([0.34, 0.26, 0.20], np.float32), np.array([0.56, 0.48, 0.40], np.float32)
     img = ((top * (1 - yy) + bot * yy)[:, None, :] * np.ones((1, w, 1), np.float32)).reshape(h, w, 3)
     Y, X = np.mgrid[0:h, 0:w].astype(np.float32)
     sx, sy, sr = r.uniform(0.2, 0.8) * w, r.uniform(0.15, 0.3) * h, 0.08 * w
@@ -924,7 +1008,7 @@ def procedural_town(kind: str, seed: int, w: int, h: int) -> np.ndarray:
     ground = h * 0.80
     for k in range(3):
         base = int(h * (0.62 + 0.065 * k))
-        shade = int(150 - 38 * k)
+        shade = int(150 - 38 * k) - (60 if night else 0)
         x = -int(r.integers(0, 60))
         while x < w:
             if kind == "city":
@@ -935,7 +1019,7 @@ def procedural_town(kind: str, seed: int, w: int, h: int) -> np.ndarray:
                 if k == 2 or r.random() < 0.4:
                     for wy in range(base - bh + 14, base - 12, 26):
                         for wx in range(x + 10, x + bw - 14, 22):
-                            if r.random() < 0.38:
+                            if r.random() < (0.62 if night else 0.38):
                                 cv2.rectangle(out, (wx, wy), (wx + 9, wy + 13), (110, 200, 245), -1)
             else:
                 bw = int(r.uniform(0.14, 0.24) * w)
@@ -1004,10 +1088,10 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
                         ai_fails += 1
                         if ai_fails >= 2:
                             ai_ok = False  # quota or model problem: stop wasting calls
-            for provider in ("pexels", "met"):
+            for provider in ("pexels", "commons", "met", "aic", "cleveland"):
                 if img is not None or not CFG["image_sources"].get(provider):
                     continue
-                if provider == "met" and kind != "nature":
+                if provider in ART_PROVIDERS and kind != "nature":
                     continue  # an art museum has no American streets: use the drawn town instead
                 cp = cache_path(provider, sc["stock_query"] + str(seed % 5))
                 meta_p = cp.with_suffix(".txt")
@@ -1016,7 +1100,7 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
                         img, src = cv2.imread(str(cp)), provider
                         credits.append(meta_p.read_text(encoding="utf-8") if meta_p.exists() else "")
                     else:
-                        got = fetch_pexels(sc["stock_query"], seed + i) if provider == "pexels" else fetch_met(sc["stock_query"], seed + i)
+                        got = PROVIDERS[provider](sc["stock_query"], seed + i)
                         if got:
                             data, credit = got
                             img, src = decode(data), provider
@@ -1033,7 +1117,8 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool):
                     img, src = cv2.imread(str(a)), "asset"
         if img is None:
             if kind != "nature" and not demo:
-                img, src = procedural_town(kind, seed * 31 + i, int(W * 1.4), int(H * 1.4)), f"procedural {kind}"
+                dark = "night" in (sc.get("stock_query", "") + " " + sc.get("image_prompt", "")).lower()
+                img, src = procedural_town(kind, seed * 31 + i, int(W * 1.4), int(H * 1.4), dark), f"procedural {kind}"
             else:
                 img, src = procedural_landscape(seed * 31 + i, int(W * 1.4), int(H * 1.4)), "procedural"
         log(f"  scene {i + 1}: picture from {src}")
