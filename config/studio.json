@@ -281,8 +281,8 @@
   "retry_base_seconds": 4,
   "retry_max_seconds": 16,
   "retry_429_seconds": 20,
-  "call_deadline_s": 40,
-  "gemini_timeout_s": 40,
+  "call_deadline_s": 95,
+  "gemini_timeout_s": 90,
   "step_budget_s": 600,
   "editor_step_budget_s": 420,
   "tts_timeout_s": 90,
@@ -308,12 +308,36 @@
   "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American finance-related setting, relevant financial objects, no people. Layered depth: detailed foreground and middle ground, hazy financial-district or home-office background, flat open ground area across the lower third.",
   "max_ai_images": 10,
   "image_sources": {
-    "art": false,
+    "art": true,
     "pexels": true,
+    "pixabay": true,
+    "unsplash": false,
+    "openverse": true,
     "commons": true,
     "met": false,
     "aic": false,
     "cleveland": false
+  },
+  "boost": {
+    "art_for_all_scenes": true,
+    "parallax": true,
+    "parallax_px": 16,
+    "grade": true,
+    "flash": true,
+    "speed_lines": true,
+    "progress_bar": true,
+    "seal": true,
+    "transition_seconds": 1.1,
+    "transitions": [
+      "bleed",
+      "wipe_lr",
+      "circle",
+      "wipe_up",
+      "bleed",
+      "wipe_rl",
+      "diag",
+      "wipe_down"
+    ]
   },
   "music": {
     "enabled": true,
@@ -399,6 +423,7 @@
     ]
   },
   "use_gemini_images": false,
-  "art_time_budget_s": 180,
-  "discover_additional_models": false
+  "art_time_budget_s": 240,
+  "discover_additional_models": false,
+  "retry_jitter_seconds": 2
 }
