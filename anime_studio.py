@@ -7,9 +7,9 @@ Pipeline (all CPU, all free tiers):
   1. Gemini writes an original short story + scene plan (JSON).
   2. Gemini TTS reads the whole story in ONE call (saves free quota).
   3. Scene timing is found from the audio itself (quiet gaps).
-  4. Each scene gets a painting:  your own asset  >  Gemini image  >
-     Pexels stock photo (turned into an ink painting)  >  The Met public-domain
-     art  >  procedural ink landscape (always works, no key needed).
+  4. Each scene gets a relevant visual: your own asset > optional Pexels/Wikimedia
+     stock photo (turned into an ink painting) > finance-specific procedural art
+     or a local ink-wash fallback (always works, no image API key needed).
   5. A light numpy/OpenCV renderer animates every scene at 12 fps:
      camera moves, ink-bleed paint-in transitions, mist, petals, rain, snow,
      animated brush line, captions, paper grain.  Frames are piped straight
@@ -31,7 +31,9 @@ import os
 import random
 import re
 import subprocess
+import shutil
 import sys
+import shutil
 import time
 import wave
 from pathlib import Path
@@ -93,19 +95,39 @@ def with_deadline(seconds: float, fn):
         signal.signal(signal.SIGALRM, old)
 
 
-def retry(fn, tries=4, base=6, deadline=None):
-    for i in range(tries):
+def retry(fn, tries=None, base=None, deadline=None):
+    """Retry only transient API/network failures, including Gemini 503/504 overloads."""
+    attempts = max(1, int(tries or CFG.get("retry_attempts", 3)))
+    base_wait = max(1, int(base or CFG.get("retry_base_seconds", 5)))
+    hard_deadline = deadline or float(CFG.get("call_deadline_s", 65))
+    last_error = None
+    for i in range(attempts):
         try:
-            return with_deadline(deadline or float(CFG.get("call_deadline_s", 100)), fn)
+            return with_deadline(hard_deadline, fn)
         except Exception as e:  # noqa: BLE001
-            low = (type(e).__name__ + " " + str(e)).lower()
-            if i == tries - 1 or any(w in low for w in ("timed out", "timeout", "deadline_exceeded", "readerror")) or str(e)[:20].strip()[:3] in ("400", "404") or "NOT_FOUND" in str(e)[:30] or "INVALID_ARG" in str(e)[:30]:
-                raise  # model not found: retrying will not help
-            wait = base * (2 ** i)
-            if "429" in str(e)[:12] or "RESOURCE_EXHAUSTED" in str(e)[:40]:
-                wait = max(wait, 25)  # per-minute rate limit: give it time to reset
-            log(f"  ! {str(e)[:150]}  -> retry {i + 1}/{tries - 1} in {wait}s")
+            last_error = e
+            msg = (type(e).__name__ + " " + str(e)).lower()
+            permanent = any(token in msg for token in (
+                "400 bad request", "401 unauthorized", "403 forbidden", "404 not found",
+                "permission_denied", "not_found", "invalid_argument", "invalid_arg",
+                "api key not valid", "billing not enabled",
+            ))
+            transient = any(token in msg for token in (
+                "429", "500", "502", "503", "504", "resource_exhausted", "unavailable",
+                "internal", "deadline_exceeded", "timed out", "timeout", "readerror",
+                "connectionerror", "connection reset", "temporarily unavailable", "service unavailable",
+                "remote end closed", "bad gateway", "gateway timeout",
+            ))
+            if permanent or not transient or i >= attempts - 1:
+                if i < attempts - 1 and permanent:
+                    log(f"  ! permanent API error; moving to next model: {str(e)[:160]}")
+                raise
+            wait = min(float(CFG.get("retry_max_seconds", 25)), base_wait * (2 ** i))
+            if "429" in msg or "resource_exhausted" in msg:
+                wait = max(wait, float(CFG.get("retry_429_seconds", 20)))
+            log(f"  ! transient API error ({i + 1}/{attempts - 1}); retrying in {wait:.0f}s: {str(e)[:150]}")
             time.sleep(wait)
+    raise last_error  # defensive: the loop normally returns or raises above
 
 
 # ----------------------------------------------------------------------------
@@ -126,7 +148,8 @@ def gemini():
 
 
 STORY_PROMPT = Template(
-    """You are the head writer of "$channel", a viral YouTube Shorts channel that tells money news and scam-awareness stories to adults in the United States, as ink-wash animated mini-thrillers. The host is $hero, a calm traveller who investigates money tricks and reports what he found, speaking in the first person to the viewer.
+    """You are the head writer of "$channel", a YouTube Shorts channel for adults in the United States. Cover consumer scams, practical personal finance, broad stock-market education, IPO developments, and important money news as gripping ink-wash mini-thrillers. The host is $hero, a calm traveller who investigates money stories and explains what matters, speaking in the first person to the viewer.
+Current content pillar: $pillar. Stay focused on this pillar for this episode.
 Language of narration, captions, title and description: $lang_name
 $currency_note
 
@@ -147,13 +170,13 @@ HOW TO WRITE IT (about $words words, spoken in about $seconds seconds)
 5. WHAT TO DO: one clear, specific step the viewer can take today.
 6. LOOP ENDING: the last line connects back to the hook or asks a question that makes people comment (for example "Would you have caught it?"), then a short invitation to follow for the next one.
 Style: short punchy spoken sentences, varied rhythm, vivid and concrete, like a gripping true-story podcast. No lecturing. Do not use stock phrases such as "pay yourself first", "start early" or "compound interest" unless that is exactly today's topic. For US viewers write dollars ($), and mention US agencies (FTC, IRS, CFPB, SEC, FBI) only if they appear in the facts. Cite the source naturally once ("according to the FTC ...") when facts come from a source.
-Rules: this is education, not advice. Never recommend or name specific stocks, funds, apps, banks or brands. Never promise or imply guaranteed returns. No get-rich-quick language. No real private people. Keep every claim conservative and correct.
+Rules: this is education, not financial, legal or tax advice. Never recommend buying or selling an investment, give price targets, or predict returns. A company or security name may appear only when it is explicitly present in the supplied source facts and is essential to explain the news. Never promise returns. No get-rich-quick language. No real private people. Keep every claim conservative and correct.
 
 SCENES: split the story into $n_min to $n_max scenes (the first scene is the hook and should be short). For every scene give:
 - narration: the spoken text.
 - caption: 3 to 7 words shown on screen (punchy, curiosity or warning).
 - image_prompt: ENGLISH, one rich sentence of 35 to 60 words for an AI painter. Name the exact place, the time of day, the weather and the light, then three concrete objects: one in the foreground, one in the middle ground, one far away, and a mood colour. Keep a flat open ground area across the lower third where the characters will stand. Settings to choose from: small-town main street, suburban driveway at night, bank lobby, diner, apartment living room with a glowing laptop, highway gas station, subway platform, shopping mall, office cubicles, rainy window, city rooftop. Change the setting between scenes. The scene must match what the narration says. No people, no text or letters.
-- stock_query: ENGLISH, 2 to 4 plain words naming something you can PHOTOGRAPH in that place, used to search free photo libraries. Good: "bank building exterior", "suburban street night", "office interior", "empty highway", "city skyline dusk", "diner interior". Bad: abstract words such as scam, fraud, money, panic, crisis. Never a person or a brand.
+- stock_query: ENGLISH, 2 to 5 plain words naming the most relevant FINANCE-RELATED physical subject to photograph for this exact scene, used to search free stock libraries. Examples: "credit card closeup", "bank branch exterior", "stock exchange floor", "trading desk monitors", "IPO prospectus desk", "kitchen bills calculator", "phone banking app", "small business checkout", "paycheck budget notebook". Avoid unrelated landscapes, generic mountains, or vague abstract terms. No logos, text, people, or brands.
 - keywords: 1 to 3 ENGLISH lowercase words.
 - camera: one of $cams
 - effect: one of $effs
@@ -162,7 +185,7 @@ SCENES: split the story into $n_min to $n_max scenes (the first scene is the hoo
 - action of $hero: one of $acts
 - position of $hero on screen: one of $poss
 - companion standing next to $hero in this scene: one of $comps. grandma = Grandma Rose, wise and calm; uncle = Mr. Park, a local shopkeeper (prices, fees, interest); friend = Maya, a young friend who asks questions or falls for the trick; scammer = a sly hooded figure in sunglasses (use only in scenes that show the trick); banker = a banker in glasses and a red tie. Use a companion in 4 to 6 scenes. When one is present, bring them into the narration (for example: "Maya got a text ...").
-- props: 0 to 3 objects that act out the idea, chosen ONLY from: $props. Meanings: coin_jar = savings, coin_stack = an amount growing, piggy_bank = a saving habit, tea_stall = a coffee cart or small daily spends, shop = buying and prices, wallet = cash, phone = digital payments, calls or texts, calendar = due dates or paydays, sapling = slow growth, graph_up = rising numbers, graph_down = falling numbers or losses, umbrella = protection, lantern = hope or goals, clock = time pressure, shield = safety or insurance, money_coin = money or a price, house = a big goal, warning_sign = danger or a red flag, envelope = a suspicious email or letter, credit_card = cards, debt or fraud, lock = security, magnifier = checking details, bank = banks and rates. Pick the props that match the narration of that scene.
+- props: 2 to 4 objects that visibly act out the financial idea, chosen ONLY from: $props. Prefer specific objects that match this scene, and vary the combination across scenes. Meanings: coin_jar = savings, coin_stack = an amount growing, piggy_bank = a saving habit, tea_stall = a coffee cart or small daily spends, shop = buying and prices, wallet = cash, phone = digital payments, calls or texts, calendar = due dates or paydays, sapling = slow growth, graph_up = rising numbers, graph_down = falling numbers or losses, umbrella = protection, lantern = hope or goals, clock = time pressure, shield = safety or insurance, money_coin = money or a price, house = a big goal, warning_sign = danger or a red flag, envelope = a suspicious email or letter, credit_card = cards, debt or fraud, lock = security, magnifier = checking details, bank = banks and rates. Pick the props that match the narration of that scene.
 - crowd: true when the place is busy with people (street, market, bank, mall, subway), otherwise false.
 - art_queries: 3 museum search terms, 1 to 3 plain English words each, for a picture of classical East Asian art (Japanese woodblock prints, Chinese ink paintings) that fits this scene. The pictures come from museum collections, so name CLASSICAL subjects, never modern objects. Translate the idea into a classical motif: bank or vault = castle gate, storehouse, merchant house; scam or trick = fox, mask, night, mist, shadow; panic or time pressure = storm, rain, waves, fire, bridge in rain; money = merchant, rice, market, boats, coins; loss or falling = waterfall, autumn leaves, snow, sinking boat; hope = sunrise, cherry blossom, spring, mountain; crowd = festival, street, ferry; a secret = moon, lantern, mist; a warning = tiger, dragon, thunder. Useful subjects: storm, rain, snow, moon, night, bridge, boat, waves, mountain, river, waterfall, village, market, merchant, castle, gate, temple, teahouse, festival, fox, crane, carp, tiger, dragon, bamboo, pine, plum blossom, cherry blossom, sunrise, harbor, ferry, scroll, lantern, fireworks, road. Make the 3 terms different and ordered from best match to safest.
 - art_style: japanese (woodblock print) or chinese (ink painting) or any. Mix them across the story, and use the style that suits the mood (storms and night scenes: japanese; calm mountains and rivers: chinese).
@@ -250,8 +273,8 @@ def clean_story(d: dict) -> dict:
 EDITOR_PROMPT = Template(
     """You are the head editor of "$channel", a fast-growing YouTube Shorts channel that tells money news and scam-awareness stories to adults in the United States as gripping 50-second mini-thrillers.
 Today is $today. Below are real headlines collected in the last few days. Pick the ONE item (or two closely related items) that can become the most gripping, useful and shareable short story for ordinary Americans right now.
-Prefer: new scams and fraud tactics (how they work, the red flags), money news that changes what people pay or earn (taxes, rates, credit, banking, prices, jobs, benefits, crypto fraud, AI voice-clone scams), or a surprising truth most people do not know.
-Avoid: celebrity gossip, politics without a money angle, anything you cannot explain safely, topics too close to these recent ones: $used
+Prefer the assigned content pillar: consumer scams and fraud prevention; practical personal finance (credit, debt, saving, retirement, household costs); stock-market education and verified market developments (indexes, earnings, volatility, diversification); IPO filings and listing developments; or current money/economic news (rates, prices, jobs, banking, benefits). Select only a topic supported by the supplied headlines.
+Avoid: celebrity gossip, politics without a money angle, unsupported market forecasts, buy/sell tips, anything you cannot explain safely, and topics too close to these recent ones: $used
 HEADLINES:
 $items
 Return ONLY valid JSON:
@@ -309,7 +332,7 @@ def gather_news() -> list[dict]:
     items, seen = [], set()
     for name, url in cfg.get("feeds", []):
         try:
-            got = fetch_feed(name, url)
+            got = retry(lambda: fetch_feed(name, url), tries=2, base=3, deadline=25)
         except Exception as e:  # noqa: BLE001
             log(f"  feed {name} failed: {str(e)[:90]}")
             continue
@@ -350,46 +373,214 @@ def grounded_news() -> list[dict]:
     return []
 
 
-def get_brief(state: dict) -> dict:
-    """Today's topic, angle, hook, facts and sources."""
-    from datetime import date
-    from google.genai import types
+def _active_pillar(state: dict) -> dict:
+    rotation = CFG.get("content_rotation") or []
+    if not rotation:
+        return {"id": "personal_finance", "label": "Personal finance", "keywords": [], "fallback_topics": CFG.get("topics", [])}
+    episode = int(state.get("episode", 0))
+    return rotation[episode % len(rotation)]
 
+
+def _headline_score(item: dict, keywords: list[str]) -> int:
+    blob = (str(item.get("title", "")) + " " + str(item.get("summary", ""))).lower()
+    return sum(1 for keyword in keywords if keyword.lower() in blob)
+
+
+def _brief_from_headline(item: dict, pillar: dict) -> dict:
+    title = str(item.get("title", "Money news update")).strip()
+    summary = str(item.get("summary", "")).strip()
+    facts = [title]
+    if summary:
+        facts.append(summary)
+    pillar_id = pillar.get("id", "latest_money_news")
+    story_type = "scam" if pillar_id == "scam_alert" else ("secret" if pillar_id == "personal_finance" else "news")
+    return {
+        "topic": title,
+        "story_type": story_type,
+        "angle": f"Explain the confirmed details and practical implications for ordinary people, specifically through the {pillar.get('label', 'finance')} lens.",
+        "hook": "This money headline has a detail worth checking.",
+        "facts": facts,
+        "action": "Check the original source and understand the details before making a financial decision.",
+        "sources": [{"publisher": item.get("publisher", "RSS source"), "title": title, "url": item.get("url", "")}],
+        "pillar_id": pillar_id,
+        "pillar_label": pillar.get("label", "Finance"),
+    }
+
+
+def get_brief(state: dict) -> dict:
+    """Choose an RSS-backed story from the episode's rotating finance pillar."""
+    from datetime import date
+
+    pillar = _active_pillar(state)
+    pillar_id = pillar.get("id", "personal_finance")
+    pillar_label = pillar.get("label", pillar_id.replace("_", " ").title())
+    log(f"  content rotation: {pillar_label}")
     items = gather_news()
-    if len(items) < 8:
-        log("  few feed headlines, asking Gemini with Google Search")
+    if CFG.get("news", {}).get("use_gemini_search_fallback", False) and len(items) < 8:
+        log("  few RSS headlines; using optional Gemini Search fallback")
         items += grounded_news()
+
+    keywords = pillar.get("keywords", [])
+    if pillar_id == "latest_money_news":
+        selected = list(items)
+    else:
+        selected = [it for it in items if _headline_score(it, keywords) > 0]
+    from datetime import datetime, timezone
+    selected.sort(key=lambda x: (x.get("_d") or _parse_date(x.get("date", "")) or datetime(2000, 1, 1, tzinfo=timezone.utc)).timestamp(), reverse=True)
+    selected = selected[:40]
+
     used = "; ".join((state.get("topics", []) + state.get("titles", []))[-25:]) or "none"
-    if items:
-        listing = "\n".join(f"[{i}] {it['publisher']} | {it['date'][:16]} | {it['title']}" + (f" - {it['summary']}" if it["summary"] else "") for i, it in enumerate(items[:40]))
+    if selected:
+        try:
+            from google.genai import types
+        except Exception as e:  # noqa: BLE001
+            log(f"  Gemini SDK unavailable; using the selected RSS headline: {str(e)[:120]}")
+            return _brief_from_headline(selected[0], pillar)
+        listing = "\n".join(
+            f"[{i}] {it['publisher']} | {str(it.get('date', ''))[:16]} | {it['title']}" + (f" - {it['summary']}" if it.get("summary") else "")
+            for i, it in enumerate(selected)
+        )
         prompt = EDITOR_PROMPT.safe_substitute(channel=CFG["channel_name"], today=date.today().isoformat(), used=used, items=listing)
+        prompt += (
+            f"\n\nMANDATORY PILLAR: {pillar_label}. Select only a headline that fits this pillar. "
+            "Use only facts stated in the listed headlines/summaries. Do not invent figures, dates, company details, IPO terms, market moves, or policy changes. "
+            "If none of the listed items truly fits, choose the closest relevant item or return a cautious general topic."
+        )
         t_start = time.time()
         for model in CFG["models"]["text"]:
-            if time.time() - t_start > float(CFG.get("step_budget_s", 420)) / 2:
-                log("  editor step used its time budget, using a backup topic")
+            if time.time() - t_start > float(CFG.get("editor_step_budget_s", 300)):
+                log("  editor step budget used; using the best matching RSS headline")
                 break
             try:
-                r = retry(lambda: gemini().models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8)), tries=3)
+                r = retry(lambda: gemini().models.generate_content(
+                    model=model, contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.55),
+                ))
                 d = parse_json(r.text)
                 if not d.get("topic"):
                     continue
-                ids = [int(i) for i in (d.get("source_ids") or []) if str(i).isdigit() and int(i) < len(items)][:3]
+                ids = [int(i) for i in (d.get("source_ids") or []) if str(i).isdigit() and int(i) < len(selected)][:3]
                 brief = {
                     "topic": str(d["topic"]),
-                    "story_type": d.get("story_type") if d.get("story_type") in BADGES else "news",
+                    "story_type": "scam" if pillar_id == "scam_alert" else ("secret" if pillar_id == "personal_finance" else "news"),
                     "angle": str(d.get("angle", "")),
                     "hook": str(d.get("hook", "")),
                     "facts": [str(f) for f in (d.get("facts") or [])][:5],
                     "action": str(d.get("action", "")),
-                    "sources": [{"publisher": items[i]["publisher"], "title": items[i]["title"], "url": items[i]["url"]} for i in ids],
+                    "sources": [{"publisher": selected[i]["publisher"], "title": selected[i]["title"], "url": selected[i]["url"]} for i in ids],
+                    "pillar_id": pillar_id, "pillar_label": pillar_label,
                 }
-                log(f"  today's topic ({brief['story_type']}): {brief['topic'][:110]}")
+                log(f"  selected {brief['story_type']} topic: {brief['topic'][:110]}")
                 return brief
             except Exception as e:  # noqa: BLE001
-                log(f"  editor model {model} failed: {str(e)[:120]}")
-    topic = CFG["topics"][int(state.get("episode", 0)) % len(CFG["topics"])]
-    log(f"  no news available, using evergreen topic: {topic[:80]}")
-    return {"topic": topic, "story_type": "secret", "angle": "", "hook": "", "facts": [], "action": "", "sources": []}
+                log(f"  editor model {model} failed: {str(e)[:140]}")
+        log("  editor models unavailable; deriving a brief from the RSS headline without inventing details")
+        brief = _brief_from_headline(selected[0], pillar)
+        brief["pillar_id"] = pillar_id
+        brief["pillar_label"] = pillar_label
+        return brief
+
+    fallback_topics = pillar.get("fallback_topics") or CFG.get("topics", [])
+    rotation = CFG.get("content_rotation", [])
+    episode = int(state.get("episode", 0))
+    occurrence = sum(1 for offset in range(episode) if rotation and rotation[offset % len(rotation)].get("id") == pillar_id)
+    topic_index = occurrence % max(1, len(fallback_topics))
+    topic = fallback_topics[topic_index] if fallback_topics else "A practical money lesson"
+    log(f"  no recent RSS headline matched {pillar_label}; using safe evergreen topic: {topic[:100]}")
+    story_type = "scam" if pillar_id == "scam_alert" else ("secret" if pillar_id == "personal_finance" else "news")
+    return {
+        "topic": topic, "story_type": story_type, "angle": "Explain the overlooked detail in a practical, balanced way.",
+        "hook": "The detail most people miss can change the whole decision.",
+        "facts": [], "action": "Check the relevant official source and your own circumstances before acting.",
+        "sources": [], "pillar_id": pillar_id, "pillar_label": pillar_label,
+    }
+
+
+def fallback_story(brief: dict, lang: str) -> dict:
+    """Create a conservative offline story if every text model is temporarily unavailable."""
+    pillar = brief.get("pillar_id", "personal_finance")
+    topic = str(brief.get("topic") or "a money decision")
+    common = {
+        "scam_alert": [
+            ("One ordinary message can turn a normal day into a money emergency.", "The message feels urgent", "phone banking app", ["phone", "warning_sign"], ["phone", "warning_sign", "credit_card"]),
+            ("The trick is designed to make you react before you stop and check.", "Pressure is the weapon", "credit card closeup", ["credit", "scam"], ["credit_card", "clock"]),
+            ("A convincing screen or caller is not proof that the request is genuine.", "Looks real is not proof", "home desk laptop", ["phone", "fraud"], ["phone", "magnifier", "lock"]),
+            ("A small pause gives you time to verify the message through a trusted channel.", "Pause and verify", "bank branch exterior", ["bank", "security"], ["bank", "shield"]),
+            ("Never use the contact details or links supplied in a suspicious message.", "Do not use its link", "smartphone on desk", ["phone", "security"], ["phone", "lock", "magnifier"]),
+            ("Check the account using the official app or the number printed on your card.", "Use a trusted route", "credit card and phone", ["credit", "phone"], ["credit_card", "phone", "shield"]),
+            ("If you already shared information, contact the provider quickly and secure your access.", "Act quickly to protect access", "bank desk documents", ["bank", "protection"], ["bank", "lock", "calendar"]),
+            ("Would you have noticed the warning sign? Follow for another money story.", "Would you spot it?", "financial district skyline", ["money", "warning"], ["warning_sign", "magnifier"]),
+        ],
+        "stock_market": [
+            ("A market headline can sound dramatic, but one move never tells the whole story.", "One market move is not everything", "stock exchange floor", ["market", "stock"], ["graph_down", "magnifier"]),
+            ("Prices can react to earnings, interest rates, expectations, and unexpected news.", "Many forces move prices", "trading desk monitors", ["stock", "market"], ["graph_up", "calendar"]),
+            ("A rising chart does not mean every company is doing well.", "A green chart is not a guarantee", "market chart monitor", ["chart", "stocks"], ["graph_up", "magnifier"]),
+            ("A falling chart does not explain the reason by itself either.", "A drop needs context", "financial district skyline", ["market", "city"], ["graph_down", "magnifier"]),
+            ("Look at the time period, the source, and what actually changed.", "Check the context", "financial report desk", ["report", "market"], ["calendar", "magnifier", "graph_down"]),
+            ("Avoid making a rushed decision from a short clip or a single headline.", "Do not chase the headline", "home laptop finance desk", ["finance", "laptop"], ["phone", "clock", "shield"]),
+            ("Understand risk, diversification, and your own time horizon before investing.", "Know the risk first", "investment notebook desk", ["investing", "notebook"], ["wallet", "calendar", "shield"]),
+            ("The useful question is not just what moved, but why. Follow for more.", "Ask why it moved", "stock exchange building", ["market", "exchange"], ["magnifier", "graph_up"]),
+        ],
+        "ipo_watch": [
+            ("A new stock-market listing can attract attention before investors understand the details.", "A new listing draws attention", "stock exchange bell", ["ipo", "exchange"], ["bank", "magnifier"]),
+            ("An IPO is when a company offers shares to public-market investors for the first time.", "What an IPO actually means", "IPO prospectus desk", ["ipo", "prospectus"], ["envelope", "magnifier", "money_coin"]),
+            ("The headline price is only one part of the offering documents.", "The headline is only one part", "financial documents desk", ["ipo", "documents"], ["calendar", "magnifier"]),
+            ("Investors should understand the business, risks, use of proceeds, and share structure.", "Read beyond the price", "investment prospectus closeup", ["prospectus", "finance"], ["magnifier", "wallet", "bank"]),
+            ("Early trading can be volatile, and the first price is not a promise.", "Early trading can swing", "trading floor monitors", ["trading", "market"], ["graph_up", "graph_down"]),
+            ("Restrictions and lock-up terms can affect when some shares may be sold.", "Check the lock-up terms", "stock certificate desk", ["shares", "documents"], ["lock", "calendar", "magnifier"]),
+            ("Compare the official filing with the marketing language before drawing conclusions.", "Use the official filing", "SEC filing laptop", ["filing", "laptop"], ["phone", "magnifier", "shield"]),
+            ("An IPO is a business event, not an automatic investment opportunity. Follow for more.", "A listing is not a guarantee", "financial district skyline", ["ipo", "city"], ["shield", "graph_down"]),
+        ],
+        "latest_money_news": [
+            ("A money headline can affect your household even when markets feel far away.", "This headline can reach your wallet", "financial news desk", ["news", "finance"], ["newspaper", "wallet"]),
+            ("The first question is what changed, and who is directly affected.", "What actually changed?", "financial report desk", ["report", "finance"], ["magnifier", "calendar"]),
+            ("A headline may describe a proposal, a decision, or a rule already in force.", "Proposal or final rule?", "office documents desk", ["policy", "documents"], ["envelope", "magnifier"]),
+            ("Those are different stages, so check the date and the original source.", "Check the date and source", "laptop finance desk", ["laptop", "news"], ["phone", "calendar", "magnifier"]),
+            ("Do not confuse a market reaction with a change to your personal finances.", "Market reaction versus real life", "city finance district", ["market", "city"], ["graph_down", "wallet"]),
+            ("Look for the practical effect on borrowing, saving, prices, or paychecks.", "Find the household impact", "kitchen bills calculator", ["budget", "bills"], ["wallet", "calendar", "money_coin"]),
+            ("Wait for reliable details before changing an important financial decision.", "Do not rush a decision", "home desk documents", ["finance", "documents"], ["clock", "shield", "magnifier"]),
+            ("The details matter more than the loudest headline. Follow for the next update.", "Details beat the noise", "financial district skyline", ["news", "finance"], ["magnifier", "shield"]),
+        ],
+        "personal_finance": [
+            ("A small money habit can quietly shape how much room you have each month.", "Small habits add up", "kitchen bills calculator", ["budget", "bills"], ["wallet", "calendar", "money_coin"]),
+            ("Start by looking at what comes in and what must go out.", "Know what comes in and out", "paycheck budget notebook", ["paycheck", "budget"], ["wallet", "calendar"]),
+            ("Recurring charges and interest can hide inside payments that look manageable.", "Small payments can hide costs", "credit card statement desk", ["credit", "statement"], ["credit_card", "magnifier", "calendar"]),
+            ("The full cost matters more than the amount shown for one week.", "Look at the full cost", "calculator bills desk", ["calculator", "bills"], ["money_coin", "wallet", "magnifier"]),
+            ("A simple written plan helps separate essentials from optional spending.", "Give every dollar a job", "home kitchen budget desk", ["budget", "notebook"], ["calendar", "wallet", "piggy_bank"]),
+            ("Keep a small buffer for surprises before taking on another payment.", "Leave room for surprises", "savings jar desk", ["savings", "coins"], ["coin_jar", "shield", "calendar"]),
+            ("Review the plan after a bill changes, income changes, or a goal changes.", "Review when life changes", "desk calendar calculator", ["calendar", "finance"], ["calendar", "magnifier", "wallet"]),
+            ("The goal is clarity, not perfection. Follow for practical money stories.", "Clarity beats perfection", "home finance desk", ["finance", "home"], ["magnifier", "shield", "wallet"]),
+        ],
+    }
+    # Fallback category for any configured pillar not listed above.
+    records = common.get(pillar, common["personal_finance"])
+    scenes = []
+    emotions = ["shocked", "worried", "suspicious", "thinking", "scared", "determined", "happy", "laughing"]
+    gestures = ["cheek", "none", "think", "point", "stop", "open", "cheer", "wave"]
+    cameras = CAMERAS
+    effects = ["mist", "rain", "none", "leaves", "coins", "mist", "petals", "none"]
+    moods = ["tense", "mystery", "mystery", "sad", "tense", "calm", "hopeful", "upbeat"]
+    for i, (narration, caption, stock, keywords, props) in enumerate(records):
+        scenes.append({
+            "narration": narration, "caption": caption,
+            "image_prompt": f"A carefully composed modern American financial setting related to {stock}, cinematic ink-wash watercolor on rice paper, soft atmospheric light, muted blue and warm gold palette, three relevant objects, clear open foreground, no readable text, no logos.",
+            "stock_query": stock, "keywords": keywords[:3], "camera": cameras[i % len(cameras)],
+            "effect": effects[i], "emotion": emotions[i], "gesture": gestures[i],
+            "action": "stand", "position": "left" if i % 2 == 0 else "right",
+            "companion": "none", "props": props[:4], "crowd": False,
+            "art_queries": [], "art_style": "any", "music": moods[i], "sfx": [],
+        })
+    story = clean_story({
+        "title": ("Money story: " + topic)[:60],
+        "description": f"A practical look at {topic}. Understand the details, avoid rushed decisions, and check reliable sources before acting.",
+        "tags": ["personal finance", "money news", "financial education", pillar.replace("_", " ")],
+        "scenes": scenes,
+    })
+    story["story_type"] = "scam" if pillar == "scam_alert" else "news"
+    story["sources"] = brief.get("sources", [])
+    story["topic"] = topic
+    story["pillar_id"] = pillar
+    return story
 
 
 def make_story(lang: str, brief: dict, used_titles: list[str]) -> dict:
@@ -399,6 +590,7 @@ def make_story(lang: str, brief: dict, used_titles: list[str]) -> dict:
     srcs = "; ".join(f"{x['publisher']}: {x['title']}" for x in brief["sources"]) or "general knowledge"
     prompt = STORY_PROMPT.safe_substitute(
         channel=CFG["channel_name"],
+        pillar=brief.get("pillar_label", brief.get("pillar_id", "personal finance").replace("_", " ")),
         hero=CFG["character_name"],
         lang_name=LANG_NAME[lang],
         currency_note=CFG["currency_note"],
@@ -425,7 +617,11 @@ def make_story(lang: str, brief: dict, used_titles: list[str]) -> dict:
         sfxs=", ".join(SFX_KINDS),
         used="; ".join(used_titles[-30:]) or "none yet",
     )
-    from google.genai import types
+    try:
+        from google.genai import types
+    except Exception as e:  # noqa: BLE001
+        log(f"  Gemini SDK unavailable; using local story template: {str(e)[:120]}")
+        return fallback_story(brief, lang)
 
     def ask(model, text, temp):
         return retry(
@@ -464,8 +660,10 @@ def make_story(lang: str, brief: dict, used_titles: list[str]) -> dict:
         story["story_type"] = brief["story_type"]
         story["sources"] = brief["sources"]
         story["topic"] = brief["topic"]
+        story["pillar_id"] = brief.get("pillar_id", "personal_finance")
         return story
-    raise RuntimeError(f"Could not create a story: {last}")
+    log(f"  all text models unavailable; using offline story template: {last}")
+    return fallback_story(brief, lang)
 
 
 # ----------------------------------------------------------------------------
@@ -555,7 +753,11 @@ def tts_interactions(model: str, text: str, style: str, voice: str):
 
 
 def make_voice(story: dict, lang: str, out_wav: Path):
-    from google.genai import types
+    try:
+        from google.genai import types
+    except Exception as e:  # noqa: BLE001
+        types = None
+        log(f"  Gemini SDK unavailable; trying TTS REST and local voice fallback: {str(e)[:120]}")
 
     text = "\n\n".join(s["narration"] for s in story["scenes"])
     prompt = CFG["tts_style"][lang] + "\n\n" + text
@@ -564,12 +766,15 @@ def make_voice(story: dict, lang: str, out_wav: Path):
     style = CFG["tts_style"][lang].rstrip(": ")
     for model in model_list("tts", "tts"):
         try:
-            x, sr = retry(lambda: tts_interactions(model, text, style, voice), tries=2, base=10, deadline=170)
+            x, sr = retry(lambda: tts_interactions(model, text, style, voice), tries=3, base=5, deadline=float(CFG.get("tts_call_deadline_s", 100)))
             write_wav(out_wav, x, sr)
             return
         except Exception as e:  # noqa: BLE001
             last = e
             log(f"  tts (interactions) {model} failed: {str(e)[:200]}")
+        if types is None:
+            last = RuntimeError("Gemini SDK unavailable for the alternate TTS client")
+            continue
         try:
             resp = retry(
                 lambda: gemini().models.generate_content(
@@ -585,7 +790,8 @@ def make_voice(story: dict, lang: str, out_wav: Path):
                     ),
                 ),
                 tries=3,
-                base=10,
+                base=5,
+                deadline=float(CFG.get("tts_call_deadline_s", 100)),
             )
             part = resp.candidates[0].content.parts[0].inline_data
             m = re.search(r"rate=(\d+)", part.mime_type or "")
@@ -596,7 +802,28 @@ def make_voice(story: dict, lang: str, out_wav: Path):
         except Exception as e:  # noqa: BLE001
             last = e
             log(f"  tts model {model} failed: {str(e)[:150]}")
-    raise RuntimeError(f"Gemini TTS failed: {last}")
+    if CFG.get("allow_offline_tts_fallback", False):
+        exe = shutil.which("espeak-ng") or shutil.which("espeak")
+        if exe:
+            log("  ! Gemini TTS unavailable; using emergency local eSpeak voice. This is not the usual Haru/Charon voice.")
+            clips = []
+            sample_rate = 22050
+            tmp_dir = OUT_DIR / "_offline_tts"
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+            for i, scene in enumerate(story["scenes"]):
+                wav_part = tmp_dir / f"scene_{i:02d}.wav"
+                subprocess.run([
+                    exe, "-v", str(CFG.get("offline_tts_voice", "en-us")),
+                    "-s", str(CFG.get("offline_tts_rate", 150)), "-a", str(CFG.get("offline_tts_amplitude", 145)),
+                    "-w", str(wav_part), scene["narration"],
+                ], check=True, timeout=60)
+                part, sample_rate = read_wav(wav_part)
+                clips.append(part)
+                clips.append(np.zeros(int(0.22 * sample_rate), np.float32))
+            write_wav(out_wav, np.concatenate(clips), sample_rate)
+            return
+        log("  ! offline eSpeak fallback requested but espeak-ng/espeak is not installed")
+    raise RuntimeError(f"Gemini TTS failed and no usable offline voice fallback is available: {last}")
 
 
 def fit_audio_length(wav: Path, max_s: float):
@@ -900,8 +1127,10 @@ def make_score(story: dict, bounds: list, n_total: int, sr: int, seed: int) -> n
 
 
 def make_sfx(story: dict, bounds: list, n_total: int, sr: int) -> np.ndarray:
-    """Short sound effects placed where Gemini asked for them, plus a soft whoosh into every mood change."""
+    """Build restrained scene SFX; transition and final-scene effects have separate reductions."""
     out = np.zeros(n_total + sr * 6, np.float32)
+    transition_scale = float(CFG.get("music", {}).get("transition_sfx_scale", 0.20))
+    ending_scale = float(CFG.get("music", {}).get("ending_sfx_scale", 0.22))
 
     def put(sig, t, g=1.0):
         a = max(0, int(t * sr))
@@ -910,34 +1139,37 @@ def make_sfx(story: dict, bounds: list, n_total: int, sr: int) -> np.ndarray:
             out[a : a + len(sig)] += sig * g
 
     prev = None
-    for i, sc in enumerate(story["scenes"]):
+    scenes = story["scenes"]
+    for i, sc in enumerate(scenes):
         t0 = bounds[i][0]
         mood = sc.get("music")
         wanted = list(sc.get("sfx") or [])
+        scene_scale = ending_scale if i == len(scenes) - 1 else 1.0
         if i == 0 and not wanted:
             wanted = ["gong"] if mood not in ("upbeat", "hopeful") else ["bell"]
         if i > 0 and prev is not None and mood != prev and "whoosh" not in wanted:
-            put(_sweep_noise(sr, 0.9, True, 10 + i), t0 - 0.55, 0.35)
+            put(_sweep_noise(sr, 0.9, True, 10 + i), t0 - 0.55, 0.35 * transition_scale * scene_scale)
         for kind in wanted:
             if kind == "coin":
-                put(i_coin(sr), t0 + 0.3, 0.9)
+                put(i_coin(sr), t0 + 0.3, 0.9 * scene_scale)
             elif kind == "gong":
-                put(i_gong(sr), t0 + 0.05, 0.9)
+                put(i_gong(sr), t0 + 0.05, 0.9 * scene_scale)
             elif kind == "taiko":
-                put(i_taiko(sr), t0 + 0.05, 1.0)
+                put(i_taiko(sr), t0 + 0.05, 1.0 * scene_scale)
             elif kind == "whoosh":
-                put(_sweep_noise(sr, 0.9, True, 20 + i), t0 - 0.55, 0.6)
+                put(_sweep_noise(sr, 0.9, True, 20 + i), t0 - 0.55, 0.6 * transition_scale * scene_scale)
             elif kind == "heartbeat":
                 for k in range(3):
-                    put(i_heart(sr), t0 + 0.3 + k * 0.85, 0.9)
+                    put(i_heart(sr), t0 + 0.3 + k * 0.85, 0.9 * scene_scale)
             elif kind == "tick":
                 for k in range(5):
-                    put(i_tick(sr), t0 + 0.4 + k * 0.5, 0.8)
+                    put(i_tick(sr), t0 + 0.4 + k * 0.5, 0.8 * scene_scale)
             elif kind == "bell":
-                put(i_bell(880.0, sr), t0 + 0.15, 0.7)
+                put(i_bell(880.0, sr), t0 + 0.15, 0.7 * scene_scale)
         prev = mood
     out = out[:n_total]
-    return out / max(1.0, float(np.abs(out).max()))  # effects never exceed full scale
+    # Do not normalize quiet effects upward; that would undo the requested low volume.
+    return np.clip(out, -1.0, 1.0)
 
 
 def load_music_file(path: str, duration: float, sr: int) -> np.ndarray:
@@ -948,38 +1180,80 @@ def load_music_file(path: str, duration: float, sr: int) -> np.ndarray:
     return x
 
 
-def make_mix(voice_wav: Path, out_wav: Path, seed: int, story: dict | None = None, bounds: list | None = None):
-    """Voice + music. Music gets quieter whenever the voice speaks (ducking)."""
-    x, sr = read_wav(voice_wav)
+def _voice_loudness_normalize(voice_wav: Path, sr: int) -> np.ndarray:
+    """Use FFmpeg loudnorm for consistent, clearly audible narration; fall back to safe peak normalization."""
+    audio_cfg = CFG.get("audio", {})
+    if audio_cfg.get("voice_loudnorm", True):
+        tmp = voice_wav.with_name(voice_wav.stem + "_loudnorm.wav")
+        try:
+            target = float(audio_cfg.get("voice_lufs", -16))
+            true_peak = float(audio_cfg.get("voice_true_peak_db", -2.0))
+            subprocess.run([
+                "ffmpeg", "-y", "-loglevel", "error", "-i", str(voice_wav),
+                "-af", f"loudnorm=I={target}:TP={true_peak}:LRA=7",
+                "-ac", "1", "-ar", str(sr), "-c:a", "pcm_s16le", str(tmp),
+            ], check=True, timeout=90)
+            x, _ = read_wav(tmp)
+            tmp.unlink(missing_ok=True)
+            return x
+        except Exception as e:  # noqa: BLE001
+            tmp.unlink(missing_ok=True)
+            log(f"  voice loudness normalization unavailable; using peak fallback: {str(e)[:120]}")
+    x, _ = read_wav(voice_wav)
     peak = float(np.abs(x).max())
-    if peak > 1e-4:
-        x = x / peak * 0.88
+    if peak > 1e-5:
+        x = x / peak * float(audio_cfg.get("fallback_voice_peak", 0.86))
+    return x.astype(np.float32)
+
+
+def make_mix(voice_wav: Path, out_wav: Path, seed: int, story: dict | None = None, bounds: list | None = None):
+    """Narration-first mix: loudness-normalized voice, very quiet music, and ducked sound effects."""
+    _, sr = read_wav(voice_wav)
+    x = _voice_loudness_normalize(voice_wav, sr).astype(np.float32)
     mc = CFG["music"]
     if not mc.get("enabled"):
         write_wav(out_wav, x, sr)
         return
+
     dur = len(x) / sr
     files = [p for ext in ("mp3", "wav", "m4a", "ogg") for p in glob.glob(str(ROOT / "assets" / "music" / f"*.{ext}"))]
     if files:
-        m = load_music_file(random.Random(seed).choice(files), dur, sr)  # your own music, if you add files to assets/music
+        m = load_music_file(random.Random(seed).choice(files), dur, sr)
     elif story is not None and bounds is not None:
-        m = make_score(story, bounds, len(x), sr, seed)  # a score that follows the story's moods
+        m = make_score(story, bounds, len(x), sr, seed)
     else:
         m = make_music(dur, seed, sr)
-    m = np.pad(m, (0, max(0, len(x) - len(m))))[: len(x)]
-    win = int(sr * 0.05)
+    m = np.pad(m, (0, max(0, len(x) - len(m))))[: len(x)].astype(np.float32)
+    mp = float(np.abs(m).max())
+    if mp > 1e-6:
+        m = m / mp * 0.9
+
+    win = max(1, int(sr * 0.05))
     k = len(x) // win
-    env = np.sqrt((x[: k * win].reshape(k, win) ** 2).mean(1))
-    env = np.clip(env / (np.percentile(env, 95) + 1e-9), 0, 1)
-    env = np.convolve(env, np.ones(8) / 8, mode="same")
-    env_full = np.interp(np.arange(len(x)) / sr, (np.arange(k) + 0.5) * 0.05, env)
-    gain = mc["volume"] * (1 - mc["duck"] * np.clip(env_full * 1.5, 0, 1))
-    mix = x + m * gain
+    if k:
+        env = np.sqrt((x[: k * win].reshape(k, win) ** 2).mean(1))
+        env = np.clip(env / (np.percentile(env, 95) + 1e-9), 0, 1)
+        env = np.convolve(env, np.ones(8, np.float32) / 8, mode="same")
+        env_full = np.interp(np.arange(len(x)) / sr, (np.arange(k) + 0.5) * 0.05, env)
+    else:
+        env_full = np.zeros(len(x), np.float32)
+    voice_presence = np.clip(env_full * 1.5, 0, 1).astype(np.float32)
+
+    music_gain = float(mc.get("volume", 0.06)) * (1.0 - float(mc.get("duck", 0.92)) * voice_presence)
+    background = m * music_gain
     if story is not None and bounds is not None and mc.get("sfx", True):
-        mix = mix + make_sfx(story, bounds, len(x), sr) * mc.get("sfx_volume", 0.30) * (1 - 0.4 * np.clip(env_full * 1.5, 0, 1))
-    pk = float(np.abs(mix).max())
-    if pk > 0.97:
-        mix *= 0.97 / pk
+        sfx = make_sfx(story, bounds, len(x), sr)
+        sfx_gain = float(mc.get("sfx_volume", 0.02)) * (1.0 - float(mc.get("sfx_duck", 0.92)) * voice_presence)
+        background = background + sfx * sfx_gain
+
+    # Keep Haru's normalized narration intact. Attenuate only background audio if it would clip.
+    voice_peak = float(np.abs(x).max())
+    background_peak = float(np.abs(background).max())
+    headroom = max(0.0, float(mc.get("mix_headroom", 0.96)) - voice_peak)
+    if background_peak > headroom and background_peak > 1e-8:
+        background *= headroom / background_peak
+        log("  background automatically reduced to preserve narration headroom")
+    mix = np.clip(x + background, -0.999, 0.999)
     write_wav(out_wav, mix.astype(np.float32), sr)
 
 
@@ -1017,8 +1291,12 @@ def discover_models(word: str) -> list[str]:
 
 
 def model_list(kind: str, word: str) -> list[str]:
+    # Use the operator's tested fallback order by default; model discovery itself
+    # costs an extra API request and is unnecessary when models are configured.
     base = list(CFG["models"][kind])
-    return base + [m for m in discover_models(word) if m not in base]
+    if CFG.get("discover_additional_models", False):
+        return base + [m for m in discover_models(word) if m not in base]
+    return base
 
 
 def fetch_ai(prompt: str):
@@ -1172,16 +1450,26 @@ def fetch_commons(query: str, seed: int):
     r.raise_for_status()
     pages = sorted((r.json().get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 0))
     good = []
+    tokens = [t for t in re.findall(r"[a-z0-9]+", query.lower()) if len(t) > 3]
     for pg in pages:
         ii = (pg.get("imageinfo") or [{}])[0]
         md = ii.get("extmetadata") or {}
         lic = ((md.get("LicenseShortName") or {}).get("value") or "").lower()
         free = ("public domain" in lic or "cc0" in lic or lic.startswith("pd") or (lic.startswith("cc by") and "sa" not in lic and "nc" not in lic and "nd" not in lic))
         if ii.get("mime") == "image/jpeg" and (ii.get("width") or 0) >= 900 and ii.get("thumburl") and free:
-            good.append((pg, ii, md, lic))
+            desc = (pg.get("title", "") + " " + ((md.get("ImageDescription") or {}).get("value") or "")).lower()
+            score = sum(1 for token in tokens if token in desc)
+            good.append((score, pg, ii, md, lic))
     if not good:
         return None
-    pg, ii, md, lic = good[seed % len(good)]
+    good.sort(key=lambda row: row[0], reverse=True)
+    best_score = good[0][0]
+    # Finance scenes must not silently receive an unrelated stock photo.
+    # If metadata cannot confirm a query match, let the local finance illustration render.
+    if tokens and best_score == 0:
+        return None
+    shortlist = [row for row in good if row[0] == best_score] if best_score else good
+    _, pg, ii, md, lic = shortlist[seed % min(len(shortlist), 6)]
     img = requests.get(ii["thumburl"], headers=UA, timeout=60)
     img.raise_for_status()
     who = re.sub(r"<[^>]+>", "", (md.get("Artist") or {}).get("value", "") or "Unknown author").strip()[:60]
@@ -1458,12 +1746,133 @@ HOME_WORDS = ("suburb", "house", "porch", "driveway", "home", "living", "apartme
 
 
 def scene_kind(sc: dict) -> str:
-    txt = (sc.get("stock_query", "") + " " + " ".join(sc.get("keywords", []))).lower()
+    txt = (sc.get("stock_query", "") + " " + " ".join(sc.get("keywords", [])) + " " + sc.get("caption", "") + " " + sc.get("narration", "")).lower()
+    finance_words = (
+        "finance", "money", "bank", "credit", "card", "loan", "debt", "paycheck", "budget", "bill", "tax", "retire",
+        "401k", "invest", "stock", "market", "ipo", "share", "trading", "exchange", "earnings", "saving", "savings",
+        "scam", "fraud", "identity", "security", "phone", "financial", "wallet", "mortgage", "subscription", "interest", "inflation", "crypto", "prospectus",
+    )
+    if any(w in txt for w in finance_words):
+        return "finance"
     if any(w in txt for w in HOME_WORDS):
         return "suburb"
     if any(w in txt for w in URBAN_WORDS):
         return "city"
     return "nature"
+
+
+
+def procedural_finance_scene(sc: dict, seed: int, w: int, h: int) -> np.ndarray:
+    """Create topic-relevant finance imagery locally when no suitable stock photo is available."""
+    rng = np.random.default_rng(seed)
+    text_blob = (sc.get("stock_query", "") + " " + " ".join(sc.get("keywords", [])) + " " + sc.get("caption", "") + " " + sc.get("narration", "")).lower()
+    if any(k in text_blob for k in ("ipo", "prospectus", "listing", "exchange")):
+        theme = "ipo"
+    elif any(k in text_blob for k in ("stock", "market", "trading", "share", "earnings", "index")):
+        theme = "market"
+    elif any(k in text_blob for k in ("scam", "fraud", "identity", "phishing", "security", "account")):
+        theme = "security"
+    else:
+        theme = "personal"
+
+    top = np.array([224, 232, 239], np.float32)
+    bottom = np.array([241, 240, 230], np.float32)
+    yy = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    img = ((top * (1 - yy) + bottom * yy)[:, None, :] * np.ones((1, w, 1), np.float32)).reshape(h, w, 3).astype(np.uint8)
+
+    # Soft city / financial-district silhouettes in the distance.
+    horizon = int(h * 0.72)
+    x = -int(w * 0.02)
+    while x < w:
+        bw = int(rng.uniform(0.07, 0.15) * w)
+        bh = int(rng.uniform(0.16, 0.34) * h)
+        y0 = horizon - bh
+        col = (int(rng.integers(145, 185)), int(rng.integers(155, 195)), int(rng.integers(165, 205)))
+        cv2.rectangle(img, (x, y0), (x + bw, horizon), col, -1, cv2.LINE_AA)
+        for wy in range(y0 + 18, horizon - 10, max(22, int(h * 0.025))):
+            for wx in range(x + 12, x + bw - 8, max(18, int(w * 0.025))):
+                cv2.rectangle(img, (wx, wy), (wx + 8, wy + 10), (204, 211, 213), -1, cv2.LINE_AA)
+        x += bw + int(rng.integers(4, 20))
+
+    panel = (int(w * 0.10), int(h * 0.16), int(w * 0.90), int(h * 0.62))
+    cv2.rectangle(img, (panel[0], panel[1]), (panel[2], panel[3]), (216, 224, 224), -1, cv2.LINE_AA)
+    cv2.rectangle(img, (panel[0], panel[1]), (panel[2], panel[3]), (86, 101, 111), max(2, int(w * 0.004)), cv2.LINE_AA)
+
+    if theme == "market":
+        # Large monitor with a chart and candlesticks.
+        for gx in np.linspace(panel[0] + 25, panel[2] - 25, 6).astype(int):
+            cv2.line(img, (gx, panel[1] + 24), (gx, panel[3] - 24), (188, 198, 199), 1, cv2.LINE_AA)
+        for gy in np.linspace(panel[1] + 24, panel[3] - 24, 5).astype(int):
+            cv2.line(img, (panel[0] + 24, gy), (panel[2] - 24, gy), (188, 198, 199), 1, cv2.LINE_AA)
+        pts = []
+        for j in range(30):
+            xx = int(panel[0] + 35 + j * (panel[2] - panel[0] - 70) / 29)
+            yy2 = int(panel[1] + (0.56 + 0.20 * np.sin(j * 0.48) + 0.08 * np.sin(j * 1.4)) * (panel[3] - panel[1]))
+            pts.append((xx, yy2))
+        cv2.polylines(img, [np.array(pts, np.int32)], False, (82, 94, 178), max(3, int(w * 0.006)), cv2.LINE_AA)
+        for j in range(8):
+            xx = int(panel[0] + 65 + j * (panel[2] - panel[0] - 130) / 8)
+            cy = int(panel[1] + rng.uniform(0.35, 0.68) * (panel[3] - panel[1]))
+            hh = int(h * rng.uniform(0.05, 0.11))
+            cv2.line(img, (xx, cy - hh), (xx, cy + hh), (78, 134, 110), max(3, int(w * 0.006)), cv2.LINE_AA)
+            cv2.rectangle(img, (xx - 7, cy - hh // 2), (xx + 7, cy + hh // 2), (88, 158, 126), -1, cv2.LINE_AA)
+    elif theme == "ipo":
+        # Document / prospectus silhouette plus a listing bell shape.
+        page = (int(w * 0.22), int(h * 0.23), int(w * 0.62), int(h * 0.56))
+        cv2.rectangle(img, (page[0], page[1]), (page[2], page[3]), (238, 238, 224), -1, cv2.LINE_AA)
+        cv2.rectangle(img, (page[0], page[1]), (page[2], page[3]), (80, 95, 108), 3, cv2.LINE_AA)
+        for j in range(6):
+            yline = page[1] + 28 + j * int(h * 0.035)
+            cv2.line(img, (page[0] + 22, yline), (page[2] - 20 - (j % 3) * 25, yline), (148, 158, 160), 3, cv2.LINE_AA)
+        bx, by = int(w * 0.75), int(h * 0.36)
+        cv2.ellipse(img, (bx, by), (int(w * 0.08), int(h * 0.07)), 0, 180, 360, (72, 92, 120), -1, cv2.LINE_AA)
+        cv2.rectangle(img, (bx - int(w * 0.08), by), (bx + int(w * 0.08), by + int(h * 0.09)), (72, 92, 120), -1, cv2.LINE_AA)
+        cv2.line(img, (bx, by - int(h * 0.13)), (bx, by - int(h * 0.07)), (72, 92, 120), 5, cv2.LINE_AA)
+        cv2.circle(img, (bx, by - int(h * 0.15)), max(7, int(w * 0.012)), (68, 150, 174), -1, cv2.LINE_AA)
+    elif theme == "security":
+        # Phone, card, and protective shield shapes without logos or readable text.
+        px, py = int(w * 0.31), int(h * 0.20)
+        pw, ph = int(w * 0.24), int(h * 0.40)
+        cv2.rectangle(img, (px, py), (px + pw, py + ph), (59, 64, 72), -1, cv2.LINE_AA)
+        cv2.rectangle(img, (px + 9, py + 12), (px + pw - 9, py + ph - 16), (224, 232, 224), -1, cv2.LINE_AA)
+        cv2.circle(img, (px + pw // 2, py + ph - 7), 4, (60, 60, 60), -1, cv2.LINE_AA)
+        # Alert triangle
+        tri = np.array([[px + pw // 2, py + 45], [px + 38, py + 120], [px + pw - 38, py + 120]], np.int32)
+        cv2.fillPoly(img, [tri], (78, 94, 190), cv2.LINE_AA)
+        cv2.line(img, (px + pw // 2, py + 68), (px + pw // 2, py + 98), (245, 240, 226), 5, cv2.LINE_AA)
+        cv2.circle(img, (px + pw // 2, py + 109), 3, (245, 240, 226), -1, cv2.LINE_AA)
+        # Credit card
+        cx, cy = int(w * 0.64), int(h * 0.35)
+        cv2.rectangle(img, (cx, cy), (cx + int(w * 0.22), cy + int(h * 0.14)), (90, 113, 144), -1, cv2.LINE_AA)
+        cv2.line(img, (cx, cy + int(h * 0.045)), (cx + int(w * 0.22), cy + int(h * 0.045)), (192, 196, 185), max(4, int(h * 0.006)), cv2.LINE_AA)
+        cv2.rectangle(img, (cx + 18, cy + int(h * 0.085)), (cx + int(w * 0.07), cy + int(h * 0.11)), (208, 190, 124), -1, cv2.LINE_AA)
+    else:
+        # Personal-finance desk: ledger, calculator and coin-like shapes.
+        bx, by = int(w * 0.20), int(h * 0.24)
+        bw, bh = int(w * 0.43), int(h * 0.29)
+        cv2.rectangle(img, (bx, by), (bx + bw, by + bh), (235, 234, 220), -1, cv2.LINE_AA)
+        cv2.rectangle(img, (bx, by), (bx + bw, by + bh), (85, 99, 110), 3, cv2.LINE_AA)
+        for j in range(5):
+            yline = by + 28 + j * int(h * 0.038)
+            cv2.line(img, (bx + 22, yline), (bx + bw - 20, yline), (150, 157, 158), 3, cv2.LINE_AA)
+        cx, cy = int(w * 0.70), int(h * 0.39)
+        cv2.rectangle(img, (cx - int(w * 0.07), cy - int(h * 0.10)), (cx + int(w * 0.07), cy + int(h * 0.10)), (78, 87, 98), -1, cv2.LINE_AA)
+        for rr in range(3):
+            for cc in range(3):
+                xx = cx - int(w * 0.045) + cc * int(w * 0.045)
+                yv = cy - int(h * 0.055) + rr * int(h * 0.05)
+                cv2.circle(img, (xx, yv), max(3, int(w * 0.008)), (216, 220, 214), -1, cv2.LINE_AA)
+        for j in range(3):
+            cv2.circle(img, (int(w * (0.69 + j * 0.045)), int(h * 0.60)), int(w * 0.025), (82, 156, 170), -1, cv2.LINE_AA)
+            cv2.circle(img, (int(w * (0.69 + j * 0.045)), int(h * 0.60)), int(w * 0.025), (65, 92, 105), 2, cv2.LINE_AA)
+
+    # Keep the lower third open for Haru and foreground props.
+    ground = int(h * 0.80)
+    cv2.rectangle(img, (0, ground), (w, h), (202, 210, 210), -1)
+    cv2.line(img, (0, ground), (w, ground), (105, 112, 119), max(2, int(w * 0.004)), cv2.LINE_AA)
+    img = cv2.GaussianBlur(img, (0, 0), 1.5)
+    img = (img.astype(np.float32) * paper_texture(w, h, seed) * PAPER * 1.05).clip(0, 255).astype(np.uint8)
+    return img
 
 
 def procedural_town(kind: str, seed: int, w: int, h: int, night: bool = False) -> np.ndarray:
@@ -1568,7 +1977,7 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool, used_
                         ai_fails += 1
                         if ai_fails >= 2:
                             ai_ok = False  # quota or model problem: stop wasting calls
-            if img is None and CFG["image_sources"].get("art", True):
+            if img is None and kind == "nature" and CFG["image_sources"].get("art", False):
                 got = pick_art(i, sc, used, seed)
                 if got:
                     data, credit, uid, srcname, q = got
@@ -1601,12 +2010,14 @@ def get_backgrounds(story: dict, seed: int, demo: bool, have_gemini: bool, used_
                                 credits.append(credit)
                 except Exception as e:  # noqa: BLE001
                     log(f"  {provider} failed for '{sc['stock_query']}': {str(e)[:100]}")
-            if img is None:
+            if img is None and kind != "finance":
                 a = any_asset(rng)
                 if a is not None:
                     img, src = cv2.imread(str(a)), "asset"
         if img is None:
-            if kind != "nature" and not demo:
+            if kind == "finance" and not demo:
+                img, src = procedural_finance_scene(sc, seed * 31 + i, int(W * 1.4), int(H * 1.4)), "procedural finance"
+            elif kind != "nature" and not demo:
                 dark = "night" in (sc.get("stock_query", "") + " " + sc.get("image_prompt", "")).lower()
                 img, src = procedural_town(kind, seed * 31 + i, int(W * 1.4), int(H * 1.4), dark), f"procedural {kind}"
             else:
@@ -2896,7 +3307,20 @@ def make_danger_vig():
 def normalize_scene(sc: dict) -> dict:
     if sc.get("companion") not in COMPANIONS:
         sc["companion"] = "none"
-    sc["props"] = [x for x in (sc.get("props") or []) if x in PROPS][:3]
+    props = [x for x in (sc.get("props") or []) if x in PROPS][:4]
+    scene_text = (sc.get("stock_query", "") + " " + " ".join(sc.get("keywords", [])) + " " + sc.get("caption", "") + " " + sc.get("narration", "")).lower()
+    if any(k in scene_text for k in ("scam", "fraud", "identity", "phishing", "security", "bank")):
+        defaults = ["phone", "warning_sign", "credit_card", "lock", "magnifier"]
+    elif any(k in scene_text for k in ("ipo", "prospectus", "listing", "stock", "market", "trading", "share", "earnings")):
+        defaults = ["graph_up", "graph_down", "magnifier", "calendar", "bank"]
+    else:
+        defaults = ["wallet", "calendar", "money_coin", "coin_jar", "magnifier"]
+    for name in defaults:
+        if len(props) >= 2:
+            break
+        if name in PROPS and name not in props:
+            props.append(name)
+    sc["props"] = props[:4]
     sc["crowd"] = bool(sc.get("crowd"))
     if sc.get("music") not in MUSIC_MOODS:
         sc["music"] = {"worried": "tense", "surprised": "tense", "scared": "tense", "shocked": "tense", "angry": "tense", "suspicious": "mystery", "thinking": "mystery", "sad": "sad", "happy": "hopeful", "laughing": "upbeat"}.get(sc.get("emotion"), "calm")
@@ -3101,7 +3525,7 @@ def upload_youtube(video: Path, story: dict, lang: str, credits: list[str], priv
     req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
     resp = None
     while resp is None:
-        status, resp = req.next_chunk()
+        status, resp = req.next_chunk(num_retries=5)
         if status:
             log(f"  upload {int(status.progress() * 100)}%")
     log(f"  uploaded: https://youtu.be/{resp['id']}  (privacy: {privacy})")
@@ -3282,8 +3706,12 @@ def main():
     state["episode"] = ep + 1
     state["titles"] = (state.get("titles", []) + [story["title"]])[-60:]
     state["topics"] = (state.get("topics", []) + [story.get("topic", "")])[-60:]
+    state["pillar_history"] = (state.get("pillar_history", []) + [story.get("pillar_id", "personal_finance")])[-60:]
     state["art_used"] = (state.get("art_used", []) + new_art)[-400:]
-    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp_state = STATE_FILE.with_suffix(".json.tmp")
+    tmp_state.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_state.replace(STATE_FILE)
     log("done")
 
 
