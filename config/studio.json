@@ -157,5 +157,10 @@
       ]
     ]
   },
-  "use_gemini_images": false
+  "use_gemini_images": false,
+  "gemini_timeout_s": 90,
+  "tts_timeout_s": 120,
+  "art_time_budget_s": 240,
+  "call_deadline_s": 100,
+  "step_budget_s": 420
 }
