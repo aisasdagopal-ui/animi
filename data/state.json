@@ -1,5 +1,5 @@
 {
-  "episode": 11,
+  "episode": 12,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -11,7 +11,8 @@
     "The 5,100 Millionaire IPO Trap Nobody Talks About",
     "The AI Holiday Shopping Scam Exposed",
     "The Retirement Secret Age 66 Won't Solve",
-    "The AI Boutique Scam Hiding in Your Feed"
+    "The AI Boutique Scam Hiding in Your Feed",
+    "Nvidia Single-Stock ETFs: The Hidden Volatility Trap"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -23,7 +24,8 @@
     "Anthropic's IPO created roughly 5,100 paper millionaires among its employees, bringing unexpected sudden wealth risks.",
     "Scammers are using AI tools to build fake storefronts and misleading product listings during the holiday shopping season.",
     "A 66-year-old nurse is confronting retirement age with only $500 saved in her account.",
-    "Scammers are using AI tools to create bogus boutiques and misleading product listings this holiday season."
+    "Scammers are using AI tools to create bogus boutiques and misleading product listings this holiday season.",
+    "Nvidia's sharp price swings are exposing the hidden risks of single-stock ETFs."
   ],
   "art_used": [
     "wc:12133692",
@@ -68,12 +70,21 @@
     "ov:a4d08b12-18c3-4041-9e1d-98f5bbe02aa6",
     "met:77879",
     "cma:159084",
-    "cma:454915"
+    "cma:454915",
+    "wc:11159479",
+    "cma:145427",
+    "cma:86110",
+    "cma:139454",
+    "met:37076",
+    "wc:2254030",
+    "ov:0c188391-e2d9-4ca7-814e-b891f7e8f13e",
+    "wc:156814899"
   ],
   "pillar_history": [
     "ipo_watch",
     "scam_alert",
     "personal_finance",
-    "scam_alert"
+    "scam_alert",
+    "stock_market"
   ]
 }
