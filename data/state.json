@@ -1,5 +1,5 @@
 {
-  "episode": 10,
+  "episode": 11,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -10,7 +10,8 @@
     "The $4 Payment Trap That Quietly Drains Your Paycheck",
     "The 5,100 Millionaire IPO Trap Nobody Talks About",
     "The AI Holiday Shopping Scam Exposed",
-    "The Retirement Secret Age 66 Won't Solve"
+    "The Retirement Secret Age 66 Won't Solve",
+    "The AI Boutique Scam Hiding in Your Feed"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -21,7 +22,8 @@
     "buy now pay later: how small installments hide a big total",
     "Anthropic's IPO created roughly 5,100 paper millionaires among its employees, bringing unexpected sudden wealth risks.",
     "Scammers are using AI tools to build fake storefronts and misleading product listings during the holiday shopping season.",
-    "A 66-year-old nurse is confronting retirement age with only $500 saved in her account."
+    "A 66-year-old nurse is confronting retirement age with only $500 saved in her account.",
+    "Scammers are using AI tools to create bogus boutiques and misleading product listings this holiday season."
   ],
   "art_used": [
     "wc:12133692",
@@ -58,11 +60,20 @@
     "cma:122833",
     "cma:149662",
     "cma:130496",
-    "met:57204"
+    "met:57204",
+    "ov:87644134-f0c6-41f8-bb38-373853ce99f9",
+    "cma:95413",
+    "cma:150165",
+    "met:73270",
+    "ov:a4d08b12-18c3-4041-9e1d-98f5bbe02aa6",
+    "met:77879",
+    "cma:159084",
+    "cma:454915"
   ],
   "pillar_history": [
     "ipo_watch",
     "scam_alert",
-    "personal_finance"
+    "personal_finance",
+    "scam_alert"
   ]
 }
