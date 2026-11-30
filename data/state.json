@@ -1,5 +1,5 @@
 {
-  "episode": 12,
+  "episode": 13,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -12,7 +12,8 @@
     "The AI Holiday Shopping Scam Exposed",
     "The Retirement Secret Age 66 Won't Solve",
     "The AI Boutique Scam Hiding in Your Feed",
-    "Nvidia Single-Stock ETFs: The Hidden Volatility Trap"
+    "Nvidia Single-Stock ETFs: The Hidden Volatility Trap",
+    "The Rogue Contractor Scam Draining Homeowners"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -25,7 +26,8 @@
     "Scammers are using AI tools to build fake storefronts and misleading product listings during the holiday shopping season.",
     "A 66-year-old nurse is confronting retirement age with only $500 saved in her account.",
     "Scammers are using AI tools to create bogus boutiques and misleading product listings this holiday season.",
-    "Nvidia's sharp price swings are exposing the hidden risks of single-stock ETFs."
+    "Nvidia's sharp price swings are exposing the hidden risks of single-stock ETFs.",
+    "Organized networks of rogue plumbers and electricians are running large-scale scams that turn modest jobs into massive bills."
   ],
   "art_used": [
     "wc:12133692",
@@ -78,13 +80,22 @@
     "met:37076",
     "wc:2254030",
     "ov:0c188391-e2d9-4ca7-814e-b891f7e8f13e",
-    "wc:156814899"
+    "wc:156814899",
+    "met:54655",
+    "wc:113521637",
+    "ov:777e3f85-2ac8-4d96-9243-5108bb688fd8",
+    "cma:447710",
+    "cma:148341",
+    "met:61350",
+    "wc:156490634",
+    "met:860960"
   ],
   "pillar_history": [
     "ipo_watch",
     "scam_alert",
     "personal_finance",
     "scam_alert",
-    "stock_market"
+    "stock_market",
+    "scam_alert"
   ]
 }
