@@ -1,5 +1,5 @@
 {
-  "episode": 16,
+  "episode": 17,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -16,7 +16,8 @@
     "The Rogue Contractor Scam Draining Homeowners",
     "The 10-Year FHA Insurance Trap Nobody Talks About",
     "The $500 Free Student Loan Relief Scam Exposed",
-    "Why Did This Tech Stock Crash After Beating Earnings?"
+    "Why Did This Tech Stock Crash After Beating Earnings?",
+    "The $2B Mega-IPO Hiding Outside Wall Street"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -33,7 +34,8 @@
     "Organized networks of rogue plumbers and electricians are running large-scale scams that turn modest jobs into massive bills.",
     "Mortgage industry groups are pushing to reform FHA loan rules that require home buyers to pay mortgage insurance for ten years or longer.",
     "student-loan relief scams that charge for free government help",
-    "Rubrik stock dropped after reporting strong Q3 earnings because its forward guidance underwhelmed Wall Street. :: Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms."
+    "Rubrik stock dropped after reporting strong Q3 earnings because its forward guidance underwhelmed Wall Street. :: Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms.",
+    "Nigeria's Dangote oil refinery raised $2 billion in Africa's largest IPO as it prepares to list its shares. :: Nigeria's Dangote oil refinery to list shares after Africa's largest-ever IPO"
   ],
   "art_used": [
     "wc:12133692",
@@ -118,7 +120,15 @@
     "cma:131673",
     "met:45287",
     "met:55096",
-    "met:57886"
+    "met:57886",
+    "cma:95352",
+    "met:45576",
+    "cma:142642",
+    "cma:148357",
+    "met:638607",
+    "wc:89920302",
+    "met:45089",
+    "cma:152184"
   ],
   "pillar_history": [
     "ipo_watch",
@@ -129,15 +139,19 @@
     "scam_alert",
     "latest_money_news",
     "scam_alert",
-    "stock_watch"
+    "stock_watch",
+    "ipo_watch"
   ],
   "formats": [
-    "Headline risk: why a dramatic price move is not the same as a change in the business"
+    "Headline risk: why a dramatic price move is not the same as a change in the business",
+    "Myth vs fact: bust one popular IPO myth that this news makes relevant"
   ],
   "used_headlines": [
-    "Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms."
+    "Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms.",
+    "Nigeria's Dangote oil refinery to list shares after Africa's largest-ever IPO"
   ],
   "used_urls": [
-    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPRTItQnc5U09TRWhUUUxiUTJEcV9BSHJTS3Q2d2h3ZEZ2VzZCbXJoNldMLUMzemljRmJDMVd6Vnpwblc1QVNKZjQxVVNJUU10di1Zd2YtV1oxWGhkNUlORnItTms5WGZ3RlNMZ2tpTzhTQUNrWEpvaUdFeWExeTRFMmpEMW1XdVZY?oc=5"
+    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPRTItQnc5U09TRWhUUUxiUTJEcV9BSHJTS3Q2d2h3ZEZ2VzZCbXJoNldMLUMzemljRmJDMVd6Vnpwblc1QVNKZjQxVVNJUU10di1Zd2YtV1oxWGhkNUlORnItTms5WGZ3RlNMZ2tpTzhTQUNrWEpvaUdFeWExeTRFMmpEMW1XdVZY?oc=5",
+    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQUkFBS3pJNkpjY3ZvNnR1eE4wbncyOFp0cV85bnVhdWdaNlJkclMtUzJMSkstdjZkOXM3cFcwQURsMjFLUUhzdDVoWUpOVEZzR3FIVUx2U1NNTVl0WG9VVV9VQnRMVGZuMkl6Z1h6cVdLWFJ5bjUyUFd5NURSWkRnRElOWE1qOUpQVkRQdm9PcFJjeW4xWjc3NE1qSnYwV2VlQ2ZZRlNQRE9iWk5HaUJVR3JTV29XQzN0QXg2WUJjVWVqZw?oc=5"
   ]
 }
