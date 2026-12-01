@@ -1,5 +1,5 @@
 {
-  "episode": 18,
+  "episode": 19,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -18,7 +18,8 @@
     "The $500 Free Student Loan Relief Scam Exposed",
     "Why Did This Tech Stock Crash After Beating Earnings?",
     "The $2B Mega-IPO Hiding Outside Wall Street",
-    "The S&P 500 Market Rally Trap at 7,500"
+    "The S&P 500 Market Rally Trap at 7,500",
+    "When Revenue Rises But Earnings Fall: The 3-Check Rule"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -37,7 +38,8 @@
     "student-loan relief scams that charge for free government help",
     "Rubrik stock dropped after reporting strong Q3 earnings because its forward guidance underwhelmed Wall Street. :: Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms.",
     "Nigeria's Dangote oil refinery raised $2 billion in Africa's largest IPO as it prepares to list its shares. :: Nigeria's Dangote oil refinery to list shares after Africa's largest-ever IPO",
-    "The S&P 500 market rally faces potential stalls as rising stocks prompt the central bank to focus on inflation. :: Stocks are caught in a ‘Fed put’ trap. Why the S&P 500’s rally may stall at 7,500."
+    "The S&P 500 market rally faces potential stalls as rising stocks prompt the central bank to focus on inflation. :: Stocks are caught in a ‘Fed put’ trap. Why the S&P 500’s rally may stall at 7,500.",
+    "DEAG reported higher revenue alongside declining earnings during the first nine months of 2026. :: More Revenue, Less Earnings: DEAG Reports \"Solid Business Performance\" In First Nine Month"
   ],
   "art_used": [
     "wc:12133692",
@@ -138,7 +140,15 @@
     "cma:79590",
     "met:42209",
     "met:51564",
-    "cma:145963"
+    "cma:145963",
+    "cma:152449",
+    "met:45744",
+    "cma:95355",
+    "ov:1d7450ab-5040-462f-a5ef-e927a4e2ee33",
+    "cma:141200",
+    "cma:79569",
+    "met:78167",
+    "wc:98114075"
   ],
   "pillar_history": [
     "ipo_watch",
@@ -151,21 +161,25 @@
     "scam_alert",
     "stock_watch",
     "ipo_watch",
-    "market_news"
+    "market_news",
+    "stock_watch"
   ],
   "formats": [
     "Headline risk: why a dramatic price move is not the same as a change in the business",
     "Myth vs fact: bust one popular IPO myth that this news makes relevant",
-    "Decode the headline: the one number everyone quotes and what it leaves out"
+    "Decode the headline: the one number everyone quotes and what it leaves out",
+    "What shareholders actually look at: three things to check when a company reports, no recommendation"
   ],
   "used_headlines": [
     "Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms.",
     "Nigeria's Dangote oil refinery to list shares after Africa's largest-ever IPO",
-    "Stocks are caught in a ‘Fed put’ trap. Why the S&P 500’s rally may stall at 7,500."
+    "Stocks are caught in a ‘Fed put’ trap. Why the S&P 500’s rally may stall at 7,500.",
+    "More Revenue, Less Earnings: DEAG Reports \"Solid Business Performance\" In First Nine Months Of 2026"
   ],
   "used_urls": [
-    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQUkFBS3pJNkpjY3ZvNnR1eE4wbncyOFp0cV85bnVhdWdaNlJkclMtUzJMSkstdjZkOXM3cFcwQURsMjFLUUhzdDVoWUpOVEZzR3FIVUx2U1NNTVl0WG9VVV9VQnRMVGZuMkl6Z1h6cVdLWFJ5bjUyUFd5NURSWkRnRElOWE1qOUpQVkRQdm9PcFJjeW4xWjc3NE1qSnYwV2VlQ2ZZRlNQRE9iWk5HaUJVR3JTV29XQzN0QXg2WUJjVWVqZw?oc=5",
+    "https://www.marketwatch.com/story/stocks-are-caught-in-a-fed-put-trap-why-the-s-p-500s-rally-may-stall-at-7-500-733e3a3a?mod=mw_rss_topstories",
     "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPRTItQnc5U09TRWhUUUxiUTJEcV9BSHJTS3Q2d2h3ZEZ2VzZCbXJoNldMLUMzemljRmJDMVd6Vnpwblc1QVNKZjQxVVNJUU10di1Zd2YtV1oxWGhkNUlORnItTms5WGZ3RlNMZ2tpTzhTQUNrWEpvaUdFeWExeTRFMmpEMW1XdVZY?oc=5",
-    "https://www.marketwatch.com/story/stocks-are-caught-in-a-fed-put-trap-why-the-s-p-500s-rally-may-stall-at-7-500-733e3a3a?mod=mw_rss_topstories"
+    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQUkFBS3pJNkpjY3ZvNnR1eE4wbncyOFp0cV85bnVhdWdaNlJkclMtUzJMSkstdjZkOXM3cFcwQURsMjFLUUhzdDVoWUpOVEZzR3FIVUx2U1NNTVl0WG9VVV9VQnRMVGZuMkl6Z1h6cVdLWFJ5bjUyUFd5NURSWkRnRElOWE1qOUpQVkRQdm9PcFJjeW4xWjc3NE1qSnYwV2VlQ2ZZRlNQRE9iWk5HaUJVR3JTV29XQzN0QXg2WUJjVWVqZw?oc=5",
+    "https://news.google.com/rss/articles/CBMizgFBVV95cUxQcVJKbE1QSW1IUXlyY3NQaGhCVkRVWl81NHJMd0pPeGxabG54SEZtcEpEd1FHTURVNHdRTWdXN0JXaDRjazRHZk9hb01GOFpmb0xBeUtrWnVNem5MdXhtMExha1d6a2tJbG1LSnAtQkV0a3E2a1FPanp0YmZfLTlYS2Rob0dzbHhQamxkbi1IdTZSYlZJUWpGcGRxYjFNYmpBMTl3Ui0wSnJjeEpzdm43QkZWRHh4S3VvQmJWSTg5TkFnbFA0LU9GQmNFWUs5Zw?oc=5"
   ]
 }
