@@ -7,19 +7,137 @@
   "currency_note": "Audience: adults in the United States. Use US dollars ($) and everyday American situations (rent, paycheck, credit card, student loans, 401(k), car payment, online shopping, text and phone scams).",
   "topics": [
     "the fake bank-fraud text that pressures customers to share a one-time code",
-    "AI voice-clone emergency calls and the verification step that can stop the scam",
+    "AI voice-clone emergency calls and the family verification step that can stop the scam",
     "fake job checks and why a deposited check can still be reversed",
     "the credit-card minimum-payment trap and how interest keeps a balance alive",
     "subscription renewals and the annual cost hidden behind monthly charges",
+    "how to build a realistic cash buffer from a paycheck",
     "why a broad market index can rise while many individual shares fall",
-    "how to read an earnings headline without reacting to one number",
+    "how to read an earnings season without reacting to one number",
+    "what volatility means when market prices move sharply",
     "how to read an IPO prospectus before a company lists",
     "what a lock-up period can mean after a public listing",
-    "what a Federal Reserve rate change can mean for borrowers and savers",
-    "how inflation data affects everyday household costs",
-    "the hidden fees that can reduce a retirement account over time"
+    "why IPO first-day trading can be volatile"
   ],
   "content_rotation": [
+    {
+      "id": "ipo_watch",
+      "label": "IPO watch",
+      "keywords": [
+        "IPO",
+        "IPOs",
+        "initial public offering",
+        "go public",
+        "goes public",
+        "files to go public",
+        "public listing",
+        "stock listing",
+        "listing debut",
+        "debut",
+        "share offering",
+        "prospectus",
+        "underwriter",
+        "lock-up",
+        "lockup",
+        "SEC filing",
+        "new listing",
+        "direct listing",
+        "S-1",
+        "priced its",
+        "price range",
+        "SPAC"
+      ],
+      "fallback_topics": [
+        "how to read an IPO prospectus before a company lists",
+        "what a lock-up period can mean after a public listing",
+        "why IPO first-day trading can be volatile",
+        "how share count and use of proceeds shape an IPO story",
+        "what the quiet period is and why companies go silent before an IPO",
+        "direct listing versus a traditional IPO in plain words",
+        "why an IPO price range can change before the first trade",
+        "what an underwriter actually does in an IPO",
+        "why dual-class shares matter when a company goes public",
+        "how a SPAC differs from a regular IPO"
+      ]
+    },
+    {
+      "id": "market_news",
+      "label": "Market news",
+      "keywords": [
+        "stocks",
+        "stock market",
+        "Wall Street",
+        "S&P 500",
+        "Nasdaq",
+        "Dow",
+        "Treasury yield",
+        "bond yield",
+        "Federal Reserve",
+        "the Fed",
+        "rate cut",
+        "rate hike",
+        "interest rate",
+        "inflation",
+        "jobs report",
+        "CPI",
+        "oil prices",
+        "futures",
+        "rally",
+        "selloff",
+        "sell-off",
+        "correction",
+        "volatility",
+        "earnings season",
+        "recession",
+        "tariff"
+      ],
+      "fallback_topics": [
+        "why a broad market index can rise while many individual shares fall",
+        "how to read an earnings season without reacting to one number",
+        "what volatility means when market prices move sharply",
+        "how bond yields and stock prices can pull in opposite directions",
+        "what a market correction means and what it does not",
+        "what 'priced in' means when the market ignores big news",
+        "how a Federal Reserve rate decision reaches borrowers and savers",
+        "what market breadth tells you that a headline index does not"
+      ]
+    },
+    {
+      "id": "stock_watch",
+      "label": "Stock watch",
+      "keywords": [
+        "shares",
+        "stock",
+        "earnings",
+        "quarterly results",
+        "revenue",
+        "guidance",
+        "outlook",
+        "dividend",
+        "buyback",
+        "stock split",
+        "upgrade",
+        "downgrade",
+        "profit",
+        "forecast",
+        "shareholders",
+        "market cap",
+        "surges",
+        "plunges",
+        "jumps",
+        "tumbles"
+      ],
+      "fallback_topics": [
+        "how to read an earnings headline without reacting to one number",
+        "diversification and why one company is not a complete investment plan",
+        "why a stock split changes the share price but not the value of the company",
+        "what buybacks and dividends tell you and what they do not",
+        "what market capitalization really measures",
+        "why a stock can fall after good news",
+        "how to find the risk factors in a company's annual report",
+        "why chasing a trending stock is a behaviour trap"
+      ]
+    },
     {
       "id": "scam_alert",
       "label": "Scam alert",
@@ -29,7 +147,7 @@
         "fraud",
         "phishing",
         "identity theft",
-        "fake bank",
+        "fake",
         "account takeover",
         "impersonation",
         "spoof",
@@ -41,13 +159,101 @@
         "one-time code",
         "consumer alert",
         "FTC",
-        "Krebs"
+        "deceptive",
+        "imposter",
+        "romance scam"
       ],
       "fallback_topics": [
         "the fake bank-fraud text that pressures customers to share a one-time code",
         "AI voice-clone emergency calls and the family verification step that can stop the scam",
         "fake job checks and why a deposited check can still be reversed",
-        "marketplace overpayment scams and how to verify payment independently"
+        "marketplace overpayment scams and how to verify payment independently",
+        "the fake tax or bank call that uses urgency to make people pay immediately",
+        "romance and crypto scams that build trust before asking for money",
+        "fake delivery and payment-app messages that steal account access",
+        "student-loan relief scams that charge for free government help"
+      ]
+    },
+    {
+      "id": "ipo_watch",
+      "label": "IPO watch",
+      "keywords": [
+        "IPO",
+        "IPOs",
+        "initial public offering",
+        "go public",
+        "goes public",
+        "files to go public",
+        "public listing",
+        "stock listing",
+        "listing debut",
+        "debut",
+        "share offering",
+        "prospectus",
+        "underwriter",
+        "lock-up",
+        "lockup",
+        "SEC filing",
+        "new listing",
+        "direct listing",
+        "S-1",
+        "priced its",
+        "price range",
+        "SPAC"
+      ],
+      "fallback_topics": [
+        "how to read an IPO prospectus before a company lists",
+        "what a lock-up period can mean after a public listing",
+        "why IPO first-day trading can be volatile",
+        "how share count and use of proceeds shape an IPO story",
+        "what the quiet period is and why companies go silent before an IPO",
+        "direct listing versus a traditional IPO in plain words",
+        "why an IPO price range can change before the first trade",
+        "what an underwriter actually does in an IPO",
+        "why dual-class shares matter when a company goes public",
+        "how a SPAC differs from a regular IPO"
+      ]
+    },
+    {
+      "id": "market_news",
+      "label": "Market news",
+      "keywords": [
+        "stocks",
+        "stock market",
+        "Wall Street",
+        "S&P 500",
+        "Nasdaq",
+        "Dow",
+        "Treasury yield",
+        "bond yield",
+        "Federal Reserve",
+        "the Fed",
+        "rate cut",
+        "rate hike",
+        "interest rate",
+        "inflation",
+        "jobs report",
+        "CPI",
+        "oil prices",
+        "futures",
+        "rally",
+        "selloff",
+        "sell-off",
+        "correction",
+        "volatility",
+        "earnings season",
+        "recession",
+        "tariff"
+      ],
+      "fallback_topics": [
+        "why a broad market index can rise while many individual shares fall",
+        "how to read an earnings season without reacting to one number",
+        "what volatility means when market prices move sharply",
+        "how bond yields and stock prices can pull in opposite directions",
+        "what a market correction means and what it does not",
+        "what 'priced in' means when the market ignores big news",
+        "how a Federal Reserve rate decision reaches borrowers and savers",
+        "what market breadth tells you that a headline index does not"
       ]
     },
     {
@@ -67,176 +273,63 @@
         "retirement",
         "401(k)",
         "401k",
+        "IRA",
         "subscription",
         "household debt",
         "consumer spending",
         "bank account",
         "interest rate",
         "fees",
-        "insurance"
+        "insurance",
+        "credit score",
+        "emergency fund",
+        "Social Security"
       ],
       "fallback_topics": [
         "the credit-card minimum-payment trap and how interest keeps a balance alive",
         "subscription renewals and the annual cost hidden behind monthly charges",
         "how to build a realistic cash buffer from a paycheck",
-        "the hidden fees that can reduce a retirement account over time"
+        "the hidden fees that can reduce a retirement account over time",
+        "what credit utilization is and why it moves your score",
+        "why a 401(k) employer match is worth understanding",
+        "APR versus APY in plain words",
+        "how to size an emergency fund without a spreadsheet"
       ]
     },
     {
-      "id": "scam_alert",
-      "label": "Scam alert",
+      "id": "stock_watch",
+      "label": "Stock watch",
       "keywords": [
-        "scam",
-        "scams",
-        "fraud",
-        "phishing",
-        "identity theft",
-        "fake bank",
-        "account takeover",
-        "impersonation",
-        "spoof",
-        "stolen",
-        "robocall",
-        "fraudster",
-        "cybercrime",
-        "ransomware",
-        "one-time code",
-        "consumer alert",
-        "FTC",
-        "Krebs"
-      ],
-      "fallback_topics": [
-        "the fake tax or bank call that uses urgency to make people pay immediately",
-        "romance and crypto scams that build trust before asking for money",
-        "fake delivery and payment-app messages that steal account access",
-        "student-loan relief scams that charge for free government help"
-      ]
-    },
-    {
-      "id": "stock_market",
-      "label": "Stock market and investing",
-      "keywords": [
-        "stock",
-        "stocks",
-        "stock market",
-        "share price",
         "shares",
-        "equities",
-        "S&P 500",
-        "Nasdaq",
-        "Dow Jones",
-        "Wall Street",
+        "stock",
         "earnings",
-        "market rally",
-        "market selloff",
-        "trading",
-        "investor",
+        "quarterly results",
+        "revenue",
+        "guidance",
+        "outlook",
         "dividend",
-        "index fund",
-        "bond yield",
-        "market volatility"
+        "buyback",
+        "stock split",
+        "upgrade",
+        "downgrade",
+        "profit",
+        "forecast",
+        "shareholders",
+        "market cap",
+        "surges",
+        "plunges",
+        "jumps",
+        "tumbles"
       ],
       "fallback_topics": [
-        "why a broad market index can rise while many individual shares fall",
         "how to read an earnings headline without reacting to one number",
         "diversification and why one company is not a complete investment plan",
-        "what volatility means when market prices move sharply"
-      ]
-    },
-    {
-      "id": "scam_alert",
-      "label": "Scam alert",
-      "keywords": [
-        "scam",
-        "scams",
-        "fraud",
-        "phishing",
-        "identity theft",
-        "fake bank",
-        "account takeover",
-        "impersonation",
-        "spoof",
-        "stolen",
-        "robocall",
-        "fraudster",
-        "cybercrime",
-        "ransomware",
-        "one-time code",
-        "consumer alert",
-        "FTC",
-        "Krebs"
-      ],
-      "fallback_topics": [
-        "the fake bank-fraud text that pressures customers to share a one-time code",
-        "AI voice-clone emergency calls and the family verification step that can stop the scam",
-        "fake job checks and why a deposited check can still be reversed",
-        "marketplace overpayment scams and how to verify payment independently"
-      ]
-    },
-    {
-      "id": "latest_money_news",
-      "label": "Latest money and economic news",
-      "keywords": [],
-      "fallback_topics": [
-        "what a Federal Reserve rate change can mean for borrowers and savers",
-        "how inflation data affects everyday household costs",
-        "what jobs and wage reports do and do not reveal",
-        "how to separate a financial headline from the confirmed policy detail"
-      ]
-    },
-    {
-      "id": "scam_alert",
-      "label": "Scam alert",
-      "keywords": [
-        "scam",
-        "scams",
-        "fraud",
-        "phishing",
-        "identity theft",
-        "fake bank",
-        "account takeover",
-        "impersonation",
-        "spoof",
-        "stolen",
-        "robocall",
-        "fraudster",
-        "cybercrime",
-        "ransomware",
-        "one-time code",
-        "consumer alert",
-        "FTC",
-        "Krebs"
-      ],
-      "fallback_topics": [
-        "the fake tax or bank call that uses urgency to make people pay immediately",
-        "romance and crypto scams that build trust before asking for money",
-        "fake delivery and payment-app messages that steal account access",
-        "student-loan relief scams that charge for free government help"
-      ]
-    },
-    {
-      "id": "ipo_watch",
-      "label": "IPO watch",
-      "keywords": [
-        "IPO",
-        "initial public offering",
-        "go public",
-        "public listing",
-        "stock listing",
-        "listing debut",
-        "share offering",
-        "prospectus",
-        "underwriter",
-        "lock-up",
-        "lockup",
-        "SEC filing",
-        "new listing"
-      ],
-      "fallback_topics": [
-        "how to read an IPO prospectus before a company lists",
-        "what a lock-up period can mean after a public listing",
-        "why IPO first-day trading can be volatile",
-        "how share count and use of proceeds shape an IPO story"
+        "why a stock split changes the share price but not the value of the company",
+        "what buybacks and dividends tell you and what they do not",
+        "what market capitalization really measures",
+        "why a stock can fall after good news",
+        "how to find the risk factors in a company's annual report",
+        "why chasing a trending stock is a behaviour trap"
       ]
     }
   ],
@@ -381,7 +474,7 @@
   "currency": "usd",
   "news": {
     "max_age_days": 4,
-    "max_headlines": 60,
+    "max_headlines": 140,
     "use_gemini_search_fallback": false,
     "feeds": [
       [
@@ -419,8 +512,119 @@
       [
         "NPR Business",
         "https://feeds.npr.org/1006/rss.xml"
+      ],
+      [
+        "CNBC Investing",
+        "https://www.cnbc.com/id/15839069/device/rss/rss.html"
+      ],
+      [
+        "CNBC Earnings",
+        "https://www.cnbc.com/id/15839135/device/rss/rss.html"
+      ],
+      [
+        "CNBC Top News",
+        "https://www.cnbc.com/id/100003114/device/rss/rss.html"
+      ],
+      [
+        "MarketWatch Market Pulse",
+        "https://feeds.content.dowjones.io/public/rss/mw_marketpulse"
+      ],
+      [
+        "Federal Reserve",
+        "https://www.federalreserve.gov/feeds/press_all.xml"
+      ],
+      [
+        "Yahoo Finance",
+        "https://finance.yahoo.com/news/rssindex"
+      ],
+      [
+        "FTC Consumer Alerts",
+        "https://consumer.ftc.gov/blog/gd-rss.xml"
+      ],
+      [
+        "Google News IPO",
+        "https://news.google.com/rss/search?q=IPO%20OR%20%22files%20for%20IPO%22%20OR%20%22initial%20public%20offering%22%20OR%20%22prices%20IPO%22%20when%3A7d&hl=en-US&gl=US&ceid=US:en"
+      ],
+      [
+        "Google News Markets",
+        "https://news.google.com/rss/search?q=%22stock%20market%22%20OR%20%22Wall%20Street%22%20OR%20%22S%26P%20500%22%20OR%20Nasdaq%20when%3A2d&hl=en-US&gl=US&ceid=US:en"
+      ],
+      [
+        "Google News Stocks",
+        "https://news.google.com/rss/search?q=earnings%20OR%20%22shares%20jump%22%20OR%20%22shares%20fall%22%20OR%20%22stock%20split%22%20OR%20dividend%20when%3A2d&hl=en-US&gl=US&ceid=US:en"
+      ],
+      [
+        "Google News Scams",
+        "https://news.google.com/rss/search?q=scam%20alert%20OR%20fraud%20warning%20OR%20%22FTC%20warns%22%20when%3A7d&hl=en-US&gl=US&ceid=US:en"
       ]
-    ]
+    ],
+    "max_age_days_by_pillar": {
+      "scam_alert": 14,
+      "ipo_watch": 10,
+      "market_news": 3,
+      "stock_watch": 4,
+      "personal_finance": 7
+    },
+    "feed_tags": {
+      "CNBC Investing": [
+        "market_news",
+        "stock_watch"
+      ],
+      "CNBC Earnings": [
+        "stock_watch"
+      ],
+      "CNBC Finance": [
+        "market_news"
+      ],
+      "CNBC Top News": [],
+      "MarketWatch": [
+        "market_news",
+        "stock_watch"
+      ],
+      "MarketWatch Market Pulse": [
+        "market_news",
+        "stock_watch"
+      ],
+      "Federal Reserve": [
+        "market_news"
+      ],
+      "Yahoo Finance": [
+        "market_news",
+        "stock_watch"
+      ],
+      "CNBC Personal Finance": [
+        "personal_finance"
+      ],
+      "CFPB": [
+        "personal_finance",
+        "scam_alert"
+      ],
+      "FTC Consumer Protection": [
+        "scam_alert"
+      ],
+      "FTC Consumer Alerts": [
+        "scam_alert"
+      ],
+      "Krebs on Security": [
+        "scam_alert"
+      ],
+      "SEC": [
+        "ipo_watch",
+        "stock_watch"
+      ],
+      "Google News IPO": [
+        "ipo_watch"
+      ],
+      "Google News Markets": [
+        "market_news"
+      ],
+      "Google News Stocks": [
+        "stock_watch"
+      ],
+      "Google News Scams": [
+        "scam_alert"
+      ]
+    }
   },
   "use_gemini_images": false,
   "art_time_budget_s": 240,
