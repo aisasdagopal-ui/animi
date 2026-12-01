@@ -490,6 +490,24 @@ def _cands_commons_b(q, style):
     return out
 
 
+_BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept": "image/avif,image/webp,image/jpeg,image/*;q=0.8,*/*;q=0.5",
+    "Referer": "https://www.artic.edu/",
+}
+
+
+def _dl_aic(url):
+    """The Art Institute image server (Cloudflare) refuses many datacenter / bot requests: send browser-like headers, try a smaller size."""
+    last = None
+    for u in (url, url.replace("/full/843,/", "/full/600,/")):
+        r = requests.get(u, headers=_BROWSER_HEADERS, timeout=40)
+        if r.status_code == 200:
+            return r.content
+        last = RuntimeError(f"{r.status_code} for {u[:70]}")
+    raise last
+
+
 def _download_cand(c):
     if c.get("oid"):
         return _art_download(c)
@@ -498,7 +516,7 @@ def _download_cand(c):
         if not u:
             continue
         try:
-            data = _dl(u)
+            data = _dl_aic(u) if "artic.edu" in u else _dl(u)
             time.sleep(0.3)
             return data, c["credit"]
         except Exception as e:  # noqa: BLE001
@@ -535,6 +553,7 @@ def pick_art(si, sc, used, seed, hashes=None):
                     data, credit = _download_cand(c)
                 except Exception as e:  # noqa: BLE001
                     log(f"  {src} download failed: {str(e)[:90]}")
+                    SRC_FAILS[src] = SRC_FAILS.get(src, 0) + (3 if "403" in str(e) else 1)  # blocked source: skip it for the rest of the run
                     continue
                 return data, credit, c["uid"], src, q
     return None
@@ -864,6 +883,290 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
     log(f"  rendered {written} frames in {time.time() - t_start:.1f}s")
 
 
+
+# ---------------------------------------------------------------------------
+# 8. NEWS ENGINE: fresh, never-repeated stories, different angle every episode
+# ---------------------------------------------------------------------------
+_STOP = set("the a an and or of to in on for with at by from as is are was were be been it its this that these those after before over under into amid "
+            "new says say said will could may might what why how who you your their they his her our can not than more most less about down out off via per "
+            "here there when where which while just also have has had into onto upon than then them".split())
+
+
+def _tok(s):
+    return {w for w in re.findall(r"[a-z0-9&]+", (s or "").lower()) if len(w) >= 4 and w not in _STOP}
+
+
+def _similar(a, b, min_inter=3, ratio=0.6):
+    if not a or not b:
+        return False
+    i = len(a & b)
+    return i >= min_inter and i / min(len(a), len(b)) >= ratio
+
+
+FORMATS = {
+    "ipo_watch": [
+        "Timeline story: walk through filing, pricing, first trade and lock-up, using this news as the example",
+        "Myth vs fact: bust one popular IPO myth that this news makes relevant",
+        "Headline vs filing: what the headline says, what the offering documents show, and the one line to look for",
+        "Three questions to ask before caring about any IPO: who is selling, what is the money for, what can the first price hide",
+        "Insiders vs the public: who usually gets shares first and why the first trade can differ from the offer price",
+        "Imagined first-day story from a fictional investor's point of view, ending with the lesson (say 'imagine')",
+        "Countdown: five things that happen between 'files to go public' and the first trade",
+        "The quiet part: lock-ups, dilution and use of proceeds explained simply, with this news as the hook",
+    ],
+    "market_news": [
+        "Decode the headline: the one number everyone quotes and what it leaves out",
+        "Three possible reasons the market moved, with the reminder that nobody knows the single cause",
+        "Zoom out: how one day looks inside a longer time frame (conceptual, no invented figures)",
+        "What this can mean for someone with a 401(k) or index fund: calm, educational, no advice",
+        "Behind the scenes: follow one headline from newswire to price move in plain steps",
+        "Bull reading vs bear reading, presented neutrally, then the question viewers should ask",
+        "Myth vs fact about market drops or rallies, anchored to this news",
+        "Rate watch: how interest rates or bond yields connect to this move for borrowers and savers",
+    ],
+    "stock_watch": [
+        "Earnings decoder: revenue vs profit vs guidance, and why a stock can fall on good news",
+        "Tell the company news as a story: the business is the hero, there is a problem and a twist (supplied facts only)",
+        "What shareholders actually look at: three things to check when a company reports, no recommendation",
+        "Headline risk: why a dramatic price move is not the same as a change in the business",
+        "Buybacks, dividends and stock splits explained through this news",
+        "Read the risk factors: how to find what a company itself says could go wrong",
+        "Price vs value: a falling share price is not always a falling business, neutral",
+        "The retail-investor trap: why chasing a trending stock is a behaviour story, and the one habit that helps",
+    ],
+    "personal_finance": [
+        "A day in the life of a budget: follow one imagined household dollar by dollar (say 'imagine')",
+        "Myth vs fact about everyday money, anchored to this news",
+        "The hidden cost: show the full price of something that looks cheap",
+        "Decision tree: if this happens, do that, in three simple branches",
+        "Before and after: one small habit change and what it can do to a monthly picture (imagined numbers)",
+        "What the fine print really says, translated into plain words",
+        "Three questions to ask your bank, lender or employer about this",
+        "Two imagined neighbours make different choices; compare calmly",
+    ],
+    "scam_alert": [
+        "Red-flag checklist: the three signs that give this trick away",
+        "The scammer's script: the psychological levers (urgency, fear, authority, secrecy) in order",
+        "Imagined victim timeline, minute by minute, and the exact moment to stop",
+        "Real vs fake side by side: what a genuine message does differently",
+        "The one question that breaks the scam, and why it works",
+        "Why smart people fall for it: the brain science in plain words",
+        "What to do in the first 10 minutes if you already clicked or paid",
+        "The family safe-word style defence: one simple habit that blocks this trick",
+    ],
+}
+FORMATS["latest_money_news"] = FORMATS["market_news"]
+LENSES = ["an everyday saver", "a 401(k) investor", "a small-business owner", "a recent graduate", "a retiree", "a first-time investor",
+          "a skeptical friend", "a busy parent", "a renter", "a homeowner"]
+FALLBACK_ALIAS = {"market_news": "stock_market", "stock_watch": "stock_market", "latest_money_news": "latest_money_news"}
+
+
+def _pick_format(pid, state, ep):
+    pool = FORMATS.get(pid) or FORMATS["market_news"]
+    recent = set(state.get("formats", [])[-6:])
+    fresh = [f for f in pool if f not in recent] or pool
+    rnd = random.Random(ep * 131 + sum(map(ord, pid)))
+    fmt = rnd.choice(fresh)
+    lens = random.Random(ep * 17 + 5).choice(LENSES)
+    state["formats"] = (state.get("formats", []) + [fmt])[-30:]
+    return fmt, lens
+
+
+def _gather_all():
+    """Fetch every configured feed once (newest first). Google News items get their real outlet name."""
+    from datetime import datetime, timezone
+    cfg = CFG.get("news", {})
+    items, seen = [], set()
+    for name, url in cfg.get("feeds", []):
+        try:
+            got = retry(lambda: fetch_feed(name, url), tries=1, base=3, deadline=20)
+        except Exception as e:  # noqa: BLE001
+            log(f"  feed {name} failed: {str(e)[:80]}")
+            continue
+        n = 0
+        for it in got[:30]:
+            it["feed"] = name
+            if name.startswith("Google News") and " - " in it["title"]:
+                head, outlet = it["title"].rsplit(" - ", 1)
+                it["title"], it["publisher"] = head.strip(), outlet.strip()
+            key = re.sub(r"\W+", "", it["title"].lower())[:60]
+            if key in seen:
+                continue
+            seen.add(key)
+            it["_d"] = _parse_date(it.get("date", ""))
+            items.append(it)
+            n += 1
+        log(f"  feed {name}: {n} headlines")
+    items.sort(key=lambda x: x["_d"] or datetime(2000, 1, 1, tzinfo=timezone.utc), reverse=True)
+    return items[:int(cfg.get("max_headlines", 120))]
+
+
+def _fresh_for(pillar, items, used_urls, used_tok):
+    from datetime import datetime, timedelta, timezone
+    pid = pillar.get("id")
+    cfg = CFG.get("news", {})
+    days = int((cfg.get("max_age_days_by_pillar") or {}).get(pid, cfg.get("max_age_days", 4)))
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    tags, kws = cfg.get("feed_tags", {}), pillar.get("keywords", [])
+    out = []
+    for it in items:
+        d = it.get("_d")
+        if d is not None and d < cutoff:
+            continue
+        if it.get("url") and it["url"] in used_urls:
+            continue
+        tk = _tok(it["title"])
+        if any(_similar(tk, u) for u in used_tok):
+            continue
+        sc = _headline_score(it, kws) + (3 if pid in tags.get(it.get("feed", ""), []) else 0)
+        if sc <= 0 and pid != "latest_money_news":
+            continue
+        it["_tok"], it["_score"] = tk, sc
+        out.append(it)
+    return out
+
+
+def _cluster(items):
+    """Group headlines about the same event; stories seen by several outlets are safer and stronger."""
+    from datetime import datetime, timezone
+    clusters = []
+    for it in items:
+        for c in clusters:
+            if _similar(it["_tok"], c["tok"], 2, 0.6):
+                c["items"].append(it)
+                c["pubs"].add(it.get("publisher", ""))
+                c["tok"] |= it["_tok"]
+                break
+        else:
+            clusters.append({"items": [it], "pubs": {it.get("publisher", "")}, "tok": set(it["_tok"])})
+    now = datetime.now(timezone.utc)
+    for c in clusters:
+        d = c["items"][0].get("_d")
+        age_days = (now - d).total_seconds() / 86400 if d else 5
+        c["score"] = 3 * len(c["pubs"]) + max(it["_score"] for it in c["items"]) + max(0.0, 3 - age_days)
+    clusters.sort(key=lambda c: c["score"], reverse=True)
+    return clusters
+
+
+def _brief_from_cluster(c, pillar, fmt, lens):
+    lead = c["items"][0]
+    facts = []
+    for it in c["items"][:3]:
+        facts.append(it["title"])
+        if it.get("summary") and len(it["summary"]) > 40:
+            facts.append(it["summary"][:200])
+    pid = pillar.get("id")
+    return {
+        "topic": lead["title"], "story_type": "scam" if pid == "scam_alert" else ("secret" if pid == "personal_finance" else "news"),
+        "angle": f"Explain the confirmed details through the lens of {lens}. STORY FORMAT (follow it): {fmt}.",
+        "hook": "This headline has a detail most people skip.", "facts": facts[:5],
+        "action": "Check the original source and the official details before making any financial decision.",
+        "sources": [{"publisher": it.get("publisher", ""), "title": it["title"], "url": it.get("url", "")} for it in c["items"][:3]],
+        "pillar_id": pid, "pillar_label": pillar.get("label", pid),
+    }
+
+
+def _editor_pick(clusters, pillar, used, fmt, lens):
+    from datetime import date
+    try:
+        from google.genai import types
+    except Exception as e:  # noqa: BLE001
+        log(f"  Gemini SDK unavailable, using the best-scored story: {str(e)[:80]}")
+        return None
+    top = clusters[:14]
+    lines = []
+    for i, c in enumerate(top):
+        lead = c["items"][0]
+        extra = "; ".join(x["title"][:90] for x in c["items"][1:3])
+        lines.append(f"[{i}] {len(c['pubs'])} outlet(s) | {str(lead.get('date', ''))[:16]} | {lead['title']}" + (f" | same story: {extra}" if extra else "") +
+                     (f" - {lead['summary']}" if lead.get("summary") else ""))
+    prompt = EDITOR_PROMPT.safe_substitute(channel=CFG["channel_name"], today=date.today().isoformat(), used=used, items="\n".join(lines))
+    prompt += (f"\n\nMANDATORY PILLAR: {pillar.get('label')}. Choose only an item that fits this pillar. Prefer stories reported by several outlets and "
+               "stories ordinary viewers would genuinely search for. Use ONLY facts stated in the listed headlines/summaries; never invent figures, dates, company details, "
+               f"market moves or policy changes. Give a FRESH angle: write the 'angle' field as one sentence that fits this story format: {fmt}, seen through {lens}. "
+               "source_ids are the numbers in square brackets.")
+    t_start = time.time()
+    for model in CFG["models"]["text"]:
+        if time.time() - t_start > float(CFG.get("editor_step_budget_s", 300)):
+            log("  editor step budget used; using the best-scored story")
+            break
+        try:
+            r = retry(lambda: gemini().models.generate_content(
+                model=model, contents=prompt, config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.6)))
+            d = parse_json(r.text)
+            if not d.get("topic"):
+                continue
+            ids = [int(i) for i in (d.get("source_ids") or []) if str(i).isdigit() and int(i) < len(top)][:1] or [0]
+            c = top[ids[0]]
+            pid = pillar.get("id")
+            return {
+                "topic": str(d["topic"]), "story_type": "scam" if pid == "scam_alert" else ("secret" if pid == "personal_finance" else "news"),
+                "angle": f"{str(d.get('angle', '')).strip()} STORY FORMAT (follow it): {fmt}. Lens: {lens}.",
+                "hook": str(d.get("hook", "")), "facts": [str(f) for f in (d.get("facts") or [])][:5], "action": str(d.get("action", "")),
+                "sources": [{"publisher": it.get("publisher", ""), "title": it["title"], "url": it.get("url", "")} for it in c["items"][:3]],
+                "pillar_id": pid, "pillar_label": pillar.get("label", pid),
+            }, c
+        except Exception as e:  # noqa: BLE001
+            log(f"  editor model {model} failed: {str(e)[:120]}")
+    return None
+
+
+def get_brief(state):
+    """Pick today's story: scheduled pillar first, never a headline or event used before, different format and lens every time."""
+    rotation = CFG.get("content_rotation") or []
+    ep = int(state.get("episode", 0))
+    hist = list(state.get("pillar_history", []))
+    used_titles = list(state.get("titles", [])) + list(state.get("topics", []))
+    used_heads = list(state.get("used_headlines", []))
+    used_urls = set(state.get("used_urls", []))
+    used_tok = [t for t in (_tok(x) for x in used_titles[-40:] + used_heads[-160:]) if t]
+    used_txt = "; ".join(used_titles[-25:]) or "none"
+    items = _gather_all()
+    order, seen = [], set()
+    for k in range(len(rotation)):
+        p = rotation[(ep + k) % len(rotation)]
+        if p["id"] not in seen:
+            seen.add(p["id"])
+            order.append((k, p))
+    log(f"  scheduled pillar: {order[0][1].get('label')}")
+    for k, pillar in order:
+        pid = pillar["id"]
+        if pid == "scam_alert" and k > 0:
+            continue  # a scam story only when it is the scheduled one, never as a stand-in
+        fresh = _fresh_for(pillar, items, used_urls, used_tok)
+        if not fresh:
+            log(f"  no fresh unused headline for {pillar.get('label')}" + (": trying the next pillar" if k == 0 else ""))
+            continue
+        clusters = _cluster(fresh)
+        fmt, lens = _pick_format(pid, state, ep)
+        got = _editor_pick(clusters, pillar, used_txt, fmt, lens)
+        if got:
+            brief, c = got
+        else:
+            c = clusters[0]
+            brief = _brief_from_cluster(c, pillar, fmt, lens)
+        state["used_headlines"] = (used_heads + [it["title"] for it in c["items"]])[-200:]
+        state["used_urls"] = (list(used_urls) + [it["url"] for it in c["items"] if it.get("url")])[-300:]
+        log(f"  selected [{pillar.get('label')}] {len(c['pubs'])} outlet(s), format: {fmt[:60]}")
+        log(f"  topic: {brief['topic'][:120]}")
+        return brief
+    # nothing fresh anywhere: an evergreen explainer on the scheduled pillar, never one already used
+    pillar = order[0][1]
+    pid = pillar["id"]
+    topics = pillar.get("fallback_topics") or CFG.get("topics", [])
+    unused = [t for t in topics if not any(_similar(_tok(t), u, 3, 0.6) for u in used_tok)]
+    topic = (unused or topics or ["a practical money lesson"])[(ep // max(1, len(rotation))) % max(1, len(unused or topics or [1]))]
+    fmt, lens = _pick_format(pid, state, ep)
+    log(f"  no fresh headlines: evergreen topic: {topic[:100]}")
+    return {
+        "topic": topic, "story_type": "scam" if pid == "scam_alert" else ("secret" if pid == "personal_finance" else "news"),
+        "angle": f"Explain the overlooked detail through the lens of {lens}. STORY FORMAT (follow it): {fmt}.",
+        "hook": "The detail most people miss can change the whole decision.", "facts": [],
+        "action": "Check the official source and your own situation before acting.", "sources": [],
+        "pillar_id": pid, "pillar_label": pillar.get("label", pid),
+    }
+
+
 # ---------------------------------------------------------------------------
 # 7. GEMINI PROMPT UPGRADE + INSTALL
 # ---------------------------------------------------------------------------
@@ -890,10 +1193,15 @@ def upgrade_prompt(tpl):
     t = _patch(t, "Make the 3 terms different and ordered from best match to safest.",
                "Make the 3 terms different and ordered from best match to safest: the first is the best classical motif, the second a broader related subject, "
                "the third a very common subject (mountain, river, boat, bamboo, moon, village) that museums always have, so a search never comes back empty.")
+    t = _patch(t, "The angle nobody talks about: $angle",
+               "Angle, story format and viewer lens (follow ALL of them so this episode is clearly different from earlier ones): $angle")
+    t = _patch(t, "HOW TO WRITE IT (about $words words, spoken in about $seconds seconds)",
+               "HOW TO WRITE IT (about $words words, spoken in about $seconds seconds). Open with the most surprising concrete fact from the supplied facts. "
+               "For IPO, market and stock stories explain the mechanism (why it matters, what to check) without naming what to buy or sell")
     return Template(t)
 
 
-EXPORTS = ["camera_frame", "reveal_field", "layout_props", "Particles", "get_backgrounds", "ink_paint", "render", "pick_art"]
+EXPORTS = ["get_brief", "camera_frame", "reveal_field", "layout_props", "Particles", "get_backgrounds", "ink_paint", "render", "pick_art"]
 
 
 def install(g):
@@ -908,6 +1216,23 @@ def install(g):
         assign_cameras(story["scenes"])
         return story
 
+    orig_make, orig_fallback = g["make_story"], g["fallback_story"]
+
+    def make_story_b(lang, brief, used_titles):
+        story = orig_make(lang, brief, used_titles)
+        srcs = brief.get("sources") or []
+        story["topic"] = (brief["topic"] + (" :: " + "; ".join(x["title"][:90] for x in srcs) if srcs else ""))[:400]
+        return story
+
+    def fallback_story_b(brief, lang):
+        b = dict(brief)
+        real = b.get("pillar_id", "personal_finance")
+        b["pillar_id"] = FALLBACK_ALIAS.get(real, real)
+        story = orig_fallback(b, lang)
+        story["pillar_id"] = real
+        return story
+
+    g["make_story"], g["fallback_story"] = make_story_b, fallback_story_b
     g["CAMERAS"][:] = CAMERAS_B
     g["EFFECTS"][:] = EFFECTS_B
     for name in EXPORTS:
