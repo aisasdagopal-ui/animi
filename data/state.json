@@ -1,5 +1,5 @@
 {
-  "episode": 23,
+  "episode": 24,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -23,7 +23,8 @@
     "USPS Holiday Package Delivery Scam Alert",
     "The Post-IPO Slump That Fooled Wall Street",
     "Warren Buffett Dies at 96: What Wall Street Does Next",
-    "The $1.8 Million Family Vault Left Wide Open"
+    "The $1.8 Million Family Vault Left Wide Open",
+    "Why Did Okta Stock Crash 8% After Crushing Earnings?"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -47,7 +48,8 @@
     "The United States Postal Service has issued an urgent warning as holiday package delivery scams surge across the country. :: USPS warns of holiday delivery scams as fraud schemes surge",
     "Anthropic shares have recovered from a post-IPO slump to surpass their debut opening price and return to IPO highs. :: Anthropic shakes off post-IPO slump to surpass debut opening price",
     "Warren Buffett, the billionaire investing legend and sage known as the Oracle of Omaha, has died at age 96, marking the end of an era for Berkshire Hathaway and Wall Street. :: Wall Street Loses an Investing Legend: Berkshire Hathaway's Warren Buffett Dies at 96; Warren Buffett, the billionaire sage of investing, dies at age 96; Warren Buffett, the ‘Oracle of Omaha,’ Dies at 96",
-    "A sister secretly emptied her parents' $1.8 million estate over eight years using unmonitored access. :: ‘It was 8 years of torture’: My sister emptied my parents’ $1.8 million estate. She did it"
+    "A sister secretly emptied her parents' $1.8 million estate over eight years using unmonitored access. :: ‘It was 8 years of torture’: My sister emptied my parents’ $1.8 million estate. She did it",
+    "Okta shares sank 8% despite beating Q3 earnings because its future guidance came in light. :: Okta sinks 8% as Q3 earnings beat but guidance comes in light"
   ],
   "art_used": [
     "wc:12133692",
@@ -189,7 +191,15 @@
     "cma:447737",
     "met:48939",
     "ov:242ab4f3-3fb9-4df1-9b4d-c319a9bc013b",
-    "wc:67960344"
+    "wc:67960344",
+    "cma:152499",
+    "met:59167",
+    "wc:107811159",
+    "ov:91c4cf95-50ea-4b5c-bba9-3c024db3c499",
+    "cma:152446",
+    "cma:151985",
+    "met:55150",
+    "met:37341"
   ],
   "pillar_history": [
     "ipo_watch",
@@ -207,7 +217,8 @@
     "scam_alert",
     "ipo_watch",
     "market_news",
-    "personal_finance"
+    "personal_finance",
+    "stock_watch"
   ],
   "formats": [
     "Headline risk: why a dramatic price move is not the same as a change in the business",
@@ -217,7 +228,8 @@
     "The one question that breaks the scam, and why it works",
     "Timeline story: walk through filing, pricing, first trade and lock-up, using this news as the example",
     "Behind the scenes: follow one headline from newswire to price move in plain steps",
-    "A day in the life of a budget: follow one imagined household dollar by dollar (say 'imagine')"
+    "A day in the life of a budget: follow one imagined household dollar by dollar (say 'imagine')",
+    "Earnings decoder: revenue vs profit vs guidance, and why a stock can fall on good news"
   ],
   "used_headlines": [
     "Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms.",
@@ -229,18 +241,20 @@
     "Wall Street Loses an Investing Legend: Berkshire Hathaway's Warren Buffett Dies at 96",
     "Warren Buffett, the billionaire sage of investing, dies at age 96",
     "Warren Buffett, the ‘Oracle of Omaha,’ Dies at 96",
-    "‘It was 8 years of torture’: My sister emptied my parents’ $1.8 million estate. She did it so easily."
+    "‘It was 8 years of torture’: My sister emptied my parents’ $1.8 million estate. She did it so easily.",
+    "Okta sinks 8% as Q3 earnings beat but guidance comes in light"
   ],
   "used_urls": [
+    "https://www.cnbc.com/2026/12/01/warren-buffett-dies-at-age-96.html",
+    "https://news.google.com/rss/articles/CBMilwFBVV95cUxPTEhkM1E1VFF6RFlWSEtxaFdhX0s2NHNodVF3MG4yM0hDWldPYVF4aVAtckR2MjNLcmw2Zm5jRm4teFpSbWlfZVF3ZHNaQ3o0UjAyYk9XamxiMGlhcGN6R1hQYVBVRjFaRV9CODktUG8yd2NZUEhBMVF1amxwNE9qNzBCbGhsZzIxSVphd2pkODhkZUgxNnNz?oc=5",
+    "https://www.marketwatch.com/story/we-lawyered-up-my-sister-emptied-my-parents-1-8-million-estate-heres-how-she-did-it-de404ef5?mod=mw_rss_topstories",
+    "https://news.google.com/rss/articles/CBMixgFBVV95cUxNTzhBOUdfbTNUTWdNWW9hanpQRXZrVjk5TEh4LTdaSXRmMTRjRWY0MFpDUkhWV0JhQnhlS2tPdHFOMzVPajNQSEU5QTJ3SWhmbkIzc3h3eF9IUFpLcnlSLXVCenh5YmlrWEQ4TmNiUGoyNndob3NMbEpsVFBqSVQyRTBWdkNGbFV1MXpZTU5UM3FjRlhzdkx6b1JobFZ4WV8xcm1EX1VseUpKNm90TUVZc0dzNklBRnRYYmJPQ0Y3dTlLamd1aFE?oc=5",
+    "https://news.google.com/rss/articles/CBMia0FVX3lxTFBYWkhLNmFWZHp1Q2ExVWNMWnEtaWVvQng0eVcybTFoNHBxaDlLZ2N0bzhrZXVQS1FIYTNVclVrMFhJSTJCYWxWMDgtX1Vpc01MTVhhVXkxV1h5MzZ6bGEtcG1HbnY4OHlDODJr0gFwQVVfeXFMTUcxWHhrVTYzZVd3Sk94Y3FITEZxU0NtdFg0eGxXZDF3a0F2SHRUM3luTnh5aDBocjhOMFMwTlhXa01ZWW9IbHpYX2dtM3I4ellPWEhvVmVNS2h1UFBydEJneXhZb3M4enBCU3l0X2lvUg?oc=5",
     "https://news.google.com/rss/articles/CBMizgFBVV95cUxQcVJKbE1QSW1IUXlyY3NQaGhCVkRVWl81NHJMd0pPeGxabG54SEZtcEpEd1FHTURVNHdRTWdXN0JXaDRjazRHZk9hb01GOFpmb0xBeUtrWnVNem5MdXhtMExha1d6a2tJbG1LSnAtQkV0a3E2a1FPanp0YmZfLTlYS2Rob0dzbHhQamxkbi1IdTZSYlZJUWpGcGRxYjFNYmpBMTl3Ui0wSnJjeEpzdm43QkZWRHh4S3VvQmJWSTg5TkFnbFA0LU9GQmNFWUs5Zw?oc=5",
     "https://www.marketwatch.com/story/stocks-are-caught-in-a-fed-put-trap-why-the-s-p-500s-rally-may-stall-at-7-500-733e3a3a?mod=mw_rss_topstories",
     "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQUkFBS3pJNkpjY3ZvNnR1eE4wbncyOFp0cV85bnVhdWdaNlJkclMtUzJMSkstdjZkOXM3cFcwQURsMjFLUUhzdDVoWUpOVEZzR3FIVUx2U1NNTVl0WG9VVV9VQnRMVGZuMkl6Z1h6cVdLWFJ5bjUyUFd5NURSWkRnRElOWE1qOUpQVkRQdm9PcFJjeW4xWjc3NE1qSnYwV2VlQ2ZZRlNQRE9iWk5HaUJVR3JTV29XQzN0QXg2WUJjVWVqZw?oc=5",
-    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPRTItQnc5U09TRWhUUUxiUTJEcV9BSHJTS3Q2d2h3ZEZ2VzZCbXJoNldMLUMzemljRmJDMVd6Vnpwblc1QVNKZjQxVVNJUU10di1Zd2YtV1oxWGhkNUlORnItTms5WGZ3RlNMZ2tpTzhTQUNrWEpvaUdFeWExeTRFMmpEMW1XdVZY?oc=5",
-    "https://www.cnbc.com/2026/12/01/warren-buffett-dies-at-age-96.html",
     "https://news.google.com/rss/articles/CBMioAFBVV95cUxQdmVQbDJkUFRqSm1CYWlFcVlKLXZqSjZrNGRtTElVZnlaT215RDRJX0NMVUhfU1BwTTFBc1VNUHV2dGp5LWpuWE1aS3Z0NFBNOW1PY2s5TzZpSzNOQ1JzZFNlYThoLURieWtYZUhhdm9FLWRWcFNPdzBIZ3NaaHItaXN2VU13N3l6YzJ3SUM2aXJ6bFVwN2xrSFFrU3RtSWhC?oc=5",
-    "https://news.google.com/rss/articles/CBMilwFBVV95cUxPTEhkM1E1VFF6RFlWSEtxaFdhX0s2NHNodVF3MG4yM0hDWldPYVF4aVAtckR2MjNLcmw2Zm5jRm4teFpSbWlfZVF3ZHNaQ3o0UjAyYk9XamxiMGlhcGN6R1hQYVBVRjFaRV9CODktUG8yd2NZUEhBMVF1amxwNE9qNzBCbGhsZzIxSVphd2pkODhkZUgxNnNz?oc=5",
-    "https://news.google.com/rss/articles/CBMixgFBVV95cUxNTzhBOUdfbTNUTWdNWW9hanpQRXZrVjk5TEh4LTdaSXRmMTRjRWY0MFpDUkhWV0JhQnhlS2tPdHFOMzVPajNQSEU5QTJ3SWhmbkIzc3h3eF9IUFpLcnlSLXVCenh5YmlrWEQ4TmNiUGoyNndob3NMbEpsVFBqSVQyRTBWdkNGbFV1MXpZTU5UM3FjRlhzdkx6b1JobFZ4WV8xcm1EX1VseUpKNm90TUVZc0dzNklBRnRYYmJPQ0Y3dTlLamd1aFE?oc=5",
-    "https://news.google.com/rss/articles/CBMia0FVX3lxTFBYWkhLNmFWZHp1Q2ExVWNMWnEtaWVvQng0eVcybTFoNHBxaDlLZ2N0bzhrZXVQS1FIYTNVclVrMFhJSTJCYWxWMDgtX1Vpc01MTVhhVXkxV1h5MzZ6bGEtcG1HbnY4OHlDODJr0gFwQVVfeXFMTUcxWHhrVTYzZVd3Sk94Y3FITEZxU0NtdFg0eGxXZDF3a0F2SHRUM3luTnh5aDBocjhOMFMwTlhXa01ZWW9IbHpYX2dtM3I4ellPWEhvVmVNS2h1UFBydEJneXhZb3M4enBCU3l0X2lvUg?oc=5",
-    "https://www.marketwatch.com/story/we-lawyered-up-my-sister-emptied-my-parents-1-8-million-estate-heres-how-she-did-it-de404ef5?mod=mw_rss_topstories"
+    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPRTItQnc5U09TRWhUUUxiUTJEcV9BSHJTS3Q2d2h3ZEZ2VzZCbXJoNldMLUMzemljRmJDMVd6Vnpwblc1QVNKZjQxVVNJUU10di1Zd2YtV1oxWGhkNUlORnItTms5WGZ3RlNMZ2tpTzhTQUNrWEpvaUdFeWExeTRFMmpEMW1XdVZY?oc=5",
+    "https://www.cnbc.com/2026/12/01/okta-okta-earnings-q3-2027-.html"
   ]
 }
