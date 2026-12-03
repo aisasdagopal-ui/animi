@@ -1,5 +1,5 @@
 {
-  "episode": 27,
+  "episode": 28,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -27,7 +27,8 @@
     "Why Did Okta Stock Crash 8% After Crushing Earnings?",
     "Anthropic CFO Cashed Out $75M After IPO",
     "Wall Street Is Moving to 23-Hour Trading: What Could Go Wrong?",
-    "Money story: Salesforce stock sank 10% after the company iss"
+    "Money story: Salesforce stock sank 10% after the company iss",
+    "USPS Holiday Package Scam: Don't Click That Text"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -55,7 +56,8 @@
     "Okta shares sank 8% despite beating Q3 earnings because its future guidance came in light. :: Okta sinks 8% as Q3 earnings beat but guidance comes in light",
     "Anthropic CFO sells $75 million in stock following the company's IPO. :: Anthropic CFO sells $75M in stock after IPO; Anthropic IPO: 3 ETFs That Could Soon Include ANT Stock",
     "Wall Street is preparing for 23-hour trading, raising questions about what could go wrong. :: Wall Street is preparing for 23-hour trading. What could go wrong?",
-    "Salesforce stock sank 10% after the company issued a weak earnings and revenue forecast. :: Salesforce stock sinks on weak earnings and revenue forecast; Salesforce stock sinks 10% on weak earnings and revenue forecast"
+    "Salesforce stock sank 10% after the company issued a weak earnings and revenue forecast. :: Salesforce stock sinks on weak earnings and revenue forecast; Salesforce stock sinks 10% on weak earnings and revenue forecast",
+    "The United States Postal Service has issued an urgent holiday warning as package delivery scams surge across the country. :: USPS issues holiday shipping warning to Americans over ‘most common threat’ weeks before C"
   ],
   "art_used": [
     "wc:12133692",
@@ -229,7 +231,15 @@
     "met:816216",
     "wc:85913526",
     "ov:ebb2527a-fc8f-4351-96bb-e7edcf56f686",
-    "cma:329339"
+    "cma:329339",
+    "met:670910",
+    "cma:135953",
+    "cma:136668",
+    "cma:371502",
+    "cma:152451",
+    "met:41468",
+    "cma:141693",
+    "cma:156858"
   ],
   "pillar_history": [
     "ipo_watch",
@@ -251,7 +261,8 @@
     "stock_watch",
     "ipo_watch",
     "market_news",
-    "stock_watch"
+    "stock_watch",
+    "scam_alert"
   ],
   "formats": [
     "Headline risk: why a dramatic price move is not the same as a change in the business",
@@ -265,7 +276,8 @@
     "Earnings decoder: revenue vs profit vs guidance, and why a stock can fall on good news",
     "Countdown: five things that happen between 'files to go public' and the first trade",
     "Bull reading vs bear reading, presented neutrally, then the question viewers should ask",
-    "Price vs value: a falling share price is not always a falling business, neutral"
+    "Price vs value: a falling share price is not always a falling business, neutral",
+    "Why smart people fall for it: the brain science in plain words"
   ],
   "used_headlines": [
     "Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms.",
@@ -283,24 +295,26 @@
     "Anthropic IPO: 3 ETFs That Could Soon Include ANT Stock",
     "Wall Street is preparing for 23-hour trading. What could go wrong?",
     "Salesforce stock sinks on weak earnings and revenue forecast",
-    "Salesforce stock sinks 10% on weak earnings and revenue forecast"
+    "Salesforce stock sinks 10% on weak earnings and revenue forecast",
+    "USPS issues holiday shipping warning to Americans over ‘most common threat’ weeks before Christmas"
   ],
   "used_urls": [
-    "https://www.cnbc.com/2026/12/01/okta-okta-earnings-q3-2027-.html",
-    "https://news.google.com/rss/articles/CBMizgFBVV95cUxQcVJKbE1QSW1IUXlyY3NQaGhCVkRVWl81NHJMd0pPeGxabG54SEZtcEpEd1FHTURVNHdRTWdXN0JXaDRjazRHZk9hb01GOFpmb0xBeUtrWnVNem5MdXhtMExha1d6a2tJbG1LSnAtQkV0a3E2a1FPanp0YmZfLTlYS2Rob0dzbHhQamxkbi1IdTZSYlZJUWpGcGRxYjFNYmpBMTl3Ui0wSnJjeEpzdm43QkZWRHh4S3VvQmJWSTg5TkFnbFA0LU9GQmNFWUs5Zw?oc=5",
-    "https://news.google.com/rss/articles/CBMixgFBVV95cUxNTzhBOUdfbTNUTWdNWW9hanpQRXZrVjk5TEh4LTdaSXRmMTRjRWY0MFpDUkhWV0JhQnhlS2tPdHFOMzVPajNQSEU5QTJ3SWhmbkIzc3h3eF9IUFpLcnlSLXVCenh5YmlrWEQ4TmNiUGoyNndob3NMbEpsVFBqSVQyRTBWdkNGbFV1MXpZTU5UM3FjRlhzdkx6b1JobFZ4WV8xcm1EX1VseUpKNm90TUVZc0dzNklBRnRYYmJPQ0Y3dTlLamd1aFE?oc=5",
-    "https://www.marketwatch.com/story/stocks-are-caught-in-a-fed-put-trap-why-the-s-p-500s-rally-may-stall-at-7-500-733e3a3a?mod=mw_rss_topstories",
-    "https://news.google.com/rss/articles/CBMilAFBVV95cUxQSmZCRGE1eTJjdnRGVWJsWTRCeG8xUklvN0V0VXVqN1VwLUJicEVUU1VnQ2w1bEhWdUgtY2daZUlhUWpxT2hGbW1HM1BVTGZKbFNwX0Z0c1NRZkhmOGdHOVhyX3dHeDRvc0dOWmtKNkNDei1OTFYybTkxaXNDeHVFeWZWUGFiaXl0R1o1YVc4UFl6aF9E?oc=5",
-    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQUkFBS3pJNkpjY3ZvNnR1eE4wbncyOFp0cV85bnVhdWdaNlJkclMtUzJMSkstdjZkOXM3cFcwQURsMjFLUUhzdDVoWUpOVEZzR3FIVUx2U1NNTVl0WG9VVV9VQnRMVGZuMkl6Z1h6cVdLWFJ5bjUyUFd5NURSWkRnRElOWE1qOUpQVkRQdm9PcFJjeW4xWjc3NE1qSnYwV2VlQ2ZZRlNQRE9iWk5HaUJVR3JTV29XQzN0QXg2WUJjVWVqZw?oc=5",
     "https://www.cnbc.com/2026/12/01/warren-buffett-dies-at-age-96.html",
-    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQN19KT0NaczJ3LWdsb2paV3dsMTA0cEtfc0d4SFNvc0ZDMjEtXzZPNVdpbkN5T21PYUk3eVpBWVVfaVhOTk1WTzRKRlpqaEZxUEktcTdSeXg5QUItd01sSVNQUGxmOUkwUGI0NDl1VVdKRXhtaDhJVURWekV2M2RhZmxxaGc5THFK?oc=5",
+    "https://news.google.com/rss/articles/CBMilwFBVV95cUxPTEhkM1E1VFF6RFlWSEtxaFdhX0s2NHNodVF3MG4yM0hDWldPYVF4aVAtckR2MjNLcmw2Zm5jRm4teFpSbWlfZVF3ZHNaQ3o0UjAyYk9XamxiMGlhcGN6R1hQYVBVRjFaRV9CODktUG8yd2NZUEhBMVF1amxwNE9qNzBCbGhsZzIxSVphd2pkODhkZUgxNnNz?oc=5",
     "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPRTItQnc5U09TRWhUUUxiUTJEcV9BSHJTS3Q2d2h3ZEZ2VzZCbXJoNldMLUMzemljRmJDMVd6Vnpwblc1QVNKZjQxVVNJUU10di1Zd2YtV1oxWGhkNUlORnItTms5WGZ3RlNMZ2tpTzhTQUNrWEpvaUdFeWExeTRFMmpEMW1XdVZY?oc=5",
     "https://news.google.com/rss/articles/CBMia0FVX3lxTFBYWkhLNmFWZHp1Q2ExVWNMWnEtaWVvQng0eVcybTFoNHBxaDlLZ2N0bzhrZXVQS1FIYTNVclVrMFhJSTJCYWxWMDgtX1Vpc01MTVhhVXkxV1h5MzZ6bGEtcG1HbnY4OHlDODJr0gFwQVVfeXFMTUcxWHhrVTYzZVd3Sk94Y3FITEZxU0NtdFg0eGxXZDF3a0F2SHRUM3luTnh5aDBocjhOMFMwTlhXa01ZWW9IbHpYX2dtM3I4ellPWEhvVmVNS2h1UFBydEJneXhZb3M4enBCU3l0X2lvUg?oc=5",
-    "https://news.google.com/rss/articles/CBMilwFBVV95cUxPTEhkM1E1VFF6RFlWSEtxaFdhX0s2NHNodVF3MG4yM0hDWldPYVF4aVAtckR2MjNLcmw2Zm5jRm4teFpSbWlfZVF3ZHNaQ3o0UjAyYk9XamxiMGlhcGN6R1hQYVBVRjFaRV9CODktUG8yd2NZUEhBMVF1amxwNE9qNzBCbGhsZzIxSVphd2pkODhkZUgxNnNz?oc=5",
+    "https://news.google.com/rss/articles/CBMizgFBVV95cUxQcVJKbE1QSW1IUXlyY3NQaGhCVkRVWl81NHJMd0pPeGxabG54SEZtcEpEd1FHTURVNHdRTWdXN0JXaDRjazRHZk9hb01GOFpmb0xBeUtrWnVNem5MdXhtMExha1d6a2tJbG1LSnAtQkV0a3E2a1FPanp0YmZfLTlYS2Rob0dzbHhQamxkbi1IdTZSYlZJUWpGcGRxYjFNYmpBMTl3Ui0wSnJjeEpzdm43QkZWRHh4S3VvQmJWSTg5TkFnbFA0LU9GQmNFWUs5Zw?oc=5",
+    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQN19KT0NaczJ3LWdsb2paV3dsMTA0cEtfc0d4SFNvc0ZDMjEtXzZPNVdpbkN5T21PYUk3eVpBWVVfaVhOTk1WTzRKRlpqaEZxUEktcTdSeXg5QUItd01sSVNQUGxmOUkwUGI0NDl1VVdKRXhtaDhJVURWekV2M2RhZmxxaGc5THFK?oc=5",
     "https://www.marketwatch.com/story/we-lawyered-up-my-sister-emptied-my-parents-1-8-million-estate-heres-how-she-did-it-de404ef5?mod=mw_rss_topstories",
-    "https://news.google.com/rss/articles/CBMioAFBVV95cUxQdmVQbDJkUFRqSm1CYWlFcVlKLXZqSjZrNGRtTElVZnlaT215RDRJX0NMVUhfU1BwTTFBc1VNUHV2dGp5LWpuWE1aS3Z0NFBNOW1PY2s5TzZpSzNOQ1JzZFNlYThoLURieWtYZUhhdm9FLWRWcFNPdzBIZ3NaaHItaXN2VU13N3l6YzJ3SUM2aXJ6bFVwN2xrSFFrU3RtSWhC?oc=5",
+    "https://news.google.com/rss/articles/CBMixgFBVV95cUxNTzhBOUdfbTNUTWdNWW9hanpQRXZrVjk5TEh4LTdaSXRmMTRjRWY0MFpDUkhWV0JhQnhlS2tPdHFOMzVPajNQSEU5QTJ3SWhmbkIzc3h3eF9IUFpLcnlSLXVCenh5YmlrWEQ4TmNiUGoyNndob3NMbEpsVFBqSVQyRTBWdkNGbFV1MXpZTU5UM3FjRlhzdkx6b1JobFZ4WV8xcm1EX1VseUpKNm90TUVZc0dzNklBRnRYYmJPQ0Y3dTlLamd1aFE?oc=5",
+    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQUkFBS3pJNkpjY3ZvNnR1eE4wbncyOFp0cV85bnVhdWdaNlJkclMtUzJMSkstdjZkOXM3cFcwQURsMjFLUUhzdDVoWUpOVEZzR3FIVUx2U1NNTVl0WG9VVV9VQnRMVGZuMkl6Z1h6cVdLWFJ5bjUyUFd5NURSWkRnRElOWE1qOUpQVkRQdm9PcFJjeW4xWjc3NE1qSnYwV2VlQ2ZZRlNQRE9iWk5HaUJVR3JTV29XQzN0QXg2WUJjVWVqZw?oc=5",
+    "https://www.cnbc.com/2026/12/02/salesforce-crm-q3-earnings-report-2027.html",
+    "https://www.cnbc.com/2026/12/01/okta-okta-earnings-q3-2027-.html",
     "https://news.google.com/rss/articles/CBMihgFBVV95cUxORk1VZWxXbXdQeFBpY0xRbldMMU9HTW9ZdTJzbk0xX0xvYUp4a1lPNHU2RDZBTmlEdjB0eWZoSnVDcE1MRndGRUlUd0trWnpzaE40QkxxcVgtMFNraUJuQmxaaXJlYnRBcENhcjNBaGFWbHY4UTYwOEQwblBCRmE1ZHlaZ3J4dw?oc=5",
+    "https://news.google.com/rss/articles/CBMilAFBVV95cUxQSmZCRGE1eTJjdnRGVWJsWTRCeG8xUklvN0V0VXVqN1VwLUJicEVUU1VnQ2w1bEhWdUgtY2daZUlhUWpxT2hGbW1HM1BVTGZKbFNwX0Z0c1NRZkhmOGdHOVhyX3dHeDRvc0dOWmtKNkNDei1OTFYybTkxaXNDeHVFeWZWUGFiaXl0R1o1YVc4UFl6aF9E?oc=5",
     "https://news.google.com/rss/articles/CBMipgFBVV95cUxQWS1fS25QR0N6NldWZnJMYW1mNXJ4XzlDVzlsM3B2b19YcG5HVmxLbFhnVEVVdERIaFFxRFZxYXJSbjh5MjhDT1lnV2VmWFlKZ3dsaEgyc29aN29MS25ISDd0a0UzOWw4SFFfTUxwME9NY2dGUXJ6aHJuZkotdDVVc19PNW1CaE1hWUttNm9jeGhlR0RKVmItMnpJN0hfRVFIeFd5YmtR?oc=5",
-    "https://www.cnbc.com/2026/12/02/salesforce-crm-q3-earnings-report-2027.html"
+    "https://news.google.com/rss/articles/CBMioAFBVV95cUxQdmVQbDJkUFRqSm1CYWlFcVlKLXZqSjZrNGRtTElVZnlaT215RDRJX0NMVUhfU1BwTTFBc1VNUHV2dGp5LWpuWE1aS3Z0NFBNOW1PY2s5TzZpSzNOQ1JzZFNlYThoLURieWtYZUhhdm9FLWRWcFNPdzBIZ3NaaHItaXN2VU13N3l6YzJ3SUM2aXJ6bFVwN2xrSFFrU3RtSWhC?oc=5",
+    "https://www.marketwatch.com/story/stocks-are-caught-in-a-fed-put-trap-why-the-s-p-500s-rally-may-stall-at-7-500-733e3a3a?mod=mw_rss_topstories",
+    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxNU0dhaDlCaVlLYnBnYkNWYU80LU1yZ0EzMkU0MWR1bG1xZlNZMzVQZVZVUWJUNXRFTU1ZbjVIY2ZfbVppUjBZeGUxZmt5bGh1WTR5OGcyYzFqUWdYVGd0ZDlnc3pLaHNwRURnQW1zM2F6QW4zOFFNbV9TUmktdnU0VVFWSmpuMEpm?oc=5"
   ]
 }
