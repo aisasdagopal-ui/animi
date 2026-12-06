@@ -1,5 +1,5 @@
 {
-  "episode": 36,
+  "episode": 37,
   "titles": [
     "The Golden Rule of Saving Money",
     "When Loan Forgiveness Vanishes Overnight",
@@ -36,7 +36,8 @@
     "OpenAI IPO Warning: 3 Checks Before Buying",
     "Why Weak Jobs Data Just Sent Stocks Tumbling",
     "3 Stocks With 50-Year Streaks That Survived Market Crashes",
-    "The Jury Duty Scam Question That Stops Scammers Cold"
+    "The Jury Duty Scam Question That Stops Scammers Cold",
+    "The $4 Billion Fake IPO Brokerage Exposed"
   ],
   "topics": [
     "A student loan borrower had to fight the Education Department after his loan forgiveness payment count was cut.",
@@ -73,7 +74,8 @@
     "OpenAI is preparing for a potentially massive initial public offering expected next year while telling staff to brace for public company pressures. :: OpenAI tells employees it must ‘lean into the pressures’ of being public company",
     "U.S. stocks tumbled sharply following renewed tech sector worries and weak payrolls data. :: Stocks End Sharply Lower on Tech Worries and Weak US Payrolls; Stocks Slide on Tech Worries, Weak Payrolls Data: Markets Wrap",
     "Three dividend stocks with 50-year payout streaks are positioned to continue raising payouts through market sell-offs by distributing under 55% of their earnings. :: These 3 Dividend Stocks Pay Out Less Than 55% of Their Earnings and Keep Raising Their Div; 3 Dividend Stocks With 50-Year Streaks That Can Keep Raising Payouts, Even if the Sell-Off",
-    "Law enforcement agencies are warning residents about a surge in jury duty scams threatening people with immediate jail time. :: SCAM alert in Salina; Jury Duty Notification Scam Alert: How To Spot The Signs"
+    "Law enforcement agencies are warning residents about a surge in jury duty scams threatening people with immediate jail time. :: SCAM alert in Salina; Jury Duty Notification Scam Alert: How To Spot The Signs",
+    "The SEC exposed a four-billion-dollar fraudulent brokerage that lured investors with promises of exclusive access to hot IPO shares. :: Brokerage Promising Access to Hot IPO Shares Was a $4 Billion Fraud, SEC Says"
   ],
   "art_used": [
     "wc:12133692",
@@ -320,7 +322,15 @@
     "wc:90105312",
     "cma:447828",
     "cma:668916",
-    "wc:30972563"
+    "wc:30972563",
+    "cma:103284",
+    "cma:447805",
+    "cma:163148",
+    "met:55427",
+    "met:70589",
+    "wc:21925163",
+    "cma:311962",
+    "wc:11159097"
   ],
   "pillar_history": [
     "ipo_watch",
@@ -351,7 +361,8 @@
     "ipo_watch",
     "market_news",
     "stock_watch",
-    "scam_alert"
+    "scam_alert",
+    "ipo_watch"
   ],
   "formats": [
     "Headline risk: why a dramatic price move is not the same as a change in the business",
@@ -374,7 +385,8 @@
     "Three questions to ask before caring about any IPO: who is selling, what is the money for, what can the first price hide",
     "Rate watch: how interest rates or bond yields connect to this move for borrowers and savers",
     "Tell the company news as a story: the business is the hero, there is a problem and a twist (supplied facts only)",
-    "The one question that breaks the scam, and why it works"
+    "The one question that breaks the scam, and why it works",
+    "Imagined first-day story from a fictional investor's point of view, ending with the lesson (say 'imagine')"
   ],
   "used_headlines": [
     "Rubrik Stock: Rubrik Earnings, Revenue Top Estimates. Guidance Underwhelms.",
@@ -404,36 +416,38 @@
     "These 3 Dividend Stocks Pay Out Less Than 55% of Their Earnings and Keep Raising Their Dividends",
     "3 Dividend Stocks With 50-Year Streaks That Can Keep Raising Payouts, Even if the Sell-Off Worsens",
     "SCAM alert in Salina",
-    "Jury Duty Notification Scam Alert: How To Spot The Signs"
+    "Jury Duty Notification Scam Alert: How To Spot The Signs",
+    "Brokerage Promising Access to Hot IPO Shares Was a $4 Billion Fraud, SEC Says"
   ],
   "used_urls": [
-    "https://news.google.com/rss/articles/CBMioAFBVV95cUxQdmVQbDJkUFRqSm1CYWlFcVlKLXZqSjZrNGRtTElVZnlaT215RDRJX0NMVUhfU1BwTTFBc1VNUHV2dGp5LWpuWE1aS3Z0NFBNOW1PY2s5TzZpSzNOQ1JzZFNlYThoLURieWtYZUhhdm9FLWRWcFNPdzBIZ3NaaHItaXN2VU13N3l6YzJ3SUM2aXJ6bFVwN2xrSFFrU3RtSWhC?oc=5",
-    "https://news.google.com/rss/articles/CBMilwFBVV95cUxPTEhkM1E1VFF6RFlWSEtxaFdhX0s2NHNodVF3MG4yM0hDWldPYVF4aVAtckR2MjNLcmw2Zm5jRm4teFpSbWlfZVF3ZHNaQ3o0UjAyYk9XamxiMGlhcGN6R1hQYVBVRjFaRV9CODktUG8yd2NZUEhBMVF1amxwNE9qNzBCbGhsZzIxSVphd2pkODhkZUgxNnNz?oc=5",
-    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPRTItQnc5U09TRWhUUUxiUTJEcV9BSHJTS3Q2d2h3ZEZ2VzZCbXJoNldMLUMzemljRmJDMVd6Vnpwblc1QVNKZjQxVVNJUU10di1Zd2YtV1oxWGhkNUlORnItTms5WGZ3RlNMZ2tpTzhTQUNrWEpvaUdFeWExeTRFMmpEMW1XdVZY?oc=5",
-    "https://www.marketwatch.com/story/kazakh-billionaire-and-chess-chief-hit-with-sec-fraud-charges-his-companys-nasdaq-listed-stock-is-plunging-2b8c2589?mod=mw_rss_topstories",
-    "https://news.google.com/rss/articles/CBMipgFBVV95cUxQWS1fS25QR0N6NldWZnJMYW1mNXJ4XzlDVzlsM3B2b19YcG5HVmxLbFhnVEVVdERIaFFxRFZxYXJSbjh5MjhDT1lnV2VmWFlKZ3dsaEgyc29aN29MS25ISDd0a0UzOWw4SFFfTUxwME9NY2dGUXJ6aHJuZkotdDVVc19PNW1CaE1hWUttNm9jeGhlR0RKVmItMnpJN0hfRVFIeFd5YmtR?oc=5",
-    "https://news.google.com/rss/articles/CBMisAFBVV95cUxObU1kaHg1YVRXOFdoRHF6YjBMbWtnUFdKaTRTdE5iZmVYMXBra0E4elJIYXJxdENBNHVUV0FON3FqbGotUEsyTzhFQmNDd0dOY3BlOGtBZlhZR0V5OXFFTmlORkl3WGtQTkpSUXBUc1QyeXFxdW5rNW54N2lHUHN0b0dtV1pYOF9rdWxOdGpHNTQ0UmQzbENrZDhHcl9MTjNhSHdtQ2ZyOE5yYmxHdFM0LQ?oc=5",
-    "https://news.google.com/rss/articles/CBMilAFBVV95cUxPWWNya1Q2QnhYYTBSbXZDYzgwQzA4YktTaktBSEQ2WEhsUEFMRGs0ZGcxRWhudzVvZ0NBeE1Pa1hhMnNlMzBUXzdVQUJFRXBab1E5TU1XSHVmVDdPRFFtSFdOUzhBaXotQ2lEVUJKZ1E1Mm04WkF0bnR1SC1WMURkZ3RVT0U2Q2NmYURIVjJSQU50Tm9Z?oc=5",
+    "https://news.google.com/rss/articles/CBMihgFBVV95cUxORk1VZWxXbXdQeFBpY0xRbldMMU9HTW9ZdTJzbk0xX0xvYUp4a1lPNHU2RDZBTmlEdjB0eWZoSnVDcE1MRndGRUlUd0trWnpzaE40QkxxcVgtMFNraUJuQmxaaXJlYnRBcENhcjNBaGFWbHY4UTYwOEQwblBCRmE1ZHlaZ3J4dw?oc=5",
+    "https://www.marketwatch.com/story/stocks-are-caught-in-a-fed-put-trap-why-the-s-p-500s-rally-may-stall-at-7-500-733e3a3a?mod=mw_rss_topstories",
+    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQUkFBS3pJNkpjY3ZvNnR1eE4wbncyOFp0cV85bnVhdWdaNlJkclMtUzJMSkstdjZkOXM3cFcwQURsMjFLUUhzdDVoWUpOVEZzR3FIVUx2U1NNTVl0WG9VVV9VQnRMVGZuMkl6Z1h6cVdLWFJ5bjUyUFd5NURSWkRnRElOWE1qOUpQVkRQdm9PcFJjeW4xWjc3NE1qSnYwV2VlQ2ZZRlNQRE9iWk5HaUJVR3JTV29XQzN0QXg2WUJjVWVqZw?oc=5",
     "https://www.cnbc.com/2026/12/04/openai-tells-employees-it-must-lean-into-the-pressures-of-being-public-company.html",
-    "https://www.cnbc.com/2026/12/01/okta-okta-earnings-q3-2027-.html",
+    "https://www.marketwatch.com/story/kazakh-billionaire-and-chess-chief-hit-with-sec-fraud-charges-his-companys-nasdaq-listed-stock-is-plunging-2b8c2589?mod=mw_rss_topstories",
     "https://news.google.com/rss/articles/CBMi1gFBVV95cUxPQjN3cnlTc0NuUjExQmdDZ3dNWGRxNXo3VEdmakFGX3doRjZfYW5SMHEzeW1EalFoWjVSaldwZEJkNG5EZl81NFhLWlN6TjBCMFExdGsyUk5Kb1N4QjhvSGhjSGFLUkRNNlh0aHNGR1JnRlowOUlTYXhnN0d5RFNKOHVHdnE2VDVOQ2VVdVdzSlNTWkJxQzhib29KVC0wZzNKSzNVQ0xOeEk0MzNiN1N1ZzNmdVJrSVRyTFVmRmZKOWhTVWtURXNIMW5hTmNOZ3hpMlh6d0VB?oc=5",
     "https://www.cnbc.com/2026/12/02/salesforce-crm-q3-earnings-report-2027.html",
-    "https://www.marketwatch.com/story/nvidias-jensen-huang-is-battling-to-defend-his-stewardship-over-the-ai-ecosystem-and-heres-how-exposed-the-s-p-500-really-is-d5330984?mod=mw_rss_topstories",
-    "https://www.marketwatch.com/story/we-lawyered-up-my-sister-emptied-my-parents-1-8-million-estate-heres-how-she-did-it-de404ef5?mod=mw_rss_topstories",
-    "https://news.google.com/rss/articles/CBMiwgFBVV95cUxQUkFBS3pJNkpjY3ZvNnR1eE4wbncyOFp0cV85bnVhdWdaNlJkclMtUzJMSkstdjZkOXM3cFcwQURsMjFLUUhzdDVoWUpOVEZzR3FIVUx2U1NNTVl0WG9VVV9VQnRMVGZuMkl6Z1h6cVdLWFJ5bjUyUFd5NURSWkRnRElOWE1qOUpQVkRQdm9PcFJjeW4xWjc3NE1qSnYwV2VlQ2ZZRlNQRE9iWk5HaUJVR3JTV29XQzN0QXg2WUJjVWVqZw?oc=5",
-    "https://news.google.com/rss/articles/CBMilAFBVV95cUxQT2VoZTNJdjZiaVFwcms0b2pxOV9UY1piODRLUzdReUtVUGZRUXlibWpuRGNWRVY4eE5DaXIxS2VFZ2hOU0YyLXlFWC1yMjlQZ1RNTXVqb3ZIMkRBQTF6TWJHbzVYdm9FcVQ2ZDlXN0hSdGc3RU0yUVdTeTdQVzdDUS00amYwZmNCaWpFU0Q4Z0FtN3hM?oc=5",
-    "https://news.google.com/rss/articles/CBMiqwFBVV95cUxOMmI3T3k2QmFTdU0zRXl0dXRZUjhuYjNPdWRvYUw3RWRZZ2VEbEFsSDJCaDNWODNnYTlMeF9ia1FBdXlxUmd0eUUwS1ZwMFpBdGVpTEVTUXhfZjRvTzNoSGh6X3dzLW9wYnAzNDNyU0I4OWlpQmxVVktHMUJNbld3cS1mWWdGNmNfdkZTc0ZiSzFSbFBQUnJoc2FxMFNKQjhVRVBXNWJFRzNrRWc?oc=5",
-    "https://news.google.com/rss/articles/CBMizgFBVV95cUxQcVJKbE1QSW1IUXlyY3NQaGhCVkRVWl81NHJMd0pPeGxabG54SEZtcEpEd1FHTURVNHdRTWdXN0JXaDRjazRHZk9hb01GOFpmb0xBeUtrWnVNem5MdXhtMExha1d6a2tJbG1LSnAtQkV0a3E2a1FPanp0YmZfLTlYS2Rob0dzbHhQamxkbi1IdTZSYlZJUWpGcGRxYjFNYmpBMTl3Ui0wSnJjeEpzdm43QkZWRHh4S3VvQmJWSTg5TkFnbFA0LU9GQmNFWUs5Zw?oc=5",
-    "https://news.google.com/rss/articles/CBMia0FVX3lxTFBYWkhLNmFWZHp1Q2ExVWNMWnEtaWVvQng0eVcybTFoNHBxaDlLZ2N0bzhrZXVQS1FIYTNVclVrMFhJSTJCYWxWMDgtX1Vpc01MTVhhVXkxV1h5MzZ6bGEtcG1HbnY4OHlDODJr0gFwQVVfeXFMTUcxWHhrVTYzZVd3Sk94Y3FITEZxU0NtdFg0eGxXZDF3a0F2SHRUM3luTnh5aDBocjhOMFMwTlhXa01ZWW9IbHpYX2dtM3I4ellPWEhvVmVNS2h1UFBydEJneXhZb3M4enBCU3l0X2lvUg?oc=5",
-    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxNU0dhaDlCaVlLYnBnYkNWYU80LU1yZ0EzMkU0MWR1bG1xZlNZMzVQZVZVUWJUNXRFTU1ZbjVIY2ZfbVppUjBZeGUxZmt5bGh1WTR5OGcyYzFqUWdYVGd0ZDlnc3pLaHNwRURnQW1zM2F6QW4zOFFNbV9TUmktdnU0VVFWSmpuMEpm?oc=5",
-    "https://news.google.com/rss/articles/CBMilAFBVV95cUxQSmZCRGE1eTJjdnRGVWJsWTRCeG8xUklvN0V0VXVqN1VwLUJicEVUU1VnQ2w1bEhWdUgtY2daZUlhUWpxT2hGbW1HM1BVTGZKbFNwX0Z0c1NRZkhmOGdHOVhyX3dHeDRvc0dOWmtKNkNDei1OTFYybTkxaXNDeHVFeWZWUGFiaXl0R1o1YVc4UFl6aF9E?oc=5",
-    "https://www.cnbc.com/2026/12/03/aca-obamacare-subsidy-cliff-2026-premium-tax-credits.html",
-    "https://www.marketwatch.com/story/stocks-are-caught-in-a-fed-put-trap-why-the-s-p-500s-rally-may-stall-at-7-500-733e3a3a?mod=mw_rss_topstories",
-    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQN19KT0NaczJ3LWdsb2paV3dsMTA0cEtfc0d4SFNvc0ZDMjEtXzZPNVdpbkN5T21PYUk3eVpBWVVfaVhOTk1WTzRKRlpqaEZxUEktcTdSeXg5QUItd01sSVNQUGxmOUkwUGI0NDl1VVdKRXhtaDhJVURWekV2M2RhZmxxaGc5THFK?oc=5",
-    "https://news.google.com/rss/articles/CBMihgFBVV95cUxORk1VZWxXbXdQeFBpY0xRbldMMU9HTW9ZdTJzbk0xX0xvYUp4a1lPNHU2RDZBTmlEdjB0eWZoSnVDcE1MRndGRUlUd0trWnpzaE40QkxxcVgtMFNraUJuQmxaaXJlYnRBcENhcjNBaGFWbHY4UTYwOEQwblBCRmE1ZHlaZ3J4dw?oc=5",
-    "https://news.google.com/rss/articles/CBMixgFBVV95cUxNTzhBOUdfbTNUTWdNWW9hanpQRXZrVjk5TEh4LTdaSXRmMTRjRWY0MFpDUkhWV0JhQnhlS2tPdHFOMzVPajNQSEU5QTJ3SWhmbkIzc3h3eF9IUFpLcnlSLXVCenh5YmlrWEQ4TmNiUGoyNndob3NMbEpsVFBqSVQyRTBWdkNGbFV1MXpZTU5UM3FjRlhzdkx6b1JobFZ4WV8xcm1EX1VseUpKNm90TUVZc0dzNklBRnRYYmJPQ0Y3dTlLamd1aFE?oc=5",
     "https://www.cnbc.com/2026/12/01/warren-buffett-dies-at-age-96.html",
+    "https://news.google.com/rss/articles/CBMia0FVX3lxTFBYWkhLNmFWZHp1Q2ExVWNMWnEtaWVvQng0eVcybTFoNHBxaDlLZ2N0bzhrZXVQS1FIYTNVclVrMFhJSTJCYWxWMDgtX1Vpc01MTVhhVXkxV1h5MzZ6bGEtcG1HbnY4OHlDODJr0gFwQVVfeXFMTUcxWHhrVTYzZVd3Sk94Y3FITEZxU0NtdFg0eGxXZDF3a0F2SHRUM3luTnh5aDBocjhOMFMwTlhXa01ZWW9IbHpYX2dtM3I4ellPWEhvVmVNS2h1UFBydEJneXhZb3M4enBCU3l0X2lvUg?oc=5",
+    "https://news.google.com/rss/articles/CBMilAFBVV95cUxPWWNya1Q2QnhYYTBSbXZDYzgwQzA4YktTaktBSEQ2WEhsUEFMRGs0ZGcxRWhudzVvZ0NBeE1Pa1hhMnNlMzBUXzdVQUJFRXBab1E5TU1XSHVmVDdPRFFtSFdOUzhBaXotQ2lEVUJKZ1E1Mm04WkF0bnR1SC1WMURkZ3RVT0U2Q2NmYURIVjJSQU50Tm9Z?oc=5",
+    "https://www.cnbc.com/2026/12/01/okta-okta-earnings-q3-2027-.html",
+    "https://news.google.com/rss/articles/CBMilAFBVV95cUxQSmZCRGE1eTJjdnRGVWJsWTRCeG8xUklvN0V0VXVqN1VwLUJicEVUU1VnQ2w1bEhWdUgtY2daZUlhUWpxT2hGbW1HM1BVTGZKbFNwX0Z0c1NRZkhmOGdHOVhyX3dHeDRvc0dOWmtKNkNDei1OTFYybTkxaXNDeHVFeWZWUGFiaXl0R1o1YVc4UFl6aF9E?oc=5",
+    "https://news.google.com/rss/articles/CBMioAFBVV95cUxQdmVQbDJkUFRqSm1CYWlFcVlKLXZqSjZrNGRtTElVZnlaT215RDRJX0NMVUhfU1BwTTFBc1VNUHV2dGp5LWpuWE1aS3Z0NFBNOW1PY2s5TzZpSzNOQ1JzZFNlYThoLURieWtYZUhhdm9FLWRWcFNPdzBIZ3NaaHItaXN2VU13N3l6YzJ3SUM2aXJ6bFVwN2xrSFFrU3RtSWhC?oc=5",
+    "https://www.marketwatch.com/story/nvidias-jensen-huang-is-battling-to-defend-his-stewardship-over-the-ai-ecosystem-and-heres-how-exposed-the-s-p-500-really-is-d5330984?mod=mw_rss_topstories",
+    "https://news.google.com/rss/articles/CBMizgFBVV95cUxQcVJKbE1QSW1IUXlyY3NQaGhCVkRVWl81NHJMd0pPeGxabG54SEZtcEpEd1FHTURVNHdRTWdXN0JXaDRjazRHZk9hb01GOFpmb0xBeUtrWnVNem5MdXhtMExha1d6a2tJbG1LSnAtQkV0a3E2a1FPanp0YmZfLTlYS2Rob0dzbHhQamxkbi1IdTZSYlZJUWpGcGRxYjFNYmpBMTl3Ui0wSnJjeEpzdm43QkZWRHh4S3VvQmJWSTg5TkFnbFA0LU9GQmNFWUs5Zw?oc=5",
+    "https://www.marketwatch.com/story/we-lawyered-up-my-sister-emptied-my-parents-1-8-million-estate-heres-how-she-did-it-de404ef5?mod=mw_rss_topstories",
+    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPRTItQnc5U09TRWhUUUxiUTJEcV9BSHJTS3Q2d2h3ZEZ2VzZCbXJoNldMLUMzemljRmJDMVd6Vnpwblc1QVNKZjQxVVNJUU10di1Zd2YtV1oxWGhkNUlORnItTms5WGZ3RlNMZ2tpTzhTQUNrWEpvaUdFeWExeTRFMmpEMW1XdVZY?oc=5",
+    "https://news.google.com/rss/articles/CBMisAFBVV95cUxObU1kaHg1YVRXOFdoRHF6YjBMbWtnUFdKaTRTdE5iZmVYMXBra0E4elJIYXJxdENBNHVUV0FON3FqbGotUEsyTzhFQmNDd0dOY3BlOGtBZlhZR0V5OXFFTmlORkl3WGtQTkpSUXBUc1QyeXFxdW5rNW54N2lHUHN0b0dtV1pYOF9rdWxOdGpHNTQ0UmQzbENrZDhHcl9MTjNhSHdtQ2ZyOE5yYmxHdFM0LQ?oc=5",
+    "https://news.google.com/rss/articles/CBMixgFBVV95cUxNTzhBOUdfbTNUTWdNWW9hanpQRXZrVjk5TEh4LTdaSXRmMTRjRWY0MFpDUkhWV0JhQnhlS2tPdHFOMzVPajNQSEU5QTJ3SWhmbkIzc3h3eF9IUFpLcnlSLXVCenh5YmlrWEQ4TmNiUGoyNndob3NMbEpsVFBqSVQyRTBWdkNGbFV1MXpZTU5UM3FjRlhzdkx6b1JobFZ4WV8xcm1EX1VseUpKNm90TUVZc0dzNklBRnRYYmJPQ0Y3dTlLamd1aFE?oc=5",
+    "https://www.cnbc.com/2026/12/03/aca-obamacare-subsidy-cliff-2026-premium-tax-credits.html",
+    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxNU0dhaDlCaVlLYnBnYkNWYU80LU1yZ0EzMkU0MWR1bG1xZlNZMzVQZVZVUWJUNXRFTU1ZbjVIY2ZfbVppUjBZeGUxZmt5bGh1WTR5OGcyYzFqUWdYVGd0ZDlnc3pLaHNwRURnQW1zM2F6QW4zOFFNbV9TUmktdnU0VVFWSmpuMEpm?oc=5",
     "https://news.google.com/rss/articles/CBMic0FVX3lxTE9vR3ViRE1CaDF3WFdCY3YtbnJ1MXB1aGNXckIwUU43UnVqVENKYmxEMzlQN2FRTzE3ZzMtYXdTb0gzZjkwc0FHWGZQRHh1VDdmRmU2bzJ4QnNYeF96Wlk4UEwxMnNhbUw1ZWlBSE5ZNUZEUFU?oc=5",
-    "https://news.google.com/rss/articles/CBMif0FVX3lxTFB4Ny0tX3hUNjlWcFNKMS1lbFRKc25BbDVJSjBJS0FiNS1ESGV3azhuM1didlhzbUkzR2p0LTZUenNaNEltVlRHTVI3MlJoUTRJb3k5SWdMc0tTcmZpeVRzY0VCa0RrZlBobF9EcVVLX0ZxeGxvU3BYcHVDN19JRGM?oc=5"
+    "https://news.google.com/rss/articles/CBMilwFBVV95cUxPTEhkM1E1VFF6RFlWSEtxaFdhX0s2NHNodVF3MG4yM0hDWldPYVF4aVAtckR2MjNLcmw2Zm5jRm4teFpSbWlfZVF3ZHNaQ3o0UjAyYk9XamxiMGlhcGN6R1hQYVBVRjFaRV9CODktUG8yd2NZUEhBMVF1amxwNE9qNzBCbGhsZzIxSVphd2pkODhkZUgxNnNz?oc=5",
+    "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQN19KT0NaczJ3LWdsb2paV3dsMTA0cEtfc0d4SFNvc0ZDMjEtXzZPNVdpbkN5T21PYUk3eVpBWVVfaVhOTk1WTzRKRlpqaEZxUEktcTdSeXg5QUItd01sSVNQUGxmOUkwUGI0NDl1VVdKRXhtaDhJVURWekV2M2RhZmxxaGc5THFK?oc=5",
+    "https://news.google.com/rss/articles/CBMif0FVX3lxTFB4Ny0tX3hUNjlWcFNKMS1lbFRKc25BbDVJSjBJS0FiNS1ESGV3azhuM1didlhzbUkzR2p0LTZUenNaNEltVlRHTVI3MlJoUTRJb3k5SWdMc0tTcmZpeVRzY0VCa0RrZlBobF9EcVVLX0ZxeGxvU3BYcHVDN19JRGM?oc=5",
+    "https://news.google.com/rss/articles/CBMiqwFBVV95cUxOMmI3T3k2QmFTdU0zRXl0dXRZUjhuYjNPdWRvYUw3RWRZZ2VEbEFsSDJCaDNWODNnYTlMeF9ia1FBdXlxUmd0eUUwS1ZwMFpBdGVpTEVTUXhfZjRvTzNoSGh6X3dzLW9wYnAzNDNyU0I4OWlpQmxVVktHMUJNbld3cS1mWWdGNmNfdkZTc0ZiSzFSbFBQUnJoc2FxMFNKQjhVRVBXNWJFRzNrRWc?oc=5",
+    "https://news.google.com/rss/articles/CBMilAFBVV95cUxQT2VoZTNJdjZiaVFwcms0b2pxOV9UY1piODRLUzdReUtVUGZRUXlibWpuRGNWRVY4eE5DaXIxS2VFZ2hOU0YyLXlFWC1yMjlQZ1RNTXVqb3ZIMkRBQTF6TWJHbzVYdm9FcVQ2ZDlXN0hSdGc3RU0yUVdTeTdQVzdDUS00amYwZmNCaWpFU0Q4Z0FtN3hM?oc=5",
+    "https://news.google.com/rss/articles/CBMipgFBVV95cUxQWS1fS25QR0N6NldWZnJMYW1mNXJ4XzlDVzlsM3B2b19YcG5HVmxLbFhnVEVVdERIaFFxRFZxYXJSbjh5MjhDT1lnV2VmWFlKZ3dsaEgyc29aN29MS25ISDd0a0UzOWw4SFFfTUxwME9NY2dGUXJ6aHJuZkotdDVVc19PNW1CaE1hWUttNm9jeGhlR0RKVmItMnpJN0hfRVFIeFd5YmtR?oc=5",
+    "https://news.google.com/rss/articles/CBMiuwFBVV95cUxNS29PcmtMZmlJbVB6aG0wc3c4Nzh4MGxiRlRSdmFyLUlHZ3FXRS1uWW9KZmthdkRaUEFOVURlekRGdDgzbFYtTUxfSnZFcUxjQ0pLLWNodm12bXlfWTFPNWJWZFhuQzFBNVlVZVZKOWx3MG1QcGdlRkthNGlYSlhfcThaQ0RFeS1JZjM2anVuZk1weGR4S012WW9xVHhIMFRjUUEzeWVDZ3RubXllVUpHU0Voc09ya0RLX2VJ?oc=5"
   ]
 }
