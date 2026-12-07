@@ -2284,6 +2284,9 @@ def install(g):
     g["render"] = render_d
 
     
+    
+    g["render"] = render_d
+
     prev_upload = g["upload_youtube"]
 
     def upload_d(video, story, lang, credits, privacy, thumb=None):
