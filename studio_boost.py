@@ -1661,7 +1661,8 @@ class _Fx:
             word = rnd.choice([w for w in POP[e] if w != last_word] or POP[e])
             last_word = word
             self.pops[i] = (word, rnd.uniform(-9, 9))
-        self._stick, self._vmask, self.warned = {}, None, False
+                self._stick, self._vmask, self.warned = {}, None, False
+        self.cover = None
 
     def _scene(self, t):
         return max(0, min(self.n - 1, bisect.bisect_right(self.starts, t) - 1))
@@ -1677,7 +1678,9 @@ class _Fx:
         f[..., 2] += 60 * s * self._vmask[..., 0]
         return np.clip(f, 0, 255).astype(np.uint8)
 
-    def process(self, fr, i):
+        def process(self, fr, i):
+        if self.cover is not None and i < 4:
+            return self.cover.copy()
         t = i / FPS
         si = self._scene(t)
         age = max(0.0, t - self.starts[si])
@@ -2265,7 +2268,14 @@ def install(g):
     prev_render = g["render"]
 
     def render_d(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_wav):
-        fx = _Fx(story, bounds, total, seed, dcfg)
+                fx = _Fx(story, bounds, total, seed, dcfg)
+        if dcfg.get("thumbnail", True):
+            try:
+                make_thumbnail(story, bgs, thumb, seed)
+                tf = cv2.imread(str(thumb))
+                fx.cover = cv2.resize(tf, (W, H), interpolation=cv2.INTER_AREA) if tf is not None else None
+            except Exception as e:  # noqa: BLE001
+                log(f"  (drama) cover frame skipped: {str(e)[:100]}")
         orig_sf = globals()["start_ffmpeg"]
         globals()["start_ffmpeg"] = lambda *a, **k: _Proc(orig_sf(*a, **k), fx)
         try:
@@ -2289,6 +2299,7 @@ def install(g):
     prev_upload = g["upload_youtube"]
 
        def upload_d(video, story, lang, credits, privacy, thumb=None):
+                log("  upload_d v3 running, tags: " + str(story.get("tags")))
         story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
         try:
             vid = prev_upload(video, story, lang, credits, privacy, thumb)
