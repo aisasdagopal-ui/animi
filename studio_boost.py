@@ -2283,11 +2283,15 @@ def install(g):
 
     g["render"] = render_d
 
+    
     prev_upload = g["upload_youtube"]
 
-        def upload_d(video, story, lang, credits, privacy, thumb=None):
-        story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
+    def upload_d(video, story, lang, credits, privacy, thumb=None):
+        story["tags"] = clean_tags(story.get("tags") or []) or [
+            "money tips", "personal finance", "Shorts"
+        ]
         log("  tags for upload: " + str(story["tags"]))
+
         try:
             vid = prev_upload(video, story, lang, credits, privacy, thumb)
         except Exception as e:
@@ -2296,9 +2300,16 @@ def install(g):
             log("  YouTube rejected the tags, retrying with safe tags")
             story["tags"] = ["money tips", "personal finance", "Shorts"]
             vid = prev_upload(video, story, lang, credits, privacy, thumb)
+
         if dcfg.get("captions_srt", True) and story.get("srt"):
             try:
                 _upload_captions(vid, story, lang)
-            except Exception as e:  # noqa: BLE001
-                log(f"  captions not uploaded (the .srt file is saved next to the video): {str(e)[:140]}")
+            except Exception as e:
+                log(
+                    f"  captions not uploaded "
+                    f"(the .srt file is saved next to the video): {str(e)[:140]}"
+                )
+
         return vid
+
+    g["upload_youtube"] = upload_d
