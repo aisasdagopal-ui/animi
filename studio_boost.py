@@ -32,7 +32,9 @@ from string import Template
 import cv2
 import numpy as np
 import requests
-from PIL import Image, ImageDraw
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
 
 # ---------------------------------------------------------------------------
 # 1. CAMERA
@@ -663,8 +665,11 @@ def _topic_photo(sc, seed, hashes):
 
 
 def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
-    global _ART_DEADLINE
+    global _ART_DEADLINE, _ILLUS_DEADLINE
     _ART_DEADLINE = time.time() + float(CFG.get("art_time_budget_s", 240))
+    _ILLUS_DEADLINE = time.time() + float(CFG.get("illustrated_time_budget_s", 480))
+    illus = bool(CFG.get("boost", {}).get("illustrated_mode", False))
+    ai_left = int(CFG.get("illustrated_max_images", 10))
     scenes = story["scenes"]
     rng = random.Random(seed)
     src_cfg = CFG["image_sources"]
@@ -677,6 +682,13 @@ def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
             a = find_asset(sc["keywords"])
             if a is not None:
                 img, src = cv2.imread(str(a)), "asset"
+            if img is None and illus and ai_left > 0:
+                got = _ai_illustration(sc, seed + i * 13, hashes)
+                if got:
+                    img, hh = got
+                    src, sc["_ai"] = "AI illustration", True
+                    hashes.append(hh)
+                    ai_left -= 1
             if img is None and src_cfg.get("art", False) and (art_all or kind == "nature"):
                 for _attempt in range(3):  # museum painting that no earlier scene already shows
                     got = pick_art(i, sc, used, seed, hashes)
@@ -745,6 +757,11 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
     speed = [make_speed_lines(seed + j) for j in range(3)] if bc.get("speed_lines", True) else []
     white = np.full((H, W, 3), 255, np.uint8)
     seal = make_seal(CFG.get("channel_name", "Money Plot Twist"), lang) if bc.get("seal", True) else None
+    banner = make_title_banner(story.get("banner") or "", seed) if bc.get("title_banner", True) else None
+    if banner is not None:
+        badge = None  # the big headline replaces the small tag
+    banner_dur = 3.6
+    rh_badge = make_badge(bc.get("rehook_text", "PLOT TWIST"), lang) if bc.get("rehook", True) else None
     fg_kinds = ["bamboo", "branch", "grass", "lanterns"]
     prev = (np.ones((H, W, 3), np.float32) * PAPER * 255).astype(np.uint8)
     total_frames = int(round(total * FPS))
@@ -763,33 +780,38 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
         f1 = total_frames if si == n_sc - 1 else int(round(bounds[si][1] * FPS))
         nf = max(1, f1 - f0)
         dur = nf / FPS
+        ill = bool(sc.get("_ai"))
         cap = make_caption(sc["caption"], lang)
         parts = Particles(sc["effect"], seed + si)
         field = reveal_field(rng, trans[(si + seed) % len(trans)])
         comp = sc.get("companion", "none")
         hero_x = {"left": 0.30, "center": 0.50, "right": 0.70}[sc["position"]]
         comp_x = (0.74 if hero_x < 0.5 else 0.26) if comp != "none" else None
-        props = layout_props(sc, hero_x, comp_x)
+        props = [] if ill else layout_props(sc, hero_x, comp_x)
         fg = make_foreground(fg_kinds[(si + seed) % len(fg_kinds)], seed + si * 17)
         fg_dir = 1 if si % 2 == 0 else -1
-        bg = cv2.GaussianBlur(bgs[si], (0, 0), 1.3)
-        birds = si % 2 == 0 and sc["effect"] in ("mist", "none", "petals", "leaves") and not sc.get("crowd")
-        crowd = Crowd(seed + si * 7) if sc.get("crowd") else None
-        danger = comp == "scammer" or sc["emotion"] in ("worried", "scared", "shocked", "angry")
-        rev_frames = max(2, min(int(rev_sec * FPS), nf // 2))
+        bg = bgs[si] if ill else cv2.GaussianBlur(bgs[si], (0, 0), 1.3)
+        birds = si % 2 == 0 and sc["effect"] in ("mist", "none", "petals", "leaves") and not sc.get("crowd") and not ill
+        crowd = Crowd(seed + si * 7) if (sc.get("crowd") and not ill) else None
+        danger = (comp == "scammer" or sc["emotion"] in ("worried", "scared", "shocked", "angry")) and not ill
+        rev_frames = 0 if si == 0 else max(2, min(int(rev_sec * FPS), nf // 2))  # scene 1 is visible from the very first frame
         last = prev
         lut = make_grade_lut(sc.get("music", "calm")) if bc.get("grade", True) else None
         dep = make_depth(camera_frame(bg, sc["camera"], 0.5, 0.0)) if par_amp > 0 else None
-        shake = SHAKE_BY_EMOTION.get(sc["emotion"], 0.0) + (6.0 if sc["camera"] == "punch_in" else 0.0)
-        flash = bc.get("flash", True) and (sc["emotion"] == "shocked" or any(x in (sc.get("sfx") or []) for x in ("gong", "taiko")))
-        lines_on = bool(speed) and sc["emotion"] in ("shocked", "scared", "angry")
+        rehook = bool(sc.get("rehook")) and rh_badge is not None
+        shake = SHAKE_BY_EMOTION.get(sc["emotion"], 0.0) + (6.0 if sc["camera"] == "punch_in" else 0.0) + (5.0 if rehook else 0.0)
+        flash = bc.get("flash", True) and (sc["emotion"] == "shocked" or any(x in (sc.get("sfx") or []) for x in ("gong", "taiko")) or rehook or si == 0)
+        lines_on = bool(speed) and (sc["emotion"] in ("shocked", "scared", "angry") or rehook)
         for k in range(nf):
             t = k / FPS
             u = k / max(1, nf - 1)
             cur = camera_frame(bg, sc["camera"], u, t, shake)
             if dep is not None:
                 cur = apply_parallax(cur, dep, bx, by, sc["camera"], u, par_amp, 0.25)
-            cur = cv2.add(cur, cv2.convertScaleAbs(rays, alpha=0.20 + 0.14 * np.sin(t * 0.55 + si)))
+            if ill:
+                cur = _talk_pulse(cur, int(mouth[min(f0 + k, total_frames - 1)]))
+            else:
+                cur = cv2.add(cur, cv2.convertScaleAbs(rays, alpha=0.20 + 0.14 * np.sin(t * 0.55 + si)))
             if danger:
                 cur = cv2.convertScaleAbs(cur, alpha=0.80, beta=-6)
             if lut is not None:
@@ -804,17 +826,19 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
             for (pn, px, py, ps, pd, pg) in props:
                 if pg:
                     draw_prop(cur, pn, px, py, ps, t, u, pd)
-            if comp != "none":
+            if comp != "none" and not ill:
                 ccol, cmsk, ccx, cfy, cch = companion_state(sc, k, nf, t, (f0 + k + 9) in blink_frames)
                 ground_shadow(cur, ccx, H * 0.915, cch * 0.5)
                 paste_sprite(cur, ccol, cmsk, ccx, cfy)
-            col, msk, hcx, hfy, hch, lift = character_state(sc, k, nf, t, int(mouth[gf]), (f0 + k) in blink_frames)
-            ground_shadow(cur, hcx, H * 0.93, hch * 0.55 * (1 - 0.5 * min(1.0, lift / (H * 0.06))))
-            paste_sprite(cur, col, msk, hcx, hfy)
+            if not ill:
+                col, msk, hcx, hfy, hch, lift = character_state(sc, k, nf, t, int(mouth[gf]), (f0 + k) in blink_frames)
+                ground_shadow(cur, hcx, H * 0.93, hch * 0.55 * (1 - 0.5 * min(1.0, lift / (H * 0.06))))
+                paste_sprite(cur, col, msk, hcx, hfy)
             for (pn, px, py, ps, pd, pg) in props:
                 if not pg:
                     draw_prop(cur, pn, px, py, ps, t, u, pd)
-            cur = apply_foreground(cur, fg, u, t, fg_dir)
+            if not ill:
+                cur = apply_foreground(cur, fg, u, t, fg_dir)
             parts.draw(cur, t)
             fr = cur.astype(np.float32)
             if k < rev_frames:  # ink transition over the previous scene
@@ -834,7 +858,7 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
                 if v > 0:
                     out_u8 = cv2.add(out_u8, (v, v, v, 0))
             if cap is not None:
-                a_in = smooth((t - 0.45) / 0.5)
+                a_in = smooth((t - ((banner_dur - 0.2) if (si == 0 and banner is not None) else (0.0 if si == 0 else 0.45))) / (0.4 if si == 0 else 0.5))
                 a_out = smooth((dur - t) / 0.4)
                 fa = min(a_in, a_out)
                 if fa > 0.01:
@@ -848,12 +872,25 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
                         ly = y + ch + 16
                         half = int(cw * 0.5 * grow)
                         cv2.line(out_u8, (W // 2 - half, ly), (W // 2 + half, ly), VERMILION, 4, cv2.LINE_AA)
+            if banner is not None and si == 0 and t < banner_dur:  # huge headline, fully visible from frame 0
+                ba = smooth((banner_dur - t) / 0.4)
+                pop = 1.0 + 0.10 * np.exp(-t * 8.0) * abs(np.cos(t * 12.0))
+                bw_, bh_ = int(banner["w"] * pop), int(banner["h"] * pop)
+                b_bgr = cv2.resize(banner["bgr"], (bw_, bh_), interpolation=cv2.INTER_LINEAR)
+                b_a = cv2.resize(banner["a"], (bw_, bh_), interpolation=cv2.INTER_LINEAR) * ba
+                blend_rgba(out_u8, b_bgr, b_a, (W - bw_) // 2, int(H * 0.06 - (bh_ - banner["h"]) / 2))
             if badge is not None and si == 0 and t < 3.8:
                 ba = smooth(t / 0.25) * smooth((3.8 - t) / 0.4)
                 bxx, byy = 36, int(H * 0.045)
                 roi = out_u8[byy:byy + badge["h"], bxx:bxx + badge["w"]].astype(np.float32)
                 al = badge["a"] * ba
                 out_u8[byy:byy + badge["h"], bxx:bxx + badge["w"]] = np.clip(roi * (1 - al) + badge["rgb"] * 255 * al, 0, 255).astype(np.uint8)
+            if rehook and t < 2.4:  # PLOT TWIST sticker for the re-hook
+                ra = smooth(t / 0.2) * smooth((2.4 - t) / 0.4)
+                rx, ry = 36, int(H * 0.045)
+                roi = out_u8[ry:ry + rh_badge["h"], rx:rx + rh_badge["w"]].astype(np.float32)
+                al = rh_badge["a"] * ra
+                out_u8[ry:ry + rh_badge["h"], rx:rx + rh_badge["w"]] = np.clip(roi * (1 - al) + rh_badge["rgb"] * 255 * al, 0, 255).astype(np.uint8)
             if seal is not None and si == n_sc - 1 and dur - t < 2.4:  # hanko seal stamped at the end
                 te = 2.4 - (dur - t)
                 p = smooth(te / 0.25)
@@ -868,7 +905,7 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
             final = cv2.multiply(out_u8, combos[written % 4], scale=1 / 255.0)
             if bc.get("progress_bar", True):
                 cv2.rectangle(final, (0, 0), (max(1, int(W * (written + 1) / total_frames)), 5), VERMILION, -1)
-            if not thumb_done and si == min(1, n_sc - 1) and k >= nf * 0.6:
+            if not thumb_done and si == 0 and k >= min(3, nf - 1):  # thumbnail = opening frame with the headline
                 cv2.imwrite(str(thumb), cv2.resize(final, (R["out_width"], R["out_height"]), interpolation=cv2.INTER_CUBIC), [cv2.IMWRITE_JPEG_QUALITY, 90])
                 thumb_done = True
             proc.stdin.write(final.tobytes())
@@ -1167,6 +1204,275 @@ def get_brief(state):
     }
 
 
+
+# ---------------------------------------------------------------------------
+# 9. EXPRESSIONS (serious, smirk, deadpan, excited, wink) + RE-HOOK + VOICE FALLBACK
+# ---------------------------------------------------------------------------
+NEW_EMOTIONS = ["serious", "smirk", "deadpan", "excited", "wink"]
+_BASE_EMO = {"serious": "determined", "smirk": "happy", "deadpan": "neutral", "excited": "happy", "wink": "happy"}
+_CUR = {"e": "neutral"}
+_ORIG = {}
+CAM_BY_EMOTION.update({"serious": ["zoom_in", "drift_left", "orbit_left"], "smirk": ["orbit_right", "drift_right", "pan_up"],
+                       "deadpan": ["punch_in", "zoom_in", "orbit_left"], "excited": ["crane_up", "punch_in", "pan_up"],
+                       "wink": ["orbit_right", "pan_up", "drift_right"]})
+
+
+def _brows_b(sp, hx, hy, emotion):
+    if emotion not in NEW_EMOTIONS:
+        return _ORIG["brows"](sp, hx, hy, emotion)
+    by = 164 + hy - 32
+    for side, cx in ((0, 140 + hx), (1, 200 + hx)):
+        if emotion == "serious":
+            pts = [(cx - 18, by - 1), (cx + 18, by + 5)] if side == 0 else [(cx - 18, by + 5), (cx + 18, by - 1)]
+        elif emotion == "smirk":
+            pts = [(cx - 18, by - 14), (cx, by - 20), (cx + 18, by - 12)] if side == 0 else [(cx - 18, by + 2), (cx + 18, by - 2)]
+        elif emotion == "deadpan":
+            pts = [(cx - 18, by + 2), (cx + 18, by + 2)]
+        elif emotion == "excited":
+            pts = [(cx - 18, by - 6), (cx, by - 20), (cx + 18, by - 6)]
+        else:  # wink: one brow up
+            pts = [(cx - 18, by + 4), (cx + 18, by + 2)] if side == 0 else [(cx - 18, by - 8), (cx, by - 16), (cx + 18, by - 8)]
+        sp.line(pts, HAIR, 4.0)
+
+
+def _mouth_b(sp, hx, hy, emotion, level):
+    if emotion not in NEW_EMOTIONS:
+        return _ORIG["mouth"](sp, hx, hy, emotion, level)
+    if level > 0:
+        return _ORIG["mouth"](sp, hx, hy, _BASE_EMO[emotion], level)
+    mx, my = 170 + hx, 216 + hy
+    if emotion == "serious":
+        sp.line([(mx - 14, my + 2), (mx + 14, my + 2)], INK, 3.6)
+    elif emotion == "smirk":
+        sp.line([(mx - 13, my + 3), (mx + 2, my + 3), (mx + 15, my - 5)], INK, 3.2)
+        sp.line([(mx + 15, my - 5), (mx + 19, my - 9)], INK, 2.4)
+    elif emotion == "deadpan":
+        sp.line([(mx - 10, my + 2), (mx + 10, my + 2)], INK, 3.0)
+    elif emotion == "excited":
+        sp.ellipse((mx, my + 3), (17, 12), MOUTH_IN, True, 2.6)
+        sp.ellipse((mx, my + 9), (9, 4), (120, 130, 228), False)
+    else:
+        sp.arc((mx, my - 8), (22, 14), 25, 155, INK, 3.4)
+
+
+def _eye_b(sp, cx, cy, state, look, side):
+    e = _CUR["e"]
+    if e in NEW_EMOTIONS and state == "open":
+        if e == "wink":
+            return _ORIG["eye"](sp, cx, cy, "closed" if side == 0 else "open", look, side)
+        if e == "excited":
+            return _ORIG["eye"](sp, cx, cy, "wide", look, side)
+        if e == "deadpan":  # half-closed, unimpressed eyelids
+            _ORIG["eye"](sp, cx, cy, "open", look, side)
+            sp.poly([(cx - 20, cy - 24), (cx + 20, cy - 24), (cx + 20, cy - 4), (cx - 20, cy - 4)], SKIN, False)
+            sp.line([(cx - 20, cy - 4), (cx + 20, cy - 4)], INK, 3.4)
+            return None
+    return _ORIG["eye"](sp, cx, cy, state, look, side)
+
+
+def _star(sp, x, y, r, col):
+    sp.line([(x - r, y), (x + r, y)], col, 3.0)
+    sp.line([(x, y - r), (x, y + r)], col, 3.0)
+    sp.line([(x - r * 0.6, y - r * 0.6), (x + r * 0.6, y + r * 0.6)], col, 2.0)
+    sp.line([(x - r * 0.6, y + r * 0.6), (x + r * 0.6, y - r * 0.6)], col, 2.0)
+
+
+def draw_person(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=False, point=False, sway=0.0, hx=0.0, hy=0.0, step=0.0, look=(0.0, 0.0), pose=None):
+    _CUR["e"] = emotion
+    sp = _ORIG["draw_person"](st, emotion, mouth, blink, arm_deg, coin, point, sway, hx, hy, step, look, pose)
+    if emotion == "serious":  # gloom lines on the cheeks
+        for dx in (0, 10, 20):
+            sp.line([(112 + dx + hx, 178 + hy), (112 + dx + hx, 204 + hy)], (110, 100, 130), 2.2)
+            sp.line([(228 - dx + hx, 178 + hy), (228 - dx + hx, 204 + hy)], (110, 100, 130), 2.2)
+    elif emotion == "deadpan":  # "..." and a tiny sweat drop
+        for k in range(3):
+            sp.ellipse((236 + hx + k * 16, 78 + hy), (4, 4), INK, False)
+        sp.poly([(120 + hx, 98 + hy), (113 + hx, 112 + hy), (127 + hx, 112 + hy)], (240, 222, 176), True, 1.6)
+    elif emotion == "smirk":  # "heh" marks
+        sp.line([(224 + hx, 194 + hy), (233 + hx, 188 + hy)], INK, 2.4)
+        sp.line([(226 + hx, 203 + hy), (237 + hx, 201 + hy)], INK, 2.4)
+    elif emotion == "excited":
+        for (x, y, r) in ((92, 84, 9), (246, 78, 11), (264, 150, 8), (78, 148, 8)):
+            _star(sp, x + hx, y + hy, r, GOLD)
+    elif emotion == "wink":
+        _star(sp, 110 + hx, 150 + hy, 9, GOLD)
+    return sp
+
+
+def reaction_b(emotion, t, pos_x):
+    if emotion == "excited":
+        return 0.0, H * 0.022 * abs(np.sin(t * 8)), 0.0, 1.5 * abs(np.sin(t * 10)), 1.0
+    return _ORIG["reaction"](emotion, t, pos_x)
+
+
+def emotion_look_b(emotion, t):
+    if emotion == "serious":
+        return (0.0, 0.0)
+    if emotion == "smirk":
+        return (0.8, 0.0)
+    if emotion == "deadpan":
+        return (float(np.sign(np.sin(t * 0.9))) * 0.9, 0.0)
+    return _ORIG["look"](emotion, t)
+
+
+def mark_rehook(story, bounds, cfg):
+    """Second hook at about 20 s: the scene starting nearest that time gets the PLOT TWIST sticker, a drum hit and a punch-in."""
+    scenes = story["scenes"]
+    if not cfg.get("rehook", True) or len(scenes) < 6:
+        return
+    target = float(cfg.get("rehook_second", 20))
+    cand = [i for i in range(2, len(scenes) - 1) if 11.0 <= bounds[i][0] <= 30.0]
+    if not cand:
+        return
+    i = min(cand, key=lambda k: abs(bounds[k][0] - target))
+    sc = scenes[i]
+    sc["rehook"] = True
+    if "taiko" not in (sc.get("sfx") or []):
+        sc["sfx"] = ((sc.get("sfx") or []) + ["taiko"])[-2:]
+    if scenes[i - 1].get("camera") != "punch_in":
+        sc["camera"] = "punch_in"
+    log(f"  re-hook set on scene {i + 1} (starts at {bounds[i][0]:.1f}s)")
+
+
+
+# ---------------------------------------------------------------------------
+# 10. TITLE BANNER + ILLUSTRATED MODE (cartoon-portrait look: big headline, expressive faces)
+# ---------------------------------------------------------------------------
+def _bold_font(size):
+    cands = [str(ROOT / "assets" / "fonts" / "banner.ttf"),
+             "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf",
+             "/usr/share/fonts/truetype/liberation2/LiberationSansNarrow-Bold.ttf",
+             "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf",
+             "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"]
+    for c in cands:
+        if Path(c).exists():
+            return ImageFont.truetype(c, size)
+    return ImageFont.load_default()
+
+
+BANNER_ACCENTS = [(255, 196, 40), (236, 54, 46), (255, 255, 255)]
+
+
+def make_title_banner(text, seed=0):
+    """Huge ALL-CAPS headline (max 2 lines, outlined, shadowed, one accent-coloured line). Returns {'bgr','a','w','h'}."""
+    text = re.sub(r"[^\w\s$%!?'.,&-]", "", (text or "").upper()).strip()
+    words = text.split()
+    if not words:
+        return None
+    lines = [text]
+    if len(words) >= 2 and (len(words) >= 3 or len(text) > 12):  # best balanced 2-line split
+        best = min(range(1, len(words)), key=lambda k: max(len(" ".join(words[:k])), len(" ".join(words[k:]))))
+        lines = [" ".join(words[:best]), " ".join(words[best:])]
+    probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    max_w, max_h = int(W * 0.94), int(H * 0.25)
+    size = int(W * 0.46)
+    while size > 30:
+        f = _bold_font(size)
+        sw = max(3, int(size * 0.07))
+        widths = [probe.textlength(l, font=f) + 2 * sw for l in lines]
+        lh = int(size * 1.02)
+        if max(widths) <= max_w and lh * len(lines) + 2 * sw <= max_h:
+            break
+        size -= 4
+    f = _bold_font(size)
+    sw = max(3, int(size * 0.07))
+    lh = int(size * 1.02)
+    bw, bh = int(max_w), lh * len(lines) + 2 * sw + 10
+    img = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    accent = BANNER_ACCENTS[seed % 2]
+    for i, line in enumerate(lines):
+        col = (255, 255, 255) if (len(lines) > 1 and i == 0) else accent
+        tw = probe.textlength(line, font=f)
+        x, y = (bw - tw) / 2, sw + 4 + i * lh
+        d.text((x + 4, y + 6), line, font=f, fill=(0, 0, 0, 120), stroke_width=sw, stroke_fill=(0, 0, 0, 120))  # drop shadow
+        d.text((x, y), line, font=f, fill=col + (255,), stroke_width=sw, stroke_fill=(24, 18, 16, 255))
+    arr = np.asarray(img).astype(np.float32) / 255.0
+    return {"bgr": (arr[..., 2::-1] * 255).astype(np.uint8).copy(), "a": arr[..., 3].copy(), "w": bw, "h": bh}
+
+
+def _banner_text(d, story):
+    b = re.sub(r"\s+", " ", str(d.get("banner") or "")).strip()
+    if not b:
+        b = " ".join((story["scenes"][0].get("caption") or story.get("title", "")).split()[:4])
+    return b.upper()[:28]
+
+
+def _talk_pulse(cur, m):
+    """Illustrations 'speak': a tiny zoom pulse that follows the loudness of the voice."""
+    if m <= 0:
+        return cur
+    M = cv2.getRotationMatrix2D((W / 2, H * 0.42), 0, 1.0 + 0.005 * m)
+    return cv2.warpAffine(cur, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+EMO_WORDS = {
+    "shocked": "eyes wide open, jaw dropped in shock", "scared": "terrified, wide eyes, sweating", "angry": "furious, furrowed brows, clenched teeth",
+    "sad": "sad, teary eyes, drooping brows", "happy": "warm happy smile", "laughing": "laughing out loud, eyes squeezed shut",
+    "worried": "worried, raised inner brows, tight mouth", "surprised": "surprised, raised brows, small open mouth", "suspicious": "suspicious sideways glance, one brow raised",
+    "thinking": "thoughtful, hand on chin, looking up", "determined": "determined, steady gaze, firm jaw", "serious": "very serious, flat stare, no smile",
+    "smirk": "sly smirk, one brow raised", "deadpan": "deadpan, half-lidded unimpressed eyes", "excited": "wildly excited, huge open smile", "wink": "playful wink and grin",
+    "neutral": "calm neutral expression",
+}
+_ILLUS_DEADLINE = 0.0
+
+
+def _illus_prompt(sc):
+    style = CFG.get("illustration_style", "Modern editorial vector cartoon illustration, bold flat shapes, exaggerated expressive faces, warm cinematic lighting")
+    sheet = CFG.get("character_sheet", "")
+    emo = EMO_WORDS.get(sc.get("emotion", "neutral"), sc.get("emotion", ""))
+    return f"{style}. {sheet} {sc.get('image_prompt', '')} Facial expression: {emo}. Vertical 9:16 close-up portrait framing, no text, no letters, no watermark."
+
+
+def _pollinations(prompt, seed):
+    from urllib.parse import quote
+    url = ("https://image.pollinations.ai/prompt/" + quote(prompt[:1400], safe="") +
+           f"?width=864&height=1536&seed={int(seed) % 99999}&model=flux&nologo=true&private=true")
+    headers = dict(UA)
+    key = os.environ.get("POLLINATIONS_API_KEY")
+    if key:
+        headers["Authorization"] = "Bearer " + key
+    last = None
+    for attempt in range(2):
+        r = requests.get(url, headers=headers, timeout=150)
+        if r.status_code == 200 and "image" in r.headers.get("content-type", "") and len(r.content) > 5000:
+            return r.content
+        last = RuntimeError(f"{r.status_code} {r.text[:80]!r}")
+        if r.status_code in (401, 402, 403):
+            break
+        time.sleep(6)
+    raise last
+
+
+def _ai_illustration(sc, seed, hashes):
+    """One cartoon-portrait picture for the scene: Gemini image models if enabled, else Pollinations (free). None if both fail."""
+    if time.time() > _ILLUS_DEADLINE:
+        return None
+    data = None
+    if CFG.get("use_gemini_images"):
+        old = CFG.get("style_prompt", "")
+        CFG["style_prompt"] = CFG.get("illustration_style", old) + " " + CFG.get("character_sheet", "")
+        try:
+            data = fetch_ai(sc.get("image_prompt", "") + " Facial expression: " + EMO_WORDS.get(sc.get("emotion", "neutral"), ""))
+        except Exception as e:  # noqa: BLE001
+            log(f"  gemini illustration failed: {str(e)[:100]}")
+        finally:
+            CFG["style_prompt"] = old
+    if data is None and CFG["image_sources"].get("pollinations") and _PH_FAILS.get("pollinations", 0) < 3:
+        try:
+            data = _pollinations(_illus_prompt(sc), seed)
+        except Exception as e:  # noqa: BLE001
+            _PH_FAILS["pollinations"] = _PH_FAILS.get("pollinations", 0) + 1
+            log(f"  pollinations failed: {str(e)[:100]}")
+    if data is None:
+        return None
+    img = decode(data)
+    if img is None:
+        return None
+    dup, hh = b_is_dup(img, hashes)
+    return None if dup else (img, hh)
+
 # ---------------------------------------------------------------------------
 # 7. GEMINI PROMPT UPGRADE + INSTALL
 # ---------------------------------------------------------------------------
@@ -1185,11 +1491,41 @@ def upgrade_prompt(tpl):
                "zoom_out = reveal or relief; pan_up = hope or rising numbers; pan_down = loss or studying details; crane_up / crane_down = rising or sinking feeling; "
                "drift_left / drift_right = calm travelling shot or walking; orbit_left / orbit_right = suspicion, investigating, weighing two options. "
                "Never use the same camera in two scenes in a row. Open with punch_in or zoom_in and end with zoom_out or pan_up.")
+    t = _patch(t, "SCENES: split the story into $n_min to $n_max scenes",
+               "SCENES: split the story into 10 to 13 scenes (a new picture every 3 to 4 seconds keeps people watching)")
+    t = _patch(t, "1. HOOK, first 3 seconds: a shocking line or a question that opens a curiosity gap.",
+               "1. HOOK, first 3 seconds: a shocking line or a question that opens a curiosity gap, ending with an open loop that promises a payoff later "
+               "(for example: and the last step is the one almost nobody does).")
+    t = _patch(t, "3. SUSPENSE: build tension.",
+               "2b. RE-HOOK at about 20 seconds: the scene that begins after roughly 45 spoken words MUST open with a pattern interrupt that re-opens curiosity, "
+               "for example 'But here is where it gets weird.', 'Wait, it gets worse.' or a direct question that promises a reveal in the next few seconds. "
+               "3. SUSPENSE: build tension.")
+    t = _patch(t, "Style: short punchy spoken sentences,",
+               "Voice: write exactly how a friendly, witty 25-year-old would say it out loud to a friend: contractions, 'you', one idea per sentence, light humour, "
+               "no jargon or stiff words, and one or two comedy beats (a dry joke or playful exaggeration that never distorts a fact). Style: short punchy spoken sentences,")
+    t = _patch(t, "Acting: change $hero's emotion",
+               "Acting range: besides the basic emotions use serious (facts and warnings), deadpan or smirk (dry jokes and sarcasm), excited or laughing (fun moments and the twist), "
+               "wink (a sly aside to the viewer). Put at least one comedy beat (deadpan, smirk, laughing or wink) in the middle of the story. "
+               "Acting: change $hero's emotion")
     t = _patch(t, "- effect: one of $effs",
                "- effect: one of $effs (embers = rising danger or heat, ink_dust = quiet mystery, rain = sadness or panic, coins = money moments, petals or lanterns = hope)")
-    t = _patch(t, "No people, no text or letters.",
-               "No people, no text or letters. State the camera angle that matches the scene's camera (low angle, high angle, wide establishing shot, close-up on one object) "
-               "and keep the look classical sumi-e or ukiyo-e. Every scene must be a visibly different place, object and colour mood so no two pictures look alike.")
+    if CFG.get("boost", {}).get("illustrated_mode"):
+        sheet = CFG.get("character_sheet", "").replace("$", "")
+        t = _patch(t, "Keep a flat open ground area across the lower third where the characters will stand.",
+                   "Frame it as a bust or close-up portrait where the face fills the middle of the picture.")
+        t = _patch(t, "No people, no text or letters.",
+                   "Show ONE clearly drawn main person (bust or close-up) whose exaggerated facial expression matches the emotion of the scene, plus one or two story objects. "
+                   "Describe recurring people exactly like this every time: " + sheet + " Never put text or letters in the picture. "
+                   "Every scene must be a visibly different place, person pose and colour mood so no two pictures look alike.")
+    else:
+        t = _patch(t, "No people, no text or letters.",
+                   "No people, no text or letters. State the camera angle that matches the scene's camera (low angle, high angle, wide establishing shot, close-up on one object) "
+                   "and keep the look classical sumi-e or ukiyo-e. Every scene must be a visibly different place, object and colour mood so no two pictures look alike.")
+    t = _patch(t, 'Return ONLY valid JSON in this shape:\n{"title":"","description":"","tags":[]',
+               'Return ONLY valid JSON in this shape:\n{"title":"","banner":"","description":"","tags":[]')
+    t = _patch(t, "Also give: title (max 60 characters",
+               "Also give: banner (2 to 4 words, ALL CAPS, max 24 characters: a gut-punch headline for the huge on-screen title, in the style of DO NOT TRUST HER, THE IPO TRAP or FAKE TEXT ALERT; "
+               "no quotation marks), title (max 60 characters")
     t = _patch(t, "Make the 3 terms different and ordered from best match to safest.",
                "Make the 3 terms different and ordered from best match to safest: the first is the best classical motif, the second a broader related subject, "
                "the third a very common subject (mountain, river, boat, bamboo, moon, village) that museums always have, so a search never comes back empty.")
@@ -1214,6 +1550,7 @@ def install(g):
     def clean_story_b(d):
         story = orig_clean(d)
         assign_cameras(story["scenes"])
+        story["banner"] = _banner_text(d, story)
         return story
 
     orig_make, orig_fallback = g["make_story"], g["fallback_story"]
@@ -1233,6 +1570,51 @@ def install(g):
         return story
 
     g["make_story"], g["fallback_story"] = make_story_b, fallback_story_b
+
+    # expressions
+    _ORIG.update(brows=g["_brows"], mouth=g["_mouth"], eye=g["_eye"], draw_person=g["draw_person"], reaction=g["reaction"], look=g["emotion_look"])
+    g["_brows"], g["_mouth"], g["_eye"] = _brows_b, _mouth_b, _eye_b
+    g["draw_person"], g["reaction"], g["emotion_look"] = draw_person, reaction_b, emotion_look_b
+    g["EMOTIONS"].extend(e for e in NEW_EMOTIONS if e not in g["EMOTIONS"])
+    g["COMP_EMO"].update({"serious": "worried", "smirk": "happy", "deadpan": "neutral", "excited": "happy", "wink": "happy"})
+    if "DEMO_ACT" in g:  # --demo now shows the new expressions
+        g["DEMO_ACT"][:] = [("shocked", "cheek"), ("serious", "none"), ("suspicious", "open"), ("scared", "stop"),
+                            ("deadpan", "think"), ("smirk", "open"), ("excited", "cheer"), ("wink", "point")]
+
+    # re-hook tagging happens once the scene times are known (before the audio mix and the render)
+    orig_mix = g["make_mix"]
+
+    def make_mix_b(voice_wav, out_wav, seed, story=None, bounds=None):
+        if story is not None and bounds is not None:
+            try:
+                mark_rehook(story, bounds, CFG.get("boost", {}))
+            except Exception as e:  # noqa: BLE001
+                log(f"  re-hook skipped: {str(e)[:100]}")
+        return orig_mix(voice_wav, out_wav, seed, story, bounds)
+
+    # voice: try the configured voice, then the fallbacks, and only then the robotic offline voice
+    orig_voice = g["make_voice"]
+
+    def make_voice_b(story, lang, out_wav):
+        primary = CFG["voices"][lang]
+        order = [primary] + [v for v in (CFG.get("voice_candidates") or {}).get(lang, []) if v != primary]
+        allow = CFG.get("allow_offline_tts_fallback", False)
+        CFG["allow_offline_tts_fallback"] = False
+        try:
+            for v in order:
+                CFG["voices"][lang] = v
+                try:
+                    orig_voice(story, lang, out_wav)
+                    log(f"  voice used: {v}")
+                    return
+                except Exception as e:  # noqa: BLE001
+                    log(f"  voice {v} failed: {str(e)[:120]}")
+        finally:
+            CFG["voices"][lang] = primary
+            CFG["allow_offline_tts_fallback"] = allow
+        orig_voice(story, lang, out_wav)  # original behaviour, including the offline fallback
+
+    g["make_mix"], g["make_voice"] = make_mix_b, make_voice_b
     g["CAMERAS"][:] = CAMERAS_B
     g["EFFECTS"][:] = EFFECTS_B
     for name in EXPORTS:
