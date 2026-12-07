@@ -1660,8 +1660,8 @@ class _Fx:
                 continue
             word = rnd.choice([w for w in POP[e] if w != last_word] or POP[e])
             last_word = word
-            self.pops[i] = (word, rnd.uniform(-9, 9))
-                self._stick, self._vmask, self.warned = {}, None, False
+                        self.pops[i] = (word, rnd.uniform(-9, 9))
+        self._stick, self._vmask, self.warned = {}, None, False
         self.cover = None
 
     def _scene(self, t):
@@ -1678,7 +1678,7 @@ class _Fx:
         f[..., 2] += 60 * s * self._vmask[..., 0]
         return np.clip(f, 0, 255).astype(np.uint8)
 
-        def process(self, fr, i):
+            def process(self, fr, i):
         if self.cover is not None and i < 4:
             return self.cover.copy()
         t = i / FPS
@@ -2268,7 +2268,7 @@ def install(g):
     prev_render = g["render"]
 
     def render_d(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_wav):
-                fx = _Fx(story, bounds, total, seed, dcfg)
+                        fx = _Fx(story, bounds, total, seed, dcfg)
         if dcfg.get("thumbnail", True):
             try:
                 make_thumbnail(story, bgs, thumb, seed)
