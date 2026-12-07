@@ -3529,12 +3529,71 @@ def upload_youtube(video: Path, story: dict, lang: str, credits: list[str], priv
         if status:
             log(f"  upload {int(status.progress() * 100)}%")
     log(f"  uploaded: https://youtu.be/{resp['id']}  (privacy: {privacy})")
-    if thumb is not None and thumb.exists():
+    
+    if thumb is not None:
         try:
-            yt.thumbnails().set(videoId=resp["id"], media_body=MediaFileUpload(str(thumb), mimetype="image/jpeg")).execute()
-        except Exception as e:  # noqa: BLE001
-            log(f"  thumbnail not set (fine for Shorts): {str(e)[:100]}")
-    return resp["id"]
+            import time
+
+            thumb_path = Path(thumb)
+            video_id = resp["id"]
+
+            if not thumb_path.is_file():
+                log(f"  thumbnail file missing: {thumb_path}")
+            else:
+                log("  waiting for YouTube video processing...")
+
+                processing_status = None
+
+                for attempt in range(60):
+                    check = yt.videos().list(
+                        part="processingDetails",
+                        id=video_id
+                    ).execute()
+
+                    items = check.get("items", [])
+
+                    if not items:
+                        raise RuntimeError("Uploaded video not found")
+
+                    processing_status = items[0].get(
+                        "processingDetails", {}
+                    ).get("processingStatus")
+
+                    log(f"  video processing: {processing_status}")
+
+                    if processing_status == "succeeded":
+                        break
+
+                    if processing_status in ("failed", "terminated"):
+                        raise RuntimeError(
+                            f"Video processing ended: {processing_status}"
+                        )
+
+                    time.sleep(10)
+
+                if processing_status != "succeeded":
+                    log("  thumbnail skipped: processing timeout")
+                else:
+                    mime_type = (
+                        "image/png"
+                        if thumb_path.suffix.lower() == ".png"
+                        else "image/jpeg"
+                    )
+
+                    result = yt.thumbnails().set(
+                        videoId=video_id,
+                        media_body=MediaFileUpload(
+                            str(thumb_path),
+                            mimetype=mime_type
+                        )
+                    ).execute()
+
+                    log("  SUCCESS: YouTube thumbnail uploaded!")
+                    log(f"  thumbnail response: {result}")
+
+        except Exception as e:
+            log(f"  THUMBNAIL ERROR: {str(e)[:300]}")
+
 
 
 # ----------------------------------------------------------------------------
