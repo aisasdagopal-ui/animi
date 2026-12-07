@@ -333,8 +333,8 @@
       ]
     }
   ],
-  "target_seconds": 52,
-  "max_seconds": 58,
+  "target_seconds": 44,
+  "max_seconds": 55,
   "words_per_second": {
     "en": 2.4,
     "hi": 2.2
@@ -391,11 +391,11 @@
     "fallback_voice_peak": 0.86
   },
   "voices": {
-    "en": "Charon",
+    "en": "Achird",
     "hi": "Kore"
   },
   "tts_style": {
-    "en": "Read this like a gripping true-story podcast host: tense and intriguing, a little quieter and slower during the suspense, then clear and confident at the takeaway. Keep the voice forward and easy to understand. Leave a short pause between paragraphs:",
+    "en": "Speak as a friendly, warm, confident young man of about 25 telling a fascinating story to a close friend. Natural, smooth and crystal clear, a slightly smiling voice, relaxed conversational pace with natural breaths and gentle pitch variation. Playful on the funny lines, serious and a little lower on warnings, excited at the twist. Never robotic and never an announcer. Leave a short pause between paragraphs:",
     "hi": "Read this in Hindi like a gripping true-story podcast host: tense and intriguing, with clear pauses between paragraphs:"
   },
   "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American finance-related setting, relevant financial objects, no people. Layered depth: detailed foreground and middle ground, hazy financial-district or home-office background, flat open ground area across the lower third.",
@@ -409,7 +409,8 @@
     "commons": true,
     "met": false,
     "aic": false,
-    "cleveland": false
+    "cleveland": false,
+    "pollinations": true
   },
   "boost": {
     "art_for_all_scenes": true,
@@ -430,7 +431,12 @@
       "wipe_rl",
       "diag",
       "wipe_down"
-    ]
+    ],
+    "rehook": true,
+    "rehook_second": 20,
+    "rehook_text": "PLOT TWIST",
+    "title_banner": true,
+    "illustrated_mode": true
   },
   "music": {
     "enabled": true,
@@ -629,5 +635,17 @@
   "use_gemini_images": false,
   "art_time_budget_s": 240,
   "discover_additional_models": false,
-  "retry_jitter_seconds": 2
+  "retry_jitter_seconds": 2,
+  "voice_candidates": {
+    "en": [
+      "Puck",
+      "Iapetus",
+      "Zubenelgenubi",
+      "Charon"
+    ]
+  },
+  "illustrated_max_images": 10,
+  "illustrated_time_budget_s": 480,
+  "illustration_style": "Modern editorial vector cartoon illustration, bold flat shapes with subtle paper-grain texture, exaggerated expressive faces with big noses and small eyes, clean thick outlines, warm cinematic sunset gradient lighting, saturated colors, dramatic close-up portrait",
+  "character_sheet": "Main character Haru: a friendly 25-year-old man with messy black hair, big expressive eyes, warm skin tone, indigo hoodie and a small red scarf. Recurring people: Maya, a young woman with a long dark braid and a yellow jacket; Mr. Park, a middle-aged shopkeeper with a mustache and a flat cap; Grandma Rose, a kind elderly woman with white hair in a bun and round glasses; the banker, a man in glasses with a red tie; the scammer, a sly figure in a dark hood and sunglasses."
 }
