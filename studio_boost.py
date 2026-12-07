@@ -1985,7 +1985,8 @@ def dynamic_tags(story, max_chars=300):
             continue
         seen.add(key)
         out.append(t)
-                        used += len(t) + 1
+        out.append(t)
+        used += len(t) + 1
     return clean_tags(out)
 
 
@@ -2287,9 +2288,9 @@ def install(g):
 
     prev_upload = g["upload_youtube"]
 
-    def upload_d(video, story, lang, credits, privacy, thumb=None):
-                story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
-                try:
+       def upload_d(video, story, lang, credits, privacy, thumb=None):
+        story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
+        try:
             vid = prev_upload(video, story, lang, credits, privacy, thumb)
         except Exception as e:
             if "invalidTags" not in str(e):
