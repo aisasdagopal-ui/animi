@@ -1927,6 +1927,24 @@ def _guess_pillar(blob):
     return "personal_finance"
 
 
+def clean_tags(tags, max_total=400, max_tags=25):
+    """YouTube-safe tags: letters, digits, spaces and hyphens only, 3-30 chars, unique, short total."""
+    out, seen, used = [], set(), 0
+    for t in tags or []:
+        t = re.sub(r"[^A-Za-z0-9 \-]", " ", str(t))
+        t = re.sub(r"\s+", " ", t).strip(" -")
+        key = t.lower()
+        if len(t) < 3 or len(t) > 30 or key in seen:
+            continue
+        cost = len(t) + (2 if " " in t else 0) + 1
+        if used + cost > max_total or len(out) >= max_tags:
+            continue
+        seen.add(key)
+        out.append(t)
+        used += cost
+    return out
+
+
 def dynamic_tags(story, max_chars=300):
     scenes = story.get("scenes", [])
     head = " ".join([story.get("title", ""), story.get("banner", ""), (story.get("topic", "") or "").split(" :: ")[0]])
@@ -1967,8 +1985,8 @@ def dynamic_tags(story, max_chars=300):
             continue
         seen.add(key)
         out.append(t)
-        used += len(t) + 1
-    return out
+                        used += len(t) + 1
+    return clean_tags(out)
 
 
 # ---- subtitles as a file (NOT burned into the video) ----
@@ -2270,6 +2288,7 @@ def install(g):
     prev_upload = g["upload_youtube"]
 
     def upload_d(video, story, lang, credits, privacy, thumb=None):
+                story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
         vid = prev_upload(video, story, lang, credits, privacy, thumb)
         if dcfg.get("captions_srt", True) and story.get("srt"):
             try:
