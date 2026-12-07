@@ -2289,7 +2289,14 @@ def install(g):
 
     def upload_d(video, story, lang, credits, privacy, thumb=None):
                 story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
-        vid = prev_upload(video, story, lang, credits, privacy, thumb)
+                try:
+            vid = prev_upload(video, story, lang, credits, privacy, thumb)
+        except Exception as e:
+            if "invalidTags" not in str(e):
+                raise
+            log("  YouTube rejected the tags, retrying with safe tags")
+            story["tags"] = ["money tips", "personal finance", "Shorts"]
+            vid = prev_upload(video, story, lang, credits, privacy, thumb)
         if dcfg.get("captions_srt", True) and story.get("srt"):
             try:
                 _upload_captions(vid, story, lang)
