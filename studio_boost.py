@@ -2264,7 +2264,7 @@ def install(g):
 
         g["clean_story"] = clean_story_d
 
-    prev_render = g["render"]
+        prev_render = g["render"]
 
     def render_d(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_wav):
         fx = _Fx(story, bounds, total, seed, dcfg)
@@ -2297,8 +2297,8 @@ def install(g):
 
     prev_upload = g["upload_youtube"]
 
-                log("  upload_d v3 running, tags: " + str(story.get("tags")))
-                log("  upload_d v3 running, tags: " + str(story.get("tags")))
+    def upload_d(video, story, lang, credits, privacy, thumb=None):
+        log("  upload_d v3 running, tags: " + str(story.get("tags")))
         story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
         try:
             vid = prev_upload(video, story, lang, credits, privacy, thumb)
