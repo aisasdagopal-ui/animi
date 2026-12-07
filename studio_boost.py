@@ -1662,7 +1662,6 @@ class _Fx:
             last_word = word
             self.pops[i] = (word, rnd.uniform(-9, 9))
         self._stick, self._vmask, self.warned = {}, None, False
-        self.cover = None
 
     def _scene(self, t):
         return max(0, min(self.n - 1, bisect.bisect_right(self.starts, t) - 1))
@@ -1679,8 +1678,6 @@ class _Fx:
         return np.clip(f, 0, 255).astype(np.uint8)
 
     def process(self, fr, i):
-        if self.cover is not None and i < 4:
-            return self.cover.copy()
         t = i / FPS
         si = self._scene(t)
         age = max(0.0, t - self.starts[si])
@@ -1930,24 +1927,6 @@ def _guess_pillar(blob):
     return "personal_finance"
 
 
-def clean_tags(tags, max_total=400, max_tags=25):
-    """YouTube-safe tags: letters, digits, spaces and hyphens only, 3-30 chars, unique, short total."""
-    out, seen, used = [], set(), 0
-    for t in tags or []:
-        t = re.sub(r"[^A-Za-z0-9 \-]", " ", str(t))
-        t = re.sub(r"\s+", " ", t).strip(" -")
-        key = t.lower()
-        if len(t) < 3 or len(t) > 30 or key in seen:
-            continue
-        cost = len(t) + (2 if " " in t else 0) + 1
-        if used + cost > max_total or len(out) >= max_tags:
-            continue
-        seen.add(key)
-        out.append(t)
-        used += cost
-    return out
-
-
 def dynamic_tags(story, max_chars=300):
     scenes = story.get("scenes", [])
     head = " ".join([story.get("title", ""), story.get("banner", ""), (story.get("topic", "") or "").split(" :: ")[0]])
@@ -1989,7 +1968,7 @@ def dynamic_tags(story, max_chars=300):
         seen.add(key)
         out.append(t)
         used += len(t) + 1
-    return clean_tags(out)
+    return out
 
 
 # ---- subtitles as a file (NOT burned into the video) ----
@@ -2264,17 +2243,10 @@ def install(g):
 
         g["clean_story"] = clean_story_d
 
-        prev_render = g["render"]
+    prev_render = g["render"]
 
     def render_d(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_wav):
         fx = _Fx(story, bounds, total, seed, dcfg)
-        if dcfg.get("thumbnail", True):
-            try:
-                make_thumbnail(story, bgs, thumb, seed)
-                tf = cv2.imread(str(thumb))
-                fx.cover = cv2.resize(tf, (W, H), interpolation=cv2.INTER_AREA) if tf is not None else None
-            except Exception as e:  # noqa: BLE001
-                log(f"  (drama) cover frame skipped: {str(e)[:100]}")
         orig_sf = globals()["start_ffmpeg"]
         globals()["start_ffmpeg"] = lambda *a, **k: _Proc(orig_sf(*a, **k), fx)
         try:
@@ -2298,16 +2270,7 @@ def install(g):
     prev_upload = g["upload_youtube"]
 
     def upload_d(video, story, lang, credits, privacy, thumb=None):
-        log("  upload_d v3 running, tags: " + str(story.get("tags")))
-        story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
-        try:
-            vid = prev_upload(video, story, lang, credits, privacy, thumb)
-        except Exception as e:
-            if "invalidTags" not in str(e):
-                raise
-            log("  YouTube rejected the tags, retrying with safe tags")
-            story["tags"] = ["money tips", "personal finance", "Shorts"]
-            vid = prev_upload(video, story, lang, credits, privacy, thumb)
+        vid = prev_upload(video, story, lang, credits, privacy, thumb)
         if dcfg.get("captions_srt", True) and story.get("srt"):
             try:
                 _upload_captions(vid, story, lang)
