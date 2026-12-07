@@ -1,32 +1,32 @@
 # -*- coding: utf-8 -*-
 """
-studio_boost.py  -  upgrade pack for anime_studio.py  (Money Plot Twist)
+studio_boost.py  -  upgrade pack for anime_studio.py  (Money Plot Twist)   [ONE FILE, drama included]
 
-HOW IT PLUGS IN
-  Put this file next to anime_studio.py and add these two lines to anime_studio.py,
-  just ABOVE the final   if __name__ == "__main__":   line:
-
-      import studio_boost
-      studio_boost.install(globals())
+anime_studio.py already ends with:   import studio_boost ; studio_boost.install(globals())   -> nothing to change there.
 
 WHAT IT CHANGES
-  1. Props never overlap: collision-aware layout with a guaranteed gap (clock, calendar, ...).
-  2. Pictures: a different image for every scene (perceptual-hash de-duplication), museum art
-     for ALL scenes (motif translation finance -> classical East Asian art), then topic photos
-     from Pexels / Pixabay / Unsplash / Openverse / Commons turned into ink paintings,
-     then a drawn fallback.  Pexels is now optional: Openverse + Commons need no key.
-  3. Camera: 13 director-style moves (punch-in, dutch tilt, orbit, crane ...), picked to match the
-     emotion, never repeated twice in a row, tracking shots for walking scenes, shake on shocks.
-  4. Animation: 2.5D depth parallax, 7 ink transitions, mood colour grading, impact flash,
-     manga speed lines, embers / ink-dust particles, caption slide-up, progress bar, hanko seal.
-  5. Gemini prompt: camera-direction guide, camera angle in image prompts, safer art_queries.
+  1. Props never overlap: collision-aware layout with a guaranteed gap.
+  2. Pictures: different image per scene, museum art, topic photos as ink paintings, drawn fallback.
+     NO FACES: any picture that shows a human face is rejected; AI portraits are switched off.
+  3. Camera: 13 director-style moves, emotion-matched, never repeated twice in a row.
+  4. Animation: parallax, ink transitions, mood grading, impact flash, speed lines, particles, hanko seal.
+  5. DRAMA: 5 extra expressions (crying, panic, evil, gasp, proud), comic pop words, red tension pulse,
+     heartbeat zoom, shock punch-in, whip blur on scene changes, stronger Gemini drama/acting rules.
+  6. THUMBNAIL: Haru big with a white sticker outline, sunburst rays, stylish tilted gradient headline,
+     round badge, speech bubble (and the scammer when the story has one).
+  7. TAGS: content-based tags for every video (+ per-video hashtags). 
+  8. SUBTITLES: NOT burned into the video. An .srt file is saved next to the mp4 and uploaded to YouTube as captions.
 """
 from __future__ import annotations
 
+import bisect
+import math
 import os
 import random
 import re
 import time
+from collections import Counter
+from datetime import datetime
 from string import Template
 
 import cv2
@@ -34,7 +34,7 @@ import numpy as np
 import requests
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # ---------------------------------------------------------------------------
 # 1. CAMERA
@@ -128,7 +128,6 @@ def assign_cameras(scenes):
 # ---------------------------------------------------------------------------
 # 2. PROP LAYOUT WITHOUT OVERLAP
 # ---------------------------------------------------------------------------
-# half-width, height above the anchor, depth below the anchor (local prop units, incl. animated parts)
 PROP_EXT = {
     "coin_jar": (82, 260, 4), "coin_stack": (42, 200, 4), "piggy_bank": (120, 200, 4), "tea_stall": (141, 272, 4),
     "shop": (170, 262, 4), "wallet": (64, 100, 4), "sapling": (72, 300, 4), "umbrella": (150, 260, 20),
@@ -224,10 +223,10 @@ def reveal_field(rng, style="bleed"):
         d = np.sqrt((Y - H * 0.55) ** 2 + (X - W * 0.5) ** 2)
         d /= d.max()
         return 0.80 * d + 0.20 * noise(H // 30 + 2, W // 30 + 2)
-    if style in ("wipe_lr", "wipe_rl"):  # horizontal brush strokes sweeping across
+    if style in ("wipe_lr", "wipe_rl"):
         f = X / W if style == "wipe_lr" else 1 - X / W
         return 0.74 * f + 0.26 * noise(H // 9 + 2, 4)
-    if style in ("wipe_up", "wipe_down"):  # vertical strokes
+    if style in ("wipe_up", "wipe_down"):
         f = 1 - Y / H if style == "wipe_up" else Y / H
         return 0.74 * f + 0.26 * noise(4, W // 9 + 2)
     f = (X / W + Y / H) / 2  # diag
@@ -905,7 +904,7 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
             final = cv2.multiply(out_u8, combos[written % 4], scale=1 / 255.0)
             if bc.get("progress_bar", True):
                 cv2.rectangle(final, (0, 0), (max(1, int(W * (written + 1) / total_frames)), 5), VERMILION, -1)
-            if not thumb_done and si == 0 and k >= min(3, nf - 1):  # thumbnail = opening frame with the headline
+            if not thumb_done and si == 0 and k >= min(3, nf - 1):  # temporary thumbnail (replaced by the designed one after the render)
                 cv2.imwrite(str(thumb), cv2.resize(final, (R["out_width"], R["out_height"]), interpolation=cv2.INTER_CUBIC), [cv2.IMWRITE_JPEG_QUALITY, 90])
                 thumb_done = True
             proc.stdin.write(final.tobytes())
@@ -1336,7 +1335,7 @@ def mark_rehook(story, bounds, cfg):
 
 
 # ---------------------------------------------------------------------------
-# 10. TITLE BANNER + ILLUSTRATED MODE (cartoon-portrait look: big headline, expressive faces)
+# 10. TITLE BANNER + ILLUSTRATED MODE (kept for compatibility; illustrated mode is OFF in studio.json)
 # ---------------------------------------------------------------------------
 def _bold_font(size):
     cands = [str(ROOT / "assets" / "fonts" / "banner.ttf"),
@@ -1446,7 +1445,7 @@ def _pollinations(prompt, seed):
 
 
 def _ai_illustration(sc, seed, hashes):
-    """One cartoon-portrait picture for the scene: Gemini image models if enabled, else Pollinations (free). None if both fail."""
+    """One cartoon-portrait picture for the scene (only used when illustrated_mode is on; it is OFF now)."""
     if time.time() > _ILLUS_DEADLINE:
         return None
     data = None
@@ -1473,6 +1472,559 @@ def _ai_illustration(sc, seed, hashes):
     dup, hh = b_is_dup(img, hashes)
     return None if dup else (img, hh)
 
+
+# ---------------------------------------------------------------------------
+# 11. DRAMA PACK: no faces, more acting, pop words, tension FX, thumbnail, tags, SRT captions
+# ---------------------------------------------------------------------------
+DRAMA = ["crying", "panic", "evil", "gasp", "proud"]
+D_BASE = {"crying": "sad", "panic": "scared", "evil": "suspicious", "gasp": "shocked", "proud": "happy"}
+_D = {"e": "neutral"}
+_P = {}
+_CASC = None
+
+
+def has_face(img):
+    """True if a human face is found (Haar cascades; tiny figures in paintings are allowed)."""
+    global _CASC
+    try:
+        if _CASC is None:
+            base = cv2.data.haarcascades
+            _CASC = [(cv2.CascadeClassifier(base + n), nb) for n, nb in (
+                ("haarcascade_frontalface_default.xml", 6),
+                ("haarcascade_frontalface_alt2.xml", 6),
+                ("haarcascade_profileface.xml", 8))]
+        h, w = img.shape[:2]
+        s = 640.0 / max(h, w)
+        small = cv2.resize(img, (int(w * s), int(h * s)), interpolation=cv2.INTER_AREA) if s < 1 else img
+        g = cv2.equalizeHist(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY))
+        ms = max(24, int(min(g.shape[:2]) * 0.07))
+        for c, nb in _CASC:
+            if c.empty():
+                continue
+            if len(c.detectMultiScale(g, 1.1, nb, minSize=(ms, ms))):
+                return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+def _brows_d(sp, hx, hy, emotion):
+    e = _D["e"]
+    if e not in DRAMA:
+        return _P["brows"](sp, hx, hy, emotion)
+    by = 164 + hy - 32
+    for side, cx in ((0, 140 + hx), (1, 200 + hx)):
+        if e == "crying":
+            pts = [(cx - 18, by + 6), (cx + 18, by - 8)] if side == 0 else [(cx - 18, by - 8), (cx + 18, by + 6)]
+        elif e == "panic":
+            pts = [(cx - 18, by - 2), (cx + 18, by - 18)] if side == 0 else [(cx - 18, by - 18), (cx + 18, by - 2)]
+        elif e == "evil":
+            pts = [(cx - 18, by - 6), (cx + 18, by + 8)] if side == 0 else [(cx - 18, by + 8), (cx + 18, by - 6)]
+        elif e == "gasp":
+            pts = [(cx - 18, by - 10), (cx, by - 18), (cx + 18, by - 10)]
+        else:  # proud
+            pts = [(cx - 18, by - 2), (cx, by - 9), (cx + 18, by - 2)]
+        sp.line(pts, HAIR, 4.0)
+
+
+def _mouth_d(sp, hx, hy, emotion, level):
+    e = _D["e"]
+    if e not in DRAMA:
+        return _P["mouth"](sp, hx, hy, emotion, level)
+    if level > 0:  # talking: base mouth so lip-sync still works
+        return _P["mouth"](sp, hx, hy, D_BASE[e], level)
+    mx, my = 170 + hx, 216 + hy
+    if e == "crying":
+        sp.ellipse((mx, my + 6), (15, 11), MOUTH_IN, True, 2.8)
+        sp.arc((mx, my + 2), (22, 10), 205, 335, INK, 3.2)
+    elif e == "panic":
+        sp.ellipse((mx, my + 5), (13, 18), MOUTH_IN, True, 2.8)
+    elif e == "evil":
+        sp.arc((mx, my - 6), (27, 16), 15, 165, INK, 3.6)
+        sp.poly([(mx - 12, my + 4), (mx - 6, my + 4), (mx - 9, my + 12)], (250, 245, 240), True, 1.4)
+        sp.poly([(mx + 6, my + 4), (mx + 12, my + 4), (mx + 9, my + 12)], (250, 245, 240), True, 1.4)
+    elif e == "gasp":
+        sp.ellipse((mx, my + 4), (10, 14), MOUTH_IN, True, 2.8)
+    else:  # proud
+        sp.arc((mx, my - 6), (18, 10), 30, 150, INK, 3.2)
+
+
+def _eye_d(sp, cx, cy, state, look, side):
+    e = _D["e"]
+    if e in DRAMA and state == "open":
+        if e == "crying":
+            return _P["eye"](sp, cx, cy, "closed", look, side)
+        if e in ("panic", "gasp"):
+            return _P["eye"](sp, cx, cy, "wide", look, side)
+        if e == "proud":
+            sp.arc((cx, cy + 4), (18, 10), 200, 340, INK, 3.6)
+            return None
+    return _P["eye"](sp, cx, cy, state, look, side)
+
+
+def _draw_person_d(st, emotion="neutral", mouth=0, blink=False, arm_deg=8.0, coin=False, point=False, sway=0.0,
+                   hx=0.0, hy=0.0, step=0.0, look=(0.0, 0.0), pose=None):
+    _D["e"] = emotion
+    sp = _P["draw_person"](st, D_BASE.get(emotion, emotion), mouth, blink, arm_deg, coin, point, sway, hx, hy, step, look, pose)
+    tear = (240, 222, 176)
+    if emotion == "crying":
+        for cx in (140 + hx, 200 + hx):
+            sp.line([(cx, 178 + hy), (cx - 5, 202 + hy), (cx, 228 + hy)], tear, 5.0)
+            sp.ellipse((cx, 236 + hy), (5, 7), tear, False)
+    elif emotion == "panic":
+        for (x, y) in ((236, 104), (104, 116)):
+            sp.poly([(x + hx, y + hy - 14), (x + hx - 8, y + hy + 4), (x + hx + 8, y + hy + 4)], tear, True, 1.6)
+        for (x0, y0, x1, y1) in ((84, 130, 66, 122), (84, 160, 64, 160), (256, 130, 274, 122), (256, 160, 276, 160)):
+            sp.line([(x0 + hx, y0 + hy), (x1 + hx, y1 + hy)], INK, 3.2)
+    elif emotion == "evil":
+        sp.line([(122 + hx, 188 + hy), (158 + hx, 192 + hy)], (90, 70, 110), 2.4)
+        sp.line([(182 + hx, 192 + hy), (218 + hx, 188 + hy)], (90, 70, 110), 2.4)
+    elif emotion == "gasp":
+        for (x0, y0, x1, y1) in ((170, 52, 170, 26), (128, 60, 108, 38), (212, 60, 232, 38)):
+            sp.line([(x0 + hx, y0 + hy), (x1 + hx, y1 + hy)], INK, 3.6)
+    elif emotion == "proud":
+        _star(sp, 252 + hx, 96 + hy, 10, GOLD)
+        _star(sp, 96 + hx, 112 + hy, 7, GOLD)
+    return sp
+
+
+POP = {
+    "shocked": ["WHAT?!", "NO WAY!"], "scared": ["NO NO NO", "UH OH"], "angry": ["ENOUGH!", "NOT OK!"],
+    "surprised": ["WAIT!", "HUH?!"], "suspicious": ["HMMM...", "SUS"], "smirk": ["HEH", "GOTCHA"],
+    "excited": ["YES!", "BOOM!"], "crying": ["WAAAH", "OUCH"], "panic": ["HELP!", "PANIC!"],
+    "evil": ["MWAHAHA", "TRAP!"], "gasp": ["GASP!", "OH NO!"], "proud": ["NICE!", "SMART!"],
+    "deadpan": ["REALLY?", "..."], "wink": ["PSST", "SECRET"], "worried": ["UH OH", "HOLD ON"],
+}
+POP_COL = {  # burst colour (BGR)
+    "shocked": (40, 50, 235), "scared": (120, 70, 160), "angry": (40, 50, 235), "surprised": (40, 190, 250),
+    "suspicious": (90, 120, 40), "smirk": (60, 160, 250), "excited": (60, 200, 250), "crying": (200, 150, 70),
+    "panic": (40, 50, 235), "evil": (130, 50, 140), "gasp": (40, 120, 245), "proud": (80, 190, 90),
+    "deadpan": (150, 150, 150), "wink": (170, 90, 230), "worried": (60, 140, 240),
+}
+TENSION = {"shocked", "scared", "panic", "evil", "angry", "gasp"}
+PUNCH = {"shocked", "gasp", "panic", "surprised", "angry"}
+THUMB_PRIORITY = ["shocked", "panic", "gasp", "scared", "angry", "evil", "crying", "surprised", "suspicious", "worried"]
+THUMB_GESTURE = {"shocked": "cheek", "gasp": "cheek", "surprised": "cheek", "panic": "stop", "scared": "stop", "angry": "stop",
+                 "crying": "facepalm", "suspicious": "think", "worried": "think", "evil": "point"}
+BADGE_WORD = {"scam_alert": "SCAM!", "ipo_watch": "IPO", "market_news": "MARKET", "stock_watch": "STOCKS", "personal_finance": "MONEY"}
+BADGE_PROP = {"scam_alert": "warning_sign", "ipo_watch": "graph_up", "market_news": "graph_down", "stock_watch": "graph_up", "personal_finance": "money_coin"}
+
+
+def _sticker(text, width, fill, stroke, burst=None, angle=0.0, seed=0):
+    """Comic burst with a short word. burst colour is BGR; fill / stroke are plain RGB (white / black)."""
+    w0 = h0 = int(width)
+    img = Image.new("RGBA", (w0, h0), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(seed)
+    n, cx, cy, ro = 14, w0 / 2, h0 / 2, w0 / 2 - 6
+    pts = []
+    for k in range(n * 2):
+        r = ro if k % 2 == 0 else ro * rnd.uniform(0.70, 0.80)
+        a = math.pi * k / n
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    d.polygon(pts, fill=tuple((burst or (40, 50, 235))[::-1]) + (255,))
+    d.line(pts + [pts[0]], fill=(20, 16, 16, 255), width=5)
+    avail = w0 * 0.66
+    size = int(h0 * 0.30)
+    while size > 14:
+        if d.textlength(text, font=_bold_font(size)) <= avail:
+            break
+        size -= 3
+    f = _bold_font(size)
+    sw = max(3, int(size * 0.10))
+    tw = d.textlength(text, font=f)
+    d.text(((w0 - tw) / 2, (h0 - size) / 2 - size * 0.08), text, font=f, fill=tuple(fill) + (255,), stroke_width=sw, stroke_fill=tuple(stroke) + (255,))
+    if angle:
+        img = img.rotate(angle, resample=Image.BICUBIC, expand=True)
+    arr = np.asarray(img).astype(np.float32) / 255.0
+    return (arr[..., 2::-1] * 255).astype(np.uint8).copy(), arr[..., 3].copy()
+
+
+class _Fx:
+    """Per-render effects (no text on top of the speech): pop words, red tension pulse, heartbeat zoom, shock punch, whip blur."""
+
+    def __init__(self, story, bounds, total, seed, cfg):
+        self.cfg = cfg
+        self.seed = seed
+        self.scenes = story["scenes"]
+        self.n = len(self.scenes)
+        self.starts = [b[0] for b in bounds]
+        self.emos = [s.get("emotion", "neutral") for s in self.scenes]
+        rnd = random.Random(seed * 7 + 3)
+        self.pops, last_word = {}, None
+        for i, sc in enumerate(self.scenes):
+            e = self.emos[i]
+            if i == 0 or sc.get("rehook") or e not in POP or not cfg.get("pop_words", True):
+                continue
+            if self.emos[i - 1] == e and e not in TENSION:
+                continue
+            word = rnd.choice([w for w in POP[e] if w != last_word] or POP[e])
+            last_word = word
+            self.pops[i] = (word, rnd.uniform(-9, 9))
+        self._stick, self._vmask, self.warned = {}, None, False
+
+    def _scene(self, t):
+        return max(0, min(self.n - 1, bisect.bisect_right(self.starts, t) - 1))
+
+    def _pulse(self, fr, age):
+        if self._vmask is None:
+            Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+            rv = ((X - W / 2) / (W / 2)) ** 2 + ((Y - H / 2) / (H / 2)) ** 2
+            self._vmask = np.clip((rv - 0.45) / 0.9, 0, 1)[..., None]
+        s = (0.45 + 0.35 * math.sin(age * 5.5)) * min(1.0, age / 0.3)
+        f = fr.astype(np.float32)
+        f *= 1 - 0.34 * s * self._vmask
+        f[..., 2] += 60 * s * self._vmask[..., 0]
+        return np.clip(f, 0, 255).astype(np.uint8)
+
+    def process(self, fr, i):
+        t = i / FPS
+        si = self._scene(t)
+        age = max(0.0, t - self.starts[si])
+        e = self.emos[si]
+        if self.cfg.get("tension_effects", True):
+            zoom = 1.0
+            if e in TENSION:
+                fr = self._pulse(fr, age)
+                zoom += 0.012 * max(0.0, math.sin(2 * math.pi * 1.1 * age)) ** 6  # heartbeat
+            if si > 0 and e in PUNCH and age < 0.4:
+                zoom += 0.10 * math.exp(-age * 9)  # shock punch-in
+            if zoom > 1.0005:
+                M = cv2.getRotationMatrix2D((W / 2, H * 0.45), 0, zoom)
+                fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            if si > 0 and e in PUNCH | TENSION and age < 0.22:  # whip blur
+                kk = int(27 * (1 - age / 0.22)) | 1
+                if kk >= 3:
+                    fr = cv2.blur(fr, (kk, 1))
+        pop = self.pops.get(si)
+        if pop and 0.25 <= age <= 1.45:
+            word, ang = pop
+            if word not in self._stick:
+                self._stick[word] = _sticker(word, int(W * 0.44), (255, 255, 255), (20, 16, 16), burst=POP_COL.get(e, (40, 50, 235)), angle=ang, seed=self.seed)
+            bgr0, a0 = self._stick[word]
+            ta = age - 0.25
+            scl = min(1.0, 0.35 + ta / 0.14 * 0.65) * (1 + 0.05 * math.sin(ta * 16))
+            fade = min(1.0, (1.45 - age) / 0.25)
+            pw, ph = max(8, int(bgr0.shape[1] * scl)), max(8, int(bgr0.shape[0] * scl))
+            bgr = cv2.resize(bgr0, (pw, ph), interpolation=cv2.INTER_LINEAR)
+            a = cv2.resize(a0, (pw, ph), interpolation=cv2.INTER_LINEAR) * fade
+            pos = self.scenes[si].get("position", "center")
+            cx = W * 0.76 if pos == "left" else (W * 0.24 if pos == "right" else (W * 0.74 if si % 2 else W * 0.26))
+            blend_rgba(fr, bgr, a, int(cx - pw / 2), int(H * 0.40 - ph / 2))
+        return fr
+
+
+class _Stdin:
+    def __init__(self, real, fx):
+        self.real, self.fx, self.i = real, fx, 0
+
+    def write(self, b):
+        try:
+            a = np.frombuffer(b, np.uint8)
+            if a.size == W * H * 3:
+                fr = self.fx.process(a.reshape(H, W, 3).copy(), self.i)
+                b = np.ascontiguousarray(fr).tobytes()
+        except Exception as e:  # noqa: BLE001
+            if not self.fx.warned:
+                self.fx.warned = True
+                log(f"  (drama) effects skipped: {str(e)[:100]}")
+        self.i += 1
+        return self.real.write(b)
+
+    def close(self):
+        return self.real.close()
+
+    def flush(self):
+        return self.real.flush()
+
+    def __getattr__(self, n):
+        return getattr(self.real, n)
+
+
+class _Proc:
+    def __init__(self, proc, fx):
+        self._p = proc
+        self.stdin = _Stdin(proc.stdin, fx)
+
+    def __getattr__(self, n):
+        return getattr(self._p, n)
+
+
+# ---- designed thumbnail: Haru big, sticker outline, sunburst, stylish tilted headline, round badge, speech bubble ----
+def _to_bgr_a(img):
+    arr = np.asarray(img).astype(np.float32) / 255.0
+    return (arr[..., 2::-1] * 255).astype(np.uint8).copy(), arr[..., 3].copy()
+
+
+def _style_text(lines, max_w, seed):
+    probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    size = int(W * 0.30)
+    while size > 36:
+        f = _bold_font(size)
+        sw = max(4, int(size * 0.09))
+        if max(probe.textlength(l, font=f) for l in lines) + 2 * (sw + 14) <= max_w:
+            break
+        size -= 4
+    f = _bold_font(size)
+    sw = max(4, int(size * 0.09))
+    pad = sw + 14
+    lh = int(size * 1.05)
+    cw = int(max(probe.textlength(l, font=f) for l in lines) + 2 * pad + 12)
+    ch = lh * len(lines) + 2 * pad + 10
+    out = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    shadow = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    for i, line in enumerate(lines):
+        x, y = (cw - probe.textlength(line, font=f)) / 2, pad + i * lh
+        sd.text((x + 6, y + 10), line, font=f, fill=(0, 0, 0, 210), stroke_width=sw + 8, stroke_fill=(0, 0, 0, 210))
+    out = Image.alpha_composite(out, shadow.filter(ImageFilter.GaussianBlur(5)))
+    accents = [((255, 244, 110), (255, 150, 20)), ((255, 120, 100), (225, 25, 45)), ((140, 240, 255), (30, 160, 255))]
+    acc, plain = accents[seed % 3], ((255, 255, 255), (205, 215, 235))
+    for i, line in enumerate(lines):
+        x, y = (cw - probe.textlength(line, font=f)) / 2, pad + i * lh
+        for stroke_w, colr in ((sw + 7, (255, 255, 255, 255)), (sw, (18, 14, 14, 255))):  # white sticker rim, then black outline
+            layer = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            ImageDraw.Draw(layer).text((x, y), line, font=f, fill=colr, stroke_width=stroke_w, stroke_fill=colr)
+            out = Image.alpha_composite(out, layer)
+        mask = Image.new("L", (cw, ch), 0)
+        ImageDraw.Draw(mask).text((x, y), line, font=f, fill=255)
+        top, bot = acc if (len(lines) == 1 or i > 0) else plain
+        ys = np.clip((np.arange(ch) - y) / max(1, lh), 0, 1)[:, None]
+        grad = np.zeros((ch, cw, 4), np.uint8)
+        for c in range(3):
+            grad[..., c] = (top[c] * (1 - ys) + bot[c] * ys).astype(np.uint8)
+        grad[..., 3] = 255
+        fill = Image.fromarray(grad, "RGBA")
+        fill.putalpha(mask)
+        out = Image.alpha_composite(out, fill)
+    out = out.rotate(-5 if seed % 2 == 0 else 5, resample=Image.BICUBIC, expand=True)
+    return _to_bgr_a(out)
+
+
+def _round_badge(text, d, seed):
+    img = Image.new("RGBA", (d, d), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(img)
+    cx = cy = d / 2
+    ro, n = d / 2 - 4, 22
+    pts = [(cx + (ro if k % 2 == 0 else ro * 0.86) * math.cos(math.pi * k / n), cy + (ro if k % 2 == 0 else ro * 0.86) * math.sin(math.pi * k / n)) for k in range(2 * n)]
+    dr.polygon(pts, fill=(235, 40, 45, 255))
+    dr.line(pts + [pts[0]], fill=(20, 16, 16, 255), width=5)
+    dr.ellipse((d * 0.12, d * 0.12, d * 0.88, d * 0.88), fill=(255, 226, 60, 255), outline=(20, 16, 16, 255), width=6)
+    size = int(d * 0.30)
+    while size > 14 and dr.textlength(text, font=_bold_font(size)) > d * 0.62:
+        size -= 3
+    f = _bold_font(size)
+    tw = dr.textlength(text, font=f)
+    dr.text(((d - tw) / 2, (d - size) / 2 - size * 0.08), text, font=f, fill=(200, 24, 36, 255), stroke_width=max(3, int(size * 0.09)), stroke_fill=(255, 255, 255, 255))
+    img = img.rotate(10 if seed % 2 == 0 else -10, resample=Image.BICUBIC, expand=True)
+    return _to_bgr_a(img)
+
+
+def _bubble(text, w):
+    h = int(w * 0.42)
+    tail = int(h * 0.38)
+    img = Image.new("RGBA", (w, h + tail), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(img)
+    dr.polygon([(w * 0.62, h - 6), (w * 0.82, h - 6), (w * 0.86, h + tail)], fill=(255, 255, 255, 255))
+    dr.line([(w * 0.62, h - 4), (w * 0.86, h + tail), (w * 0.82, h - 4)], fill=(20, 16, 16, 255), width=6)
+    dr.rounded_rectangle((3, 3, w - 4, h), radius=int(h * 0.42), fill=(255, 255, 255, 255), outline=(20, 16, 16, 255), width=6)
+    dr.line([(w * 0.64, h), (w * 0.80, h)], fill=(255, 255, 255, 255), width=8)
+    size = int(h * 0.52)
+    while size > 14 and dr.textlength(text, font=_bold_font(size)) > w * 0.80:
+        size -= 3
+    f = _bold_font(size)
+    tw = dr.textlength(text, font=f)
+    dr.text(((w - tw) / 2, (h - size) / 2 - size * 0.10), text, font=f, fill=(20, 16, 16, 255))
+    return _to_bgr_a(img)
+
+
+def make_thumbnail(story, bgs, thumb_path, seed):
+    scenes, n = story["scenes"], len(story["scenes"])
+    best, rank = (1 if n > 1 else 0), 99
+    for i in range(1, n):
+        e = scenes[i].get("emotion")
+        r = THUMB_PRIORITY.index(e) if e in THUMB_PRIORITY else 50
+        if r < rank:
+            best, rank = i, r
+    emo = scenes[best].get("emotion", "shocked")
+    if emo not in THUMB_PRIORITY:
+        emo = "shocked"
+    pid = story.get("pillar_id") or _guess_pillar(" ".join(s.get("narration", "") for s in scenes))
+    villain = any(s.get("companion") == "scammer" for s in scenes) or pid == "scam_alert"
+
+    base = camera_frame(cv2.GaussianBlur(bgs[best], (0, 0), 2.0), "zoom_out", 0.35, 0.0)
+    hsv = cv2.cvtColor(base, cv2.COLOR_BGR2HSV).astype(np.float32)
+    hsv[..., 1] = np.clip(hsv[..., 1] * 1.45, 0, 255)
+    hsv[..., 2] = np.clip(hsv[..., 2] * 0.80, 0, 255)
+    img = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR).astype(np.float32)
+    Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+    cy0 = H * 0.62
+    ang = np.arctan2(Y - cy0, X - W / 2)
+    rays = (np.sin(ang * 14 + seed) > 0).astype(np.float32) * np.clip(1.15 - np.hypot(X - W / 2, Y - cy0) / (H * 0.75), 0, 1) * 0.30
+    img = img * (1 - rays[..., None]) + np.array([150, 235, 255], np.float32) * rays[..., None]
+    glow = np.exp(-(((X - W / 2) / (W * 0.45)) ** 2 + ((Y - H * 0.66) / (H * 0.30)) ** 2))[..., None] * 0.30
+    img = img * (1 - glow) + np.array([120, 215, 255], np.float32) * glow
+    rv = ((X - W / 2) / (W / 2)) ** 2 + ((Y - H / 2) / (H / 2)) ** 2
+    img *= (1 - 0.35 * np.clip(rv - 0.3, 0, 1))[..., None]
+    gh = int(H * 0.30)
+    grad = np.linspace(0.88, 0.0, gh, dtype=np.float32)[:, None, None]
+    img[:gh] = img[:gh] * (1 - grad) + np.array([30, 20, 24], np.float32) * grad
+    img = np.ascontiguousarray(np.clip(img, 0, 255).astype(np.uint8))
+
+    def put_char(sp, cx, ch_h, flip):
+        col, msk = sp.finish(ch_h / SPRITE_H, flip, 1.0)
+        dil = cv2.GaussianBlur(cv2.dilate(msk, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 25))), (0, 0), 1.2)
+        ground_shadow(img, cx, H * 0.975, ch_h * 0.55)
+        paste_sprite(img, cv2.merge([dil, dil, dil]), dil, cx, H * 0.975)  # white sticker outline
+        paste_sprite(img, col, msk, cx, H * 0.975)
+
+    hero_ch, hero_cx = (H * 0.56, W * 0.31) if villain else (H * 0.60, W * 0.43)
+    if not villain:
+        draw_prop(img, BADGE_PROP.get(pid, "money_coin"), W * 0.83, H * 0.50, 0.9, 1.0, 0.7, 0.0)
+    gest = THUMB_GESTURE.get(emo, "cheek")
+    pose = pose_for(gest, 1.0, 0.0, 0.0, 0.0) if gest in IK_GESTURES else None
+    put_char(draw_haru(emo, 2, False, 100.0 if gest == "point" else 8.0, False, gest == "point", 0.0, 0.0, 0.0, 0.0, (0.0, 0.0), pose), hero_cx, hero_ch, False)
+    if villain:
+        put_char(draw_person(STYLES["scammer"], "determined", 0, False, 8.0, False, False, 0.0, 0.0, 0.0, 0.0, (0.7, 0.0)), W * 0.75, H * 0.48, True)
+
+    head = re.sub(r"[^\w\s$%!?'.,&-]", "", (story.get("banner") or story.get("title", "")).upper()).strip()
+    words = head.split() or ["WATCH", "THIS"]
+    lines = [head]
+    if len(words) >= 2:
+        k = min(range(1, len(words)), key=lambda q: max(len(" ".join(words[:q])), len(" ".join(words[q:]))))
+        lines = [" ".join(words[:k]), " ".join(words[k:])]
+    hb, ha = _style_text(lines, int(W * 0.94), seed)
+    blend_rgba(img, hb, ha, (W - ha.shape[1]) // 2, int(H * 0.02))
+    bb, ba = _round_badge(BADGE_WORD.get(pid, "MONEY"), int(W * 0.30), seed)
+    blend_rgba(img, bb, ba, int(W * 0.68), int(H * 0.285))
+    word = POP.get(emo, ["WAIT!"])[seed % len(POP.get(emo, ["WAIT!"]))]
+    sb_, sa = _bubble(word, int(W * 0.52))
+    blend_rgba(img, sb_, sa, int(W * 0.04), int(H * 0.285))
+    cv2.rectangle(img, (0, 0), (W - 1, H - 1), (40, 50, 225), 14)
+    out = cv2.resize(img, (R["out_width"], R["out_height"]), interpolation=cv2.INTER_CUBIC)
+    cv2.imwrite(str(thumb_path), out, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    log("  thumbnail designed")
+
+
+# ---- content-based tags ----
+_GEN = set("the this that here what when why how you your they their there with from into over about after before more most just very one two three "
+           "first last and but for are was were not can will new now all any each every still even also then than only some such".split())
+PILLAR_TAGS = {
+    "scam_alert": ["scam alert", "fraud warning", "how to avoid scams", "scam prevention tips", "phishing awareness"],
+    "ipo_watch": ["ipo news", "ipo explained", "how ipos work", "new ipo", "ipo investing basics"],
+    "market_news": ["stock market today", "market news explained", "wall street news", "stock market news"],
+    "stock_watch": ["stock news", "earnings explained", "investing for beginners", "stock market basics"],
+    "personal_finance": ["money tips", "personal finance tips", "save money", "financial literacy"],
+}
+
+
+def _guess_pillar(blob):
+    b = (blob or "").lower()
+    for pid, words in (("scam_alert", ("scam", "fraud", "phishing", "fake")), ("ipo_watch", ("ipo", "prospectus", "lock-up", "listing")),
+                       ("stock_watch", ("earnings", "shares", "dividend", "buyback")), ("market_news", ("market", "fed", "yield", "inflation"))):
+        if any(w in b for w in words):
+            return pid
+    return "personal_finance"
+
+
+def dynamic_tags(story, max_chars=300):
+    scenes = story.get("scenes", [])
+    head = " ".join([story.get("title", ""), story.get("banner", ""), (story.get("topic", "") or "").split(" :: ")[0]])
+    narr = " ".join(s.get("narration", "") for s in scenes)
+    blob = head + " " + narr
+    pid = story.get("pillar_id") or _guess_pillar(blob)
+    ents = Counter()
+    for m in re.findall(r"\b(?:[A-Z]{2,6}|[A-Z][a-z]{2,}(?:\s[A-Z][a-z]{2,})?)\b", blob):
+        if m.lower() not in _GEN and not all(p.lower() in _GEN for p in m.split()):
+            ents[m.lower()] += 1
+    top_ents = [e for e, _ in ents.most_common(8) if 3 <= len(e) <= 28][:6]
+    words = [w.strip(".,!?'\"").lower() for w in re.findall(r"[A-Za-z0-9$%&'-]+", head)]
+    phrases = []
+    for n in (3, 2):
+        for k in range(len(words) - n + 1):
+            seg = words[k:k + n]
+            if seg[0] in _GEN or seg[-1] in _GEN:
+                continue
+            p = " ".join(seg)
+            if 6 <= len(p) <= 28 and p not in phrases:
+                phrases.append(p)
+    kws = []
+    for s in scenes:
+        for k in s.get("keywords", []) or []:
+            k = str(k).lower().strip()
+            if 3 <= len(k) <= 28 and k not in kws and k not in _GEN:
+                kws.append(k)
+    derived = [f"{x} scam" if pid == "scam_alert" else f"{x} explained" for x in (phrases[:2] + top_ents[:1])]
+    year = datetime.now().year
+    lead = (top_ents[:1] + phrases[:2])[:2]  # these also become the first hashtags in the description
+    cand = (lead + ["Shorts"] + list(story.get("tags") or []) + top_ents + phrases[:4] + kws[:8] + derived +
+            PILLAR_TAGS.get(pid, []) + [f"{PILLAR_TAGS.get(pid, ['money tips'])[0]} {year}"])
+    out, seen, used = [], set(), 0
+    for t in cand:
+        t = re.sub(r"\s+", " ", str(t).replace("#", "")).strip()
+        key = t.lower()
+        if len(t) < 3 or len(t) > 30 or key in seen or used + len(t) + 1 > max_chars:
+            continue
+        seen.add(key)
+        out.append(t)
+        used += len(t) + 1
+    return out
+
+
+# ---- subtitles as a file (NOT burned into the video) ----
+def build_srt(story, bounds, total):
+    def ts(x):
+        ms = int(round(max(0.0, x) * 1000))
+        return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+    cues, idx = [], 1
+    n = len(story["scenes"])
+    for si, sc in enumerate(story["scenes"]):
+        words = re.findall(r"\S+", sc.get("narration", "") or "")
+        if not words:
+            continue
+        s0 = bounds[si][0] + (0.35 if si == 0 else 0.1)
+        e0 = max(s0 + 0.6, (total if si == n - 1 else bounds[si][1]) - 0.1)
+        groups, cur = [], []
+        for w in words:
+            cur.append(w)
+            if len(cur) >= 8 or len(" ".join(cur)) >= 38 or re.search(r"[.!?]$", w):
+                groups.append(cur)
+                cur = []
+        if cur:
+            groups.append(cur)
+        weights = [len(" ".join(g)) + 4 for g in groups]
+        tot, t0 = float(sum(weights)), s0
+        for g, wt in zip(groups, weights):
+            t1 = t0 + (e0 - s0) * wt / tot
+            txt = " ".join(g)
+            if len(txt) > 24:  # two balanced lines
+                half = len(g) // 2
+                txt = " ".join(g[:half]) + "\n" + " ".join(g[half:])
+            cues.append(f"{idx}\n{ts(t0)} --> {ts(t1)}\n{txt}\n")
+            idx += 1
+            t0 = t1
+    return "\n".join(cues)
+
+
+def _upload_captions(video_id, story, lang):
+    srt = story.get("srt")
+    if not srt:
+        return
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+    from googleapiclient.http import MediaInMemoryUpload
+    creds = Credentials(None, refresh_token=env("YOUTUBE_REFRESH_TOKEN", "YT_REFRESH_TOKEN"),
+                        client_id=env("YOUTUBE_CLIENT_ID", "YT_CLIENT_ID"), client_secret=env("YOUTUBE_CLIENT_SECRET", "YT_CLIENT_SECRET"),
+                        token_uri="https://oauth2.googleapis.com/token")
+    yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
+    yt.captions().insert(
+        part="snippet",
+        body={"snippet": {"videoId": video_id, "language": lang, "name": "English" if lang == "en" else lang, "isDraft": False}},
+        media_body=MediaInMemoryUpload(srt.encode("utf-8"), mimetype="application/octet-stream")).execute()
+    log("  captions uploaded to YouTube")
+
+
 # ---------------------------------------------------------------------------
 # 7. GEMINI PROMPT UPGRADE + INSTALL
 # ---------------------------------------------------------------------------
@@ -1481,6 +2033,24 @@ def _patch(text, old, new):
         log(f"  (boost) prompt anchor not found, skipped: {old[:50]!r}")
         return text
     return text.replace(old, new, 1)
+
+
+DRAMA_RULES = (
+    "DRAMA AND ACTION RULES (very important): make it feel like a mini movie, not a lecture. "
+    "(a) Give the story a clear trap or villain and a clear stake for the viewer. "
+    "(b) Change $hero's emotion in EVERY scene, never repeat one in two scenes in a row, and use at least eight different ones: shocked, scared, panic, gasp, crying, "
+    "evil (only for the scammer's trick moment), suspicious, smirk, deadpan, excited, proud, determined, wink, laughing. Climax scenes use panic, gasp or shocked. "
+    "(c) Give EVERY scene a different gesture, use action jump for the twist and for relief, and walk for suspense or investigating scenes. "
+    "(d) Use a companion in at least 5 scenes: the scammer in trick scenes, a friend who falls for it or asks questions, the banker or grandma for the safe advice. "
+    "(e) Build in this order: shocking hook, open loop, rising tension, a mid-story twist, relief, then the one clear action. "
+    "(f) Put one comedy beat and one scary beat in the middle. "
+    "(g) The last narration line echoes the first line of the hook so the video loops, then asks a one-word question viewers can answer in the comments "
+    "(for example: comment SCAM if a text like this ever reached you). "
+    "(h) NEVER show or describe a human face, portrait or close-up of a person in image_prompt, art_queries or stock_query: objects, places and scenery only. "
+)
+TAG_TEXT = ("tags (15 to 20 specific lowercase tags built from THIS video's own content: the exact scam, company, event or product names that appear in the supplied facts, "
+            "the mechanism, plain phrases people type into search such as how to ..., is ... a scam, ... explained, and 3 broad tags; no # sign, each under 30 characters, "
+            "never tags that belong to a different topic)")
 
 
 def upgrade_prompt(tpl):
@@ -1519,13 +2089,14 @@ def upgrade_prompt(tpl):
                    "Every scene must be a visibly different place, person pose and colour mood so no two pictures look alike.")
     else:
         t = _patch(t, "No people, no text or letters.",
-                   "No people, no text or letters. State the camera angle that matches the scene's camera (low angle, high angle, wide establishing shot, close-up on one object) "
+                   "No people, no faces, no text or letters. State the camera angle that matches the scene's camera (low angle, high angle, wide establishing shot, close-up on one object) "
                    "and keep the look classical sumi-e or ukiyo-e. Every scene must be a visibly different place, object and colour mood so no two pictures look alike.")
     t = _patch(t, 'Return ONLY valid JSON in this shape:\n{"title":"","description":"","tags":[]',
                'Return ONLY valid JSON in this shape:\n{"title":"","banner":"","description":"","tags":[]')
     t = _patch(t, "Also give: title (max 60 characters",
-               "Also give: banner (2 to 4 words, ALL CAPS, max 24 characters: a gut-punch headline for the huge on-screen title, in the style of DO NOT TRUST HER, THE IPO TRAP or FAKE TEXT ALERT; "
+               "Also give: banner (2 to 4 words, ALL CAPS, max 24 characters: a gut-punch headline for the huge on-screen title and the thumbnail, in the style of DO NOT TRUST HER, THE IPO TRAP or FAKE TEXT ALERT; "
                "no quotation marks), title (max 60 characters")
+    t = _patch(t, "tags (12 to 15 short tags about personal finance, scams, money news and this topic, no # sign)", TAG_TEXT)
     t = _patch(t, "Make the 3 terms different and ordered from best match to safest.",
                "Make the 3 terms different and ordered from best match to safest: the first is the best classical motif, the second a broader related subject, "
                "the third a very common subject (mountain, river, boat, bamboo, moon, village) that museums always have, so a search never comes back empty.")
@@ -1534,6 +2105,7 @@ def upgrade_prompt(tpl):
     t = _patch(t, "HOW TO WRITE IT (about $words words, spoken in about $seconds seconds)",
                "HOW TO WRITE IT (about $words words, spoken in about $seconds seconds). Open with the most surprising concrete fact from the supplied facts. "
                "For IPO, market and stock stories explain the mechanism (why it matters, what to check) without naming what to buy or sell")
+    t = _patch(t, "Return ONLY valid JSON in this shape:", DRAMA_RULES + "\n\nReturn ONLY valid JSON in this shape:")
     return Template(t)
 
 
@@ -1542,6 +2114,12 @@ EXPORTS = ["get_brief", "camera_frame", "reveal_field", "layout_props", "Particl
 
 def install(g):
     """Called from anime_studio.py:  studio_boost.install(globals())"""
+    CFG_ = g["CFG"]
+    dcfg = CFG_.get("drama", {})
+    if dcfg.get("no_faces", True):  # no AI cartoon portraits, no face pictures anywhere
+        CFG_.setdefault("boost", {})["illustrated_mode"] = False
+        CFG_.setdefault("image_sources", {})["pollinations"] = False
+        CFG_["use_gemini_images"] = False
     for k, v in g.items():  # borrow everything we do not define ourselves (W, H, CFG, PROPS, draw_prop ...)
         if not k.startswith("__") and k not in globals():
             globals()[k] = v
@@ -1623,4 +2201,82 @@ def install(g):
     g["CAND_FUNCS"]["commons"] = _cands_commons_b
     g["CAND_FUNCS"]["openverse"] = _cands_openverse
     g["STORY_PROMPT"] = upgrade_prompt(g["STORY_PROMPT"])
-    g["log"]("studio_boost installed: no-overlap props, unique museum/topic images, new cameras, parallax, transitions")
+
+    # ---------------- drama pack ----------------
+    if dcfg.get("no_faces", True):
+        orig_decode = g["decode"]
+
+        def decode_nf(data):
+            img = orig_decode(data)
+            if img is None:
+                return None
+            if has_face(img):
+                log("  skipped a picture with a face")
+                return None
+            return img
+
+        globals()["decode"] = decode_nf  # used by the museum / photo pickers in this file
+
+    for e in DRAMA:
+        if e not in g["EMOTIONS"]:
+            g["EMOTIONS"].append(e)
+    g["COMP_EMO"].update({"crying": "sad", "panic": "scared", "evil": "suspicious", "gasp": "surprised", "proud": "happy"})
+    CAM_BY_EMOTION.update({"crying": ["zoom_out", "crane_down", "pan_down"], "panic": ["dutch_in", "punch_in", "zoom_in"],
+                           "evil": ["orbit_left", "dutch_in", "zoom_in"], "gasp": ["punch_in", "crane_down", "zoom_in"],
+                           "proud": ["crane_up", "pan_up", "zoom_out"]})
+    SHAKE_BY_EMOTION.update({"panic": 7.0, "gasp": 9.0, "crying": 2.0, "evil": 3.0, "scared": 5.0})
+    _P.update(brows=g["_brows"], mouth=g["_mouth"], eye=g["_eye"], draw_person=g["draw_person"], reaction=g["reaction"], look=g["emotion_look"])
+    g["_brows"], g["_mouth"], g["_eye"], g["draw_person"] = _brows_d, _mouth_d, _eye_d, _draw_person_d
+    g["reaction"] = lambda emotion, t, pos_x: _P["reaction"](D_BASE.get(emotion, emotion), t, pos_x)
+    g["emotion_look"] = lambda emotion, t: _P["look"](D_BASE.get(emotion, emotion), t)
+
+    if dcfg.get("dynamic_tags", True):
+        prev_clean = g["clean_story"]
+
+        def clean_story_d(d):
+            story = prev_clean(d)
+            try:
+                story["tags"] = dynamic_tags(story)
+            except Exception as e:  # noqa: BLE001
+                log(f"  (drama) tags skipped: {str(e)[:100]}")
+            return story
+
+        g["clean_story"] = clean_story_d
+
+    prev_render = g["render"]
+
+    def render_d(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_wav):
+        fx = _Fx(story, bounds, total, seed, dcfg)
+        orig_sf = globals()["start_ffmpeg"]
+        globals()["start_ffmpeg"] = lambda *a, **k: _Proc(orig_sf(*a, **k), fx)
+        try:
+            prev_render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_wav)
+        finally:
+            globals()["start_ffmpeg"] = orig_sf
+        if dcfg.get("thumbnail", True):
+            try:
+                make_thumbnail(story, bgs, thumb, seed)
+            except Exception as e:  # noqa: BLE001
+                log(f"  (drama) thumbnail kept simple: {str(e)[:100]}")
+        if dcfg.get("captions_srt", True):
+            try:
+                story["srt"] = build_srt(story, bounds, total)
+                Path(out_mp4).with_suffix(".srt").write_text(story["srt"], encoding="utf-8")
+            except Exception as e:  # noqa: BLE001
+                log(f"  (drama) srt skipped: {str(e)[:100]}")
+
+    g["render"] = render_d
+
+    prev_upload = g["upload_youtube"]
+
+    def upload_d(video, story, lang, credits, privacy, thumb=None):
+        vid = prev_upload(video, story, lang, credits, privacy, thumb)
+        if dcfg.get("captions_srt", True) and story.get("srt"):
+            try:
+                _upload_captions(vid, story, lang)
+            except Exception as e:  # noqa: BLE001
+                log(f"  captions not uploaded (the .srt file is saved next to the video): {str(e)[:140]}")
+        return vid
+
+    g["upload_youtube"] = upload_d
+    g["log"]("studio_boost installed: no faces, drama acting, designed thumbnail, content tags, SRT captions, no-overlap props, unique images")
