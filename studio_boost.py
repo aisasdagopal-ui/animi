@@ -1643,7 +1643,7 @@ def _sticker(text, width, fill, stroke, burst=None, angle=0.0, seed=0):
 class _Fx:
     """Per-render effects (no text on top of the speech): pop words, red tension pulse, heartbeat zoom, shock punch, whip blur."""
 
-    def __init__(self, story, bounds, total, seed, cfg):
+        def __init__(self, story, bounds, total, seed, cfg):
         self.cfg = cfg
         self.seed = seed
         self.scenes = story["scenes"]
@@ -1660,7 +1660,7 @@ class _Fx:
                 continue
             word = rnd.choice([w for w in POP[e] if w != last_word] or POP[e])
             last_word = word
-                        self.pops[i] = (word, rnd.uniform(-9, 9))
+            self.pops[i] = (word, rnd.uniform(-9, 9))
         self._stick, self._vmask, self.warned = {}, None, False
         self.cover = None
 
