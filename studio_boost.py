@@ -1643,7 +1643,7 @@ def _sticker(text, width, fill, stroke, burst=None, angle=0.0, seed=0):
 class _Fx:
     """Per-render effects (no text on top of the speech): pop words, red tension pulse, heartbeat zoom, shock punch, whip blur."""
 
-        def __init__(self, story, bounds, total, seed, cfg):
+    def __init__(self, story, bounds, total, seed, cfg):
         self.cfg = cfg
         self.seed = seed
         self.scenes = story["scenes"]
@@ -1678,7 +1678,7 @@ class _Fx:
         f[..., 2] += 60 * s * self._vmask[..., 0]
         return np.clip(f, 0, 255).astype(np.uint8)
 
-            def process(self, fr, i):
+    def process(self, fr, i):
         if self.cover is not None and i < 4:
             return self.cover.copy()
         t = i / FPS
@@ -1988,7 +1988,6 @@ def dynamic_tags(story, max_chars=300):
             continue
         seen.add(key)
         out.append(t)
-        out.append(t)
         used += len(t) + 1
     return clean_tags(out)
 
@@ -2268,7 +2267,7 @@ def install(g):
     prev_render = g["render"]
 
     def render_d(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_wav):
-                        fx = _Fx(story, bounds, total, seed, dcfg)
+        fx = _Fx(story, bounds, total, seed, dcfg)
         if dcfg.get("thumbnail", True):
             try:
                 make_thumbnail(story, bgs, thumb, seed)
@@ -2298,7 +2297,7 @@ def install(g):
 
     prev_upload = g["upload_youtube"]
 
-       def upload_d(video, story, lang, credits, privacy, thumb=None):
+                log("  upload_d v3 running, tags: " + str(story.get("tags")))
                 log("  upload_d v3 running, tags: " + str(story.get("tags")))
         story["tags"] = clean_tags(story.get("tags") or []) or ["money tips", "personal finance", "Shorts"]
         try:
