@@ -436,7 +436,11 @@
     "rehook_second": 20,
     "rehook_text": "PLOT TWIST",
     "title_banner": true,
-    "illustrated_mode": false
+    "illustrated_mode": false,
+    "related_first": false,
+    "subject_painting": true,
+    "painting_max_images": 13,
+    "painting_time_budget_s": 600
   },
   "drama": {
     "no_faces": true,
