@@ -15,6 +15,8 @@ WHAT IT CHANGES
   6. THUMBNAIL: Haru big with a white sticker outline, sunburst rays, stylish tilted gradient headline,
      round badge, speech bubble (and the scammer when the story has one).
   7. TAGS: content-based tags for every video (+ per-video hashtags). 
+  9. UPLOAD: own upload function (tags, thumbnail with retries, captions) - replaces upload_youtube in anime_studio.py
+ 10. PICTURES: a real Japanese / Chinese PAINTING of each scene's subject (bank, phone, card...) made by the free Pollinations model, faces rejected; museum painting as fallback.
   8. SUBTITLES: NOT burned into the video. An .srt file is saved next to the mp4 and uploaded to YouTube as captions.
 """
 from __future__ import annotations
@@ -606,8 +608,8 @@ def _ph_commons(q, seed):
 PHOTO_PROVIDERS = {"pexels": _ph_pexels, "pixabay": _ph_pixabay, "unsplash": _ph_unsplash, "openverse": _ph_openverse, "commons": _ph_commons}
 
 
-def ink_paint(img):
-    """Photograph -> sumi-e style: washed tones, brush-line edges, soft colour, rice paper."""
+def _ink_sumi(img):
+    """Photograph -> sumi-e (Chinese ink wash) style: washed tones, brush-line edges, soft colour, rice paper."""
     h, w = img.shape[:2]
     s = 1100 / max(h, w)
     if s < 1:
@@ -630,7 +632,48 @@ def ink_paint(img):
     return np.clip(out * 255, 0, 255).astype(np.uint8)
 
 
-def _topic_photo(sc, seed, hashes):
+def _ink_woodblock(img):
+    """Photograph -> Japanese woodblock (ukiyo-e) style: flat muted colour blocks, bold dark outlines, indigo sky, paper and wood grain."""
+    h, w = img.shape[:2]
+    s = 900 / max(h, w)
+    if s < 1:
+        img = cv2.resize(img, (int(w * s), int(h * s)), interpolation=cv2.INTER_AREA)
+        h, w = img.shape[:2]
+    sm = cv2.pyrMeanShiftFiltering(img, 10, 26)
+    small = cv2.resize(sm, (160, max(8, int(160 * h / w))), interpolation=cv2.INTER_AREA)
+    Z = small.reshape(-1, 3).astype(np.float32)
+    _, _, centers = cv2.kmeans(Z, 7, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 12, 1.0), 2, cv2.KMEANS_PP_CENTERS)
+    full = sm.reshape(-1, 3).astype(np.float32)
+    dist = np.stack([((full - c) ** 2).sum(1) for c in centers], axis=1)
+    q = centers[dist.argmin(1)].reshape(h, w, 3).astype(np.uint8)
+    hsv = cv2.cvtColor(q, cv2.COLOR_BGR2HSV).astype(np.float32)
+    hsv[..., 1] *= 0.66
+    out = cv2.cvtColor(np.clip(hsv, 0, 255).astype(np.uint8), cv2.COLOR_HSV2BGR).astype(np.float32) / 255.0
+    out = out * 0.86 + PAPER * 0.14
+    g = cv2.cvtColor(sm, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+    dog = cv2.GaussianBlur(g, (0, 0), 1.2) - cv2.GaussianBlur(g, (0, 0), 3.0)
+    lines = np.clip(-dog * 11.0, 0, 1)[..., None]
+    out = out * (1 - 0.70 * lines) + np.array([0.10, 0.08, 0.07], np.float32) * 0.70 * lines
+    gh = int(h * 0.30)  # bokashi: indigo gradient in the sky
+    grad = np.linspace(0.26, 0.0, gh, dtype=np.float32)[:, None, None]
+    out[:gh] = out[:gh] * (1 - grad) + np.array([0.47, 0.27, 0.17], np.float32) * grad
+    rn = np.random.default_rng(5).random((h, w)).astype(np.float32)
+    grain = 1 + 0.05 * (cv2.GaussianBlur(rn, (0, 0), sigmaX=18, sigmaY=0.8) - 0.5) * 4
+    out *= paper_texture(w, h, 11) * grain[..., None]
+    return np.clip(out * 255, 0, 255).astype(np.uint8)
+
+
+def ink_paint(img, style=None):
+    """style 'japanese' = woodblock print, anything else = Chinese ink wash."""
+    if style == "japanese":
+        try:
+            return _ink_woodblock(img)
+        except Exception as e:  # noqa: BLE001
+            log(f"  woodblock style failed, using ink wash: {str(e)[:80]}")
+    return _ink_sumi(img)
+
+
+def _topic_photo(sc, seed, hashes, style=None):
     src_cfg = CFG["image_sources"]
     queries = [q for q in (sc.get("stock_query"), " ".join(sc.get("keywords", [])[:2])) if q]
     for q in queries:
@@ -655,16 +698,78 @@ def _topic_photo(sc, seed, hashes):
                 dec = decode(data)
                 if dec is None:
                     continue
-                img = ink_paint(dec)
+                st_ = style if style in ("japanese", "chinese") else ("japanese" if seed % 2 else "chinese")
+                img = ink_paint(dec, st_)
                 dup, hh = b_is_dup(img, hashes)
                 if dup:
                     continue
                 return img, hh, c["credit"], prov
     return None
 
+# ---- painted subject: an actual Japanese / Chinese PAINTING of the scene's subject (bank, phone, card...), not a photo ----
+_PAINT_DEADLINE = 0.0
+STYLE_JP = ("Japanese ukiyo-e woodblock print in the style of Hiroshige and Hokusai, flat colour blocks, bold dark outlines, "
+            "washi paper texture, muted indigo, ochre and vermilion palette, hand-carved look")
+STYLE_CN = ("Chinese ink wash painting (shuimohua) on aged silk, soft brush strokes, drifting mist, restrained palette of black ink "
+            "with pale blue-grey and one small red seal")
+SUBJECT_ART = [
+    (("bank", "vault", "branch", "teller", "lobby"), "a grand bank building with stone columns, a heavy iron vault door and a coin-marked signboard"),
+    (("phone", "text", "sms", "message", "call", "app", "smartphone"), "a smartphone glowing with an alert on a wooden table, a paper lantern beside it"),
+    (("credit", "card", "debit", "payment"), "a credit card lying on a lacquer tray beside a small abacus"),
+    (("laptop", "computer", "website", "email", "online", "password", "login"), "a laptop with a glowing screen on a low desk, a paper lantern and a teacup"),
+    (("stock", "exchange", "trading", "market", "chart", "shares", "earnings", "index"), "a bustling rice-exchange hall with tall wooden scoreboards, charts drawn on hanging scrolls, no people"),
+    (("ipo", "prospectus", "filing", "listing", "document", "contract"), "a thick stack of bound documents with a red wax seal on a writing desk beside an ink stone"),
+    (("wallet", "cash", "money", "coin", "dollar", "paycheck", "salary", "savings", "budget"), "a cloth purse spilling gold coins on a lacquer table, an abacus and a ledger beside it"),
+    (("loan", "debt", "bill", "invoice", "interest", "mortgage", "rent"), "a ledger book and a stack of bills weighed down by a stone seal, a brush and ink stone"),
+    (("scam", "fraud", "fake", "phishing", "trick", "spoof"), "a fox mask resting on a smartphone on a dark wooden table lit by a single paper lantern, mist in the background"),
+    (("lock", "security", "safe", "shield", "protect", "verify"), "a heavy wooden gate with a large iron lock and a lantern, a samurai-style shield leaning beside it"),
+    (("house", "home", "apartment", "kitchen"), "a traditional house with warm lit windows at dusk and a laptop glimpsed on a desk inside"),
+    (("clock", "deadline", "urgent", "time"), "a large temple water-clock and an hourglass beside a burning incense stick"),
+    (("insurance", "retire", "pension", "401"), "a sturdy pine tree sheltering a small house under a big paper umbrella"),
+]
+
+
+def _subject_for(sc):
+    blob = " ".join([sc.get("stock_query", ""), " ".join(sc.get("keywords", [])), sc.get("caption", "")]).lower()
+    for words, desc in SUBJECT_ART:
+        if any(w in blob for w in words):
+            return desc
+    return (sc.get("stock_query") or "a quiet street at dusk") + ", drawn as a traditional East Asian scene"
+
+
+def _paint_prompt(sc, style):
+    base = STYLE_JP if style == "japanese" else STYLE_CN
+    return (f"{base}. Subject: {_subject_for(sc)}. The subject must be clearly recognisable. Atmosphere: {sc.get('music') or 'calm'} mood. "
+            "Vertical 9:16 composition with an open flat ground area across the lower third. NO people, NO faces, NO text, NO letters, NO logos, NO watermark.")
+
+
+def _ai_painting(sc, seed, hashes, style, idx):
+    """A fresh painting of the scene subject (free Pollinations image model). Faces are rejected by decode(). None if it fails."""
+    if time.time() > _PAINT_DEADLINE or _PH_FAILS.get("pollinations", 0) >= 3:
+        return None
+    st_ = style if style in ("japanese", "chinese") else ("japanese" if idx % 2 == 0 else "chinese")
+    prompt = _paint_prompt(sc, st_)
+    for attempt in range(2):
+        try:
+            data = with_deadline(85, lambda: _pollinations(prompt, seed + attempt * 7919))
+        except Exception as e:  # noqa: BLE001
+            _PH_FAILS["pollinations"] = _PH_FAILS.get("pollinations", 0) + 1
+            log(f"  painting service failed: {str(e)[:100]}")
+            return None
+        dec = decode(data)  # returns None when a face is found
+        if dec is None:
+            continue
+        cand = smart_cover(art_grade(dec, seed), int(W * 1.3), int(H * 1.3))
+        dup, hh = b_is_dup(cand, hashes)
+        if dup:
+            continue
+        return cand, hh
+    return None
+
 
 def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
-    global _ART_DEADLINE, _ILLUS_DEADLINE
+    global _ART_DEADLINE, _ILLUS_DEADLINE, _PAINT_DEADLINE
+    _PAINT_DEADLINE = time.time() + float(CFG.get("boost", {}).get("painting_time_budget_s", 600))
     _ART_DEADLINE = time.time() + float(CFG.get("art_time_budget_s", 240))
     _ILLUS_DEADLINE = time.time() + float(CFG.get("illustrated_time_budget_s", 480))
     illus = bool(CFG.get("boost", {}).get("illustrated_mode", False))
@@ -673,6 +778,9 @@ def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
     rng = random.Random(seed)
     src_cfg = CFG["image_sources"]
     art_all = bool(CFG.get("boost", {}).get("art_for_all_scenes", True))
+    related_first = bool(CFG.get("boost", {}).get("related_first", False))  # real photos painted over: OFF
+    subject_paint = bool(CFG.get("boost", {}).get("subject_painting", True))
+    paint_left = int(CFG.get("boost", {}).get("painting_max_images", 13))
     used = set(used_art or set())
     new_ids, credits, bgs, hashes = [], [], [], []
     for i, sc in enumerate(scenes):
@@ -688,6 +796,22 @@ def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
                     src, sc["_ai"] = "AI illustration", True
                     hashes.append(hh)
                     ai_left -= 1
+            if img is None and subject_paint and paint_left > 0:  # a real painting of the subject (bank, phone, card...)
+                got = _ai_painting(sc, seed + i * 31, hashes, sc.get("art_style"), i)
+                if got:
+                    img, hh = got
+                    src = "painted subject"
+                    hashes.append(hh)
+                    paint_left -= 1
+            tried_photo = False
+            if img is None and related_first and kind != "nature":  # the real subject (bank, phone, card...) painted as ukiyo-e / ink wash
+                tried_photo = True
+                got = _topic_photo(sc, seed + i, hashes, sc.get("art_style"))
+                if got:
+                    img, hh, credit, prov = got
+                    src = f"related photo {prov} -> painting"
+                    hashes.append(hh)
+                    credits.append(credit)
             if img is None and src_cfg.get("art", False) and (art_all or kind == "nature"):
                 for _attempt in range(3):  # museum painting that no earlier scene already shows
                     got = pick_art(i, sc, used, seed, hashes)
@@ -707,8 +831,8 @@ def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
                     new_ids.append(uid)
                     credits.append(credit)
                     break
-            if img is None:  # no museum picture: a topic photo painted in ink
-                got = _topic_photo(sc, seed + i, hashes)
+            if img is None and not tried_photo:  # no museum picture: a topic photo painted in ink
+                got = _topic_photo(sc, seed + i, hashes, sc.get("art_style"))
                 if got:
                     img, hh, credit, prov = got
                     src = f"photo {prov} -> ink"
@@ -1926,6 +2050,7 @@ def _guess_pillar(blob):
             return pid
     return "personal_finance"
 
+
 def clean_tags(tags, max_total=400, max_tags=25):
     """YouTube-safe tags: letters, digits, spaces and hyphens only, 3-30 chars, unique, short total."""
     out, seen, used = [], set(), 0
@@ -1942,10 +2067,12 @@ def clean_tags(tags, max_total=400, max_tags=25):
         out.append(t)
         used += cost
     return out
-  
-def dynamic_tags(story, max_chars=300):
+
+
+def dynamic_tags(story, max_total=330):
     scenes = story.get("scenes", [])
-    head = " ".join([story.get("title", ""), story.get("banner", ""), (story.get("topic", "") or "").split(" :: ")[0]])
+    topic = (story.get("topic", "") or "").split(" :: ")[0]
+    head = " ".join([story.get("title", ""), story.get("banner", ""), topic])
     narr = " ".join(s.get("narration", "") for s in scenes)
     blob = head + " " + narr
     pid = story.get("pillar_id") or _guess_pillar(blob)
@@ -1953,38 +2080,31 @@ def dynamic_tags(story, max_chars=300):
     for m in re.findall(r"\b(?:[A-Z]{2,6}|[A-Z][a-z]{2,}(?:\s[A-Z][a-z]{2,})?)\b", blob):
         if m.lower() not in _GEN and not all(p.lower() in _GEN for p in m.split()):
             ents[m.lower()] += 1
-    top_ents = [e for e, _ in ents.most_common(8) if 3 <= len(e) <= 28][:6]
-    words = [w.strip(".,!?'\"").lower() for w in re.findall(r"[A-Za-z0-9$%&'-]+", head)]
+    head_l = head.lower()
+    top_ents = [e for e, c in ents.most_common(14) if 3 <= len(e) <= 28 and (c >= 2 or e in head_l)][:6]
     phrases = []
-    for n in (3, 2):
-        for k in range(len(words) - n + 1):
-            seg = words[k:k + n]
-            if seg[0] in _GEN or seg[-1] in _GEN:
-                continue
-            p = " ".join(seg)
-            if 6 <= len(p) <= 28 and p not in phrases:
-                phrases.append(p)
+    for text in (story.get("banner", ""), story.get("title", ""), topic):
+        words = [w.strip(".,!?'\"").lower() for w in re.findall(r"[A-Za-z0-9$%&'-]+", text)]
+        for n in (3, 2):
+            for k in range(len(words) - n + 1):
+                seg = words[k:k + n]
+                if seg[0] in _GEN or seg[-1] in _GEN:
+                    continue
+                p = " ".join(seg)
+                if 6 <= len(p) <= 28 and p not in phrases:
+                    phrases.append(p)
     kws = []
     for s in scenes:
         for k in s.get("keywords", []) or []:
             k = str(k).lower().strip()
             if 3 <= len(k) <= 28 and k not in kws and k not in _GEN:
                 kws.append(k)
+    base = [x for x in (phrases[:1] + top_ents[:1] + phrases[1:3]) if len(x.split()) >= 2 or x in top_ents]
     derived = [f"{x} scam" if pid == "scam_alert" else f"{x} explained" for x in (phrases[:2] + top_ents[:1])]
     year = datetime.now().year
-    lead = (top_ents[:1] + phrases[:2])[:2]  # these also become the first hashtags in the description
-    cand = (lead + ["Shorts"] + list(story.get("tags") or []) + top_ents + phrases[:4] + kws[:8] + derived +
+    cand = (base[:2] + ["Shorts"] + list(story.get("tags") or []) + top_ents + phrases[:5] + kws[:8] + derived +
             PILLAR_TAGS.get(pid, []) + [f"{PILLAR_TAGS.get(pid, ['money tips'])[0]} {year}"])
-    out, seen, used = [], set(), 0
-    for t in cand:
-        t = re.sub(r"\s+", " ", str(t).replace("#", "")).strip()
-        key = t.lower()
-        if len(t) < 3 or len(t) > 30 or key in seen or used + len(t) + 1 > max_chars:
-            continue
-        seen.add(key)
-        out.append(t)
-        used += len(t) + 1
-        return clean_tags(out)
+    return clean_tags(cand, max_total=max_total, max_tags=24)
 
 
 # ---- subtitles as a file (NOT burned into the video) ----
@@ -2023,22 +2143,90 @@ def build_srt(story, bounds, total):
     return "\n".join(cues)
 
 
-def _upload_captions(video_id, story, lang):
-    srt = story.get("srt")
-    if not srt:
-        return
+def upload_youtube_v2(video, story, lang, credits, privacy, thumb=None):
+    """Upload + tags + thumbnail (retried, no extra scopes needed) + captions. Always returns the video id."""
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
-    from googleapiclient.http import MediaInMemoryUpload
+    from googleapiclient.errors import HttpError
+    from googleapiclient.http import MediaFileUpload, MediaInMemoryUpload
+
+    # no 'scopes' here on purpose: the access token then carries every scope the refresh token was granted
     creds = Credentials(None, refresh_token=env("YOUTUBE_REFRESH_TOKEN", "YT_REFRESH_TOKEN"),
                         client_id=env("YOUTUBE_CLIENT_ID", "YT_CLIENT_ID"), client_secret=env("YOUTUBE_CLIENT_SECRET", "YT_CLIENT_SECRET"),
                         token_uri="https://oauth2.googleapis.com/token")
     yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
-    yt.captions().insert(
-        part="snippet",
-        body={"snippet": {"videoId": video_id, "language": lang, "name": "English" if lang == "en" else lang, "isDraft": False}},
-        media_body=MediaInMemoryUpload(srt.encode("utf-8"), mimetype="application/octet-stream")).execute()
-    log("  captions uploaded to YouTube")
+    yc = CFG["youtube"]
+    own = clean_tags(story.get("tags") or [], max_total=330, max_tags=24)
+    tags = clean_tags(own + list(yc.get("extra_tags", [])), max_total=440, max_tags=32) or ["money tips", "personal finance", "Shorts"]
+    log("  tags for upload: " + ", ".join(tags))
+    hash_src = [t for t in own if t.lower() != "shorts"][:2]
+    hashtags = " ".join(["#" + re.sub(r"\W+", "", t.title()) for t in hash_src if re.sub(r"\W+", "", t)] + ["#Shorts"])
+    desc = story["description"].strip()
+    if story.get("sources"):
+        desc += "\n\nSources:\n" + "\n".join(f"- {x['publisher']}: {x['title']}" + (f" {x['url']}" if x.get("url") else "") for x in story["sources"][:4])
+    desc += "\n\n" + hashtags
+    if credits:
+        desc += "\n\nImage credits:\n" + "\n".join(credits)
+    desc += "\n\nEducational content only, not financial, legal or tax advice. Story, images and voice created with AI. Characters and examples are fictional."
+
+    def insert(tag_list):
+        body = {
+            "snippet": {"title": story["title"][:100], "description": desc[:4900], "tags": tag_list, "categoryId": yc["category_id"],
+                        "defaultLanguage": lang, "defaultAudioLanguage": lang},
+            "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": bool(yc["made_for_kids"]),
+                       "containsSyntheticMedia": bool(yc["contains_synthetic_media"])},
+        }
+        media = MediaFileUpload(str(video), mimetype="video/mp4", resumable=True, chunksize=8 * 1024 * 1024)
+        req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
+        resp = None
+        while resp is None:
+            status, resp = req.next_chunk(num_retries=5)
+            if status:
+                log(f"  upload {int(status.progress() * 100)}%")
+        return resp["id"]
+
+    try:
+        vid = insert(tags)
+    except HttpError as e:
+        if "invalidTags" not in str(e):
+            raise
+        log("  YouTube rejected the tags, retrying with safe tags")
+        vid = insert(["money tips", "personal finance", "Shorts"])
+    log(f"  uploaded: https://youtu.be/{vid}  (privacy: {privacy})")
+
+    if thumb is not None and Path(thumb).is_file():
+        tp = Path(thumb)
+        if tp.stat().st_size > 1_900_000:  # YouTube limit is 2 MB
+            im = cv2.imread(str(tp))
+            cv2.imwrite(str(tp), im, [cv2.IMWRITE_JPEG_QUALITY, 82])
+        for attempt in range(6):
+            try:
+                yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(tp), mimetype="image/jpeg")).execute()
+                log("  thumbnail set on YouTube")
+                break
+            except HttpError as e:
+                code = getattr(e.resp, "status", 0)
+                log(f"  thumbnail try {attempt + 1} failed ({code}): {str(e)[:260]}")
+                if code in (401, 403):
+                    log("  -> a 403 here means the channel is not verified for custom thumbnails (verify at youtube.com/verify) or the token lacks permission")
+                    break
+                time.sleep(10)
+            except Exception as e:  # noqa: BLE001
+                log(f"  thumbnail try {attempt + 1} failed: {str(e)[:200]}")
+                time.sleep(10)
+
+    srt = story.get("srt")
+    if srt and CFG.get("drama", {}).get("captions_srt", True):
+        try:
+            yt.captions().insert(
+                part="snippet",
+                body={"snippet": {"videoId": vid, "language": lang, "name": "English" if lang == "en" else lang, "isDraft": False}},
+                media_body=MediaInMemoryUpload(srt.encode("utf-8"), mimetype="application/octet-stream")).execute()
+            log("  captions uploaded to YouTube")
+        except Exception as e:  # noqa: BLE001
+            log(f"  captions NOT uploaded: {str(e)[:300]}")
+            log("  -> captions need a refresh token that includes the youtube.force-ssl scope; the .srt file is saved in the output folder")
+    return vid
 
 
 # ---------------------------------------------------------------------------
@@ -2153,6 +2341,12 @@ def install(g):
         story = orig_make(lang, brief, used_titles)
         srcs = brief.get("sources") or []
         story["topic"] = (brief["topic"] + (" :: " + "; ".join(x["title"][:90] for x in srcs) if srcs else ""))[:400]
+        if CFG.get("drama", {}).get("dynamic_tags", True):
+            try:  # tags are built here, after title, banner and headline are all known
+                story["tags"] = dynamic_tags(story)
+                log("  tags: " + ", ".join(story["tags"][:10]))
+            except Exception as e:  # noqa: BLE001
+                log(f"  (drama) tags skipped: {str(e)[:100]}")
         return story
 
     def fallback_story_b(brief, lang):
@@ -2246,19 +2440,6 @@ def install(g):
     g["reaction"] = lambda emotion, t, pos_x: _P["reaction"](D_BASE.get(emotion, emotion), t, pos_x)
     g["emotion_look"] = lambda emotion, t: _P["look"](D_BASE.get(emotion, emotion), t)
 
-    if dcfg.get("dynamic_tags", True):
-        prev_clean = g["clean_story"]
-
-        def clean_story_d(d):
-            story = prev_clean(d)
-            try:
-                story["tags"] = dynamic_tags(story)
-            except Exception as e:  # noqa: BLE001
-                log(f"  (drama) tags skipped: {str(e)[:100]}")
-            return story
-
-        g["clean_story"] = clean_story_d
-
     prev_render = g["render"]
 
     def render_d(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_wav):
@@ -2283,36 +2464,5 @@ def install(g):
 
     g["render"] = render_d
 
-    
-    
-    g["render"] = render_d
-
-    prev_upload = g["upload_youtube"]
-
-    def upload_d(video, story, lang, credits, privacy, thumb=None):
-        story["tags"] = clean_tags(story.get("tags") or []) or [
-            "money tips", "personal finance", "Shorts"
-        ]
-        log("  tags for upload: " + str(story["tags"]))
-
-        try:
-            vid = prev_upload(video, story, lang, credits, privacy, thumb)
-        except Exception as e:
-            if "invalidTags" not in str(e):
-                raise
-            log("  YouTube rejected the tags, retrying with safe tags")
-            story["tags"] = ["money tips", "personal finance", "Shorts"]
-            vid = prev_upload(video, story, lang, credits, privacy, thumb)
-
-        if dcfg.get("captions_srt", True) and story.get("srt"):
-            try:
-                _upload_captions(vid, story, lang)
-            except Exception as e:
-                log(
-                    f"  captions not uploaded "
-                    f"(the .srt file is saved next to the video): {str(e)[:140]}"
-                )
-
-        return vid
-
-    g["upload_youtube"] = upload_d
+    g["upload_youtube"] = upload_youtube_v2
+    g["log"]("studio_boost installed: no faces, drama acting, designed thumbnail, content tags, SRT captions, no-overlap props, unique images")
