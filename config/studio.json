@@ -398,7 +398,7 @@
     "en": "Speak as a friendly, warm, confident young man of about 25 telling a fascinating story to a close friend. Natural, smooth and crystal clear, a slightly smiling voice, relaxed conversational pace with natural breaths and gentle pitch variation. Playful on the funny lines, serious and a little lower on warnings, excited at the twist. Never robotic and never an announcer. Leave a short pause between paragraphs:",
     "hi": "Read this in Hindi like a gripping true-story podcast host: tense and intriguing, with clear pauses between paragraphs:"
   },
-  "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American finance-related setting, relevant financial objects, no people. Layered depth: detailed foreground and middle ground, hazy financial-district or home-office background, flat open ground area across the lower third.",
+  "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American finance-related setting, relevant financial objects, no people, no faces. Layered depth: detailed foreground and middle ground, hazy financial-district or home-office background, flat open ground area across the lower third.",
   "max_ai_images": 10,
   "image_sources": {
     "art": true,
@@ -410,7 +410,7 @@
     "met": false,
     "aic": false,
     "cleveland": false,
-    "pollinations": true
+    "pollinations": false
   },
   "boost": {
     "art_for_all_scenes": true,
@@ -436,7 +436,15 @@
     "rehook_second": 20,
     "rehook_text": "PLOT TWIST",
     "title_banner": true,
-    "illustrated_mode": true
+    "illustrated_mode": false
+  },
+  "drama": {
+    "no_faces": true,
+    "pop_words": true,
+    "tension_effects": true,
+    "thumbnail": true,
+    "dynamic_tags": true,
+    "captions_srt": true
   },
   "music": {
     "enabled": true,
@@ -467,15 +475,16 @@
       "scam prevention",
       "stock market education",
       "IPO news",
-      "investing basics"
+      "investing basics",
+      "youtube shorts finance",
+      "money plot twist",
+      "protect your money",
+      "financial awareness",
+      "money mistakes",
+      "finance explained",
+      "usa finance"
     ],
-    "hashtags": [
-      "Shorts",
-      "PersonalFinance",
-      "ScamAlert",
-      "MoneyTips",
-      "FinanceNews"
-    ]
+    "hashtags": []
   },
   "currency": "usd",
   "news": {
