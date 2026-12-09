@@ -18,13 +18,14 @@ WHAT IT CHANGES
      how it works, what to check, takeaway) inside about 50 seconds, with smooth bridges between scenes.
   9. THUMBNAIL: Haru big with a white sticker outline, sunburst rays, stylish tilted gradient headline, round badge.
  10. TAGS: content-based tags for every video (+ per-video hashtags).
- 11. UPLOAD: tags, thumbnail with retries, SRT captions, and (v3) PLAYLISTS: every video goes into its
-     content-pillar playlist + an All Episodes playlist. Playlists are created automatically the first time.
+ 11. UPLOAD: tags, thumbnail with retries, SRT captions, and PLAYLISTS: each video goes only into its
+     matching content-pillar playlist. Playlists are created automatically the first time.
  12. SUBTITLES: NOT burned into the video. An .srt file is saved next to the mp4 and uploaded as captions.
 """
 from __future__ import annotations
 
 import bisect
+import json
 import math
 import os
 import random
@@ -2262,13 +2263,11 @@ def build_srt(story, bounds, total):
     return "\n".join(cues)
 
 
-# ---- playlists: one per content pillar + All Episodes (created automatically) ----
+# ---- playlists: add each video only to its matching content-pillar playlist ----
 DEFAULT_PLAYLISTS = {
     "enabled": True,
     "privacy": "public",
     "newest_first": True,
-    "all_episodes": {"title": "Money Plot Twist | All Episodes",
-                     "description": "Every Money Plot Twist short in one place: scams, IPOs, markets, stocks and everyday money, told as 1-minute stories."},
     "by_pillar": {
         "scam_alert": {"title": "Scam Alerts | Spot the Trick", "description": "How today's scams really work, the red flags, and the one step that protects your money."},
         "ipo_watch": {"title": "IPO Watch | Before It Lists", "description": "New listings explained in plain words: filings, pricing, lock-ups and what to check."},
@@ -2294,6 +2293,7 @@ def _find_or_create_playlist(yt, title, desc, privacy, lang):
         r = yt.playlists().list(part="snippet", mine=True, maxResults=50, pageToken=page).execute()
         for it in r.get("items", []):
             if (it.get("snippet", {}).get("title") or "").strip().lower() == title.strip().lower():
+                log(f"  playlist found (reusing): {title}")
                 return it["id"]
         page = r.get("nextPageToken")
         if not page:
@@ -2306,10 +2306,32 @@ def _find_or_create_playlist(yt, title, desc, privacy, lang):
 
 
 def _is_duplicate_playlist_item_error(error):
-    """YouTube returns HTTP 409 / videoAlreadyInPlaylist for an existing item."""
+    """Return True only for YouTube's specific duplicate-video playlist error.
+
+    Do not treat every HTTP 409 as a duplicate: other conflict reasons must be
+    surfaced so a failed playlist insertion is not silently reported as done.
+    """
     status = getattr(getattr(error, "resp", None), "status", 0)
-    message = str(error).lower()
-    return status == 409 or "videoalreadyinplaylist" in message or "requested entity already exists" in message
+    reasons = []
+    api_message = ""
+    try:
+        raw = getattr(error, "content", b"")
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", errors="replace")
+        payload = json.loads(raw) if raw else {}
+        err = payload.get("error", {}) if isinstance(payload, dict) else {}
+        api_message = str(err.get("message", "")).lower()
+        for detail in err.get("errors", []) or []:
+            reasons.append(str(detail.get("reason", "")).lower())
+    except (TypeError, ValueError, AttributeError):
+        pass
+
+    message = (str(error) + " " + api_message + " " + " ".join(reasons)).lower()
+    return (
+        "videoalreadyinplaylist" in message
+        or "video is already in the playlist" in message
+        or (status == 409 and "requested entity already exists" in message)
+    )
 
 
 def add_to_playlists(yt, vid, story, lang="en"):
@@ -2322,8 +2344,6 @@ def add_to_playlists(yt, vid, story, lang="en"):
     wanted = []
     if key in pc["by_pillar"]:
         wanted.append(pc["by_pillar"][key])
-    if pc.get("all_episodes"):
-        wanted.append(pc["all_episodes"])
     for p in wanted:
         title = p.get("title", "")
         if not title:
