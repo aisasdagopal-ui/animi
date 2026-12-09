@@ -2305,17 +2305,6 @@ def _find_or_create_playlist(yt, title, desc, privacy, lang):
     return pid
 
 
-def _playlist_contains_video(yt, playlist_id, video_id):
-    """Fast membership check: YouTube filters playlistItems.list by playlistId + videoId."""
-    result = yt.playlistItems().list(
-        part="id",
-        playlistId=playlist_id,
-        videoId=video_id,
-        maxResults=1,
-    ).execute()
-    return bool(result.get("items"))
-
-
 def _is_duplicate_playlist_item_error(error):
     """YouTube returns HTTP 409 / videoAlreadyInPlaylist for an existing item."""
     status = getattr(getattr(error, "resp", None), "status", 0)
@@ -2342,11 +2331,10 @@ def add_to_playlists(yt, vid, story, lang="en"):
         try:
             plid = _find_or_create_playlist(yt, title, p.get("description", ""), pc.get("privacy", "public"), lang)
 
-            # Avoid a duplicate insert (and an unnecessary HTTP 409) on workflow reruns.
-            if _playlist_contains_video(yt, plid, vid):
-                log(f"  already in playlist: {title} (skipped)")
-                continue
-
+            # Insert directly. YouTube returns HTTP 409 / videoAlreadyInPlaylist
+            # when the video is already present; handle that as a normal skip below.
+            # Avoid a separate playlistItems.list membership check because it can
+            # return playlistNotFound immediately after a playlist is created.
             body = {"snippet": {"playlistId": plid, "resourceId": {"kind": "youtube#video", "videoId": vid}}}
             if pc.get("newest_first", True):
                 body["snippet"]["position"] = 0
