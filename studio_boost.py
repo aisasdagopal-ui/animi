@@ -1,23 +1,26 @@
 # -*- coding: utf-8 -*-
 """
-studio_boost.py  -  upgrade pack for anime_studio.py  (Money Plot Twist)   [ONE FILE, drama included]
+studio_boost.py  -  upgrade pack for anime_studio.py  (Money Plot Twist)   [ONE FILE, v3]
 
 anime_studio.py already ends with:   import studio_boost ; studio_boost.install(globals())   -> nothing to change there.
 
 WHAT IT CHANGES
   1. Props never overlap: collision-aware layout with a guaranteed gap.
-  2. Pictures: different image per scene, museum art, topic photos as ink paintings, drawn fallback.
-     NO FACES: any picture that shows a human face is rejected; AI portraits are switched off.
+  2. Pictures: a real Japanese / Chinese PAINTING of each scene's subject (free Pollinations model), museum art,
+     topic photos as ink paintings, drawn fallback. NO FACES: any picture that shows a human face is rejected.
   3. Camera: 13 director-style moves, emotion-matched, never repeated twice in a row.
   4. Animation: parallax, ink transitions, mood grading, impact flash, speed lines, particles, hanko seal.
-  5. DRAMA: 5 extra expressions (crying, panic, evil, gasp, proud), comic pop words, red tension pulse,
-     heartbeat zoom, shock punch-in, whip blur on scene changes, stronger Gemini drama/acting rules.
-  6. THUMBNAIL: Haru big with a white sticker outline, sunburst rays, stylish tilted gradient headline,
-     round badge, speech bubble (and the scammer when the story has one).
-  7. TAGS: content-based tags for every video (+ per-video hashtags). 
-  9. UPLOAD: own upload function (tags, thumbnail with retries, captions) - replaces upload_youtube in anime_studio.py
- 10. PICTURES: a real Japanese / Chinese PAINTING of each scene's subject (bank, phone, card...) made by the free Pollinations model, faces rejected; museum painting as fallback.
-  8. SUBTITLES: NOT burned into the video. An .srt file is saved next to the mp4 and uploaded to YouTube as captions.
+  5. ACTING (v3): balanced emotions in every story - at most 3 fear scenes, at least 4 happy-side scenes
+     (happy, laughing, excited, proud, wink, smirk), warm proud ending. Checked in code, not only asked from Gemini.
+  6. JOY ANIMATION (v3): happy scenes get a bounce-in, a warm golden glow and twinkling gold sparkles.
+  7. NO POP WORDS (v3): the GASP! / PSST / WHAT?! stickers are gone from the video (and the thumbnail bubble).
+  8. STORYTELLING (v3): a 7-beat story spine that fully explains the point (what happened, why it matters to you,
+     how it works, what to check, takeaway) inside about 50 seconds, with smooth bridges between scenes.
+  9. THUMBNAIL: Haru big with a white sticker outline, sunburst rays, stylish tilted gradient headline, round badge.
+ 10. TAGS: content-based tags for every video (+ per-video hashtags).
+ 11. UPLOAD: tags, thumbnail with retries, SRT captions, and (v3) PLAYLISTS: every video goes into its
+     content-pillar playlist + an All Episodes playlist. Playlists are created automatically the first time.
+ 12. SUBTITLES: NOT burned into the video. An .srt file is saved next to the mp4 and uploaded as captions.
 """
 from __future__ import annotations
 
@@ -124,6 +127,86 @@ def assign_cameras(scenes):
                 cam = rnd.choice(opts or pool)
         sc["camera"] = cam
         prev = cam
+    return scenes
+
+
+# ---------------------------------------------------------------------------
+# 1b. ACTING BALANCE (v3): not every scene shocked - fun, friendly, warm ending
+# ---------------------------------------------------------------------------
+FEAR = {"shocked", "scared", "panic", "gasp", "crying", "angry", "evil"}
+JOY = {"happy", "laughing", "excited", "proud", "wink", "smirk"}
+SOFTEN = {"shocked": "surprised", "gasp": "surprised", "scared": "worried", "panic": "worried",
+          "crying": "sad", "angry": "serious", "evil": "suspicious"}
+JOY_CYCLE = ["happy", "smirk", "excited", "wink", "laughing", "proud"]
+MILD_CYCLE = ["surprised", "worried", "suspicious", "thinking", "serious", "determined"]
+WARM_ENDS = ("proud", "happy", "excited", "laughing")
+
+
+def _alt(group, avoid):
+    for e in group:
+        if e not in avoid:
+            return e
+    return group[0]
+
+
+def balance_emotions(scenes):
+    """Max N fear scenes (hook + climax kept), never two fear scenes in a row, at least M happy-side scenes, warm ending."""
+    n = len(scenes)
+    if n < 3:
+        return scenes
+    dc = CFG.get("drama", {})
+    max_fear = int(dc.get("max_fear_scenes", 3))
+    min_joy = min(n - 2, max(int(dc.get("min_happy_scenes", 4)), round(n * 0.35)))
+    orig = [s.get("emotion", "neutral") for s in scenes]
+    em = list(orig)
+    for i, s in enumerate(scenes):
+        if em[i] == "evil" and s.get("companion") != "scammer":
+            em[i] = "suspicious"
+    if em[-1] not in WARM_ENDS:
+        em[-1] = "proud"
+    if em[-2] in FEAR:
+        em[-2] = "determined"
+    fear = [i for i in range(n) if em[i] in FEAR]
+    mid = n / 2
+    keep = ([0] if 0 in fear else []) + sorted([i for i in fear if i != 0], key=lambda i: abs(i - mid))
+    keep = set(keep[:max_fear])
+    for i in fear:
+        if i not in keep:
+            em[i] = SOFTEN.get(em[i], "worried")
+    for i in range(1, n):
+        if em[i] in FEAR and em[i - 1] in FEAR:
+            em[i] = SOFTEN.get(em[i], "worried")
+    joy = sum(1 for e in em if e in JOY)
+    k = 0
+    for i in range(n - 2, 0, -1):  # relief and 'aha' live in the second half: fill from the back
+        if joy >= min_joy:
+            break
+        if em[i] in JOY or em[i] in FEAR:
+            continue
+        nb = {em[i - 1], em[i + 1] if i + 1 < n else None}
+        e = JOY_CYCLE[k % len(JOY_CYCLE)]
+        if e in nb:
+            e = _alt(JOY_CYCLE, nb)
+        em[i] = e
+        joy += 1
+        k += 1
+    for i in range(1, n):  # never the same face twice in a row
+        if em[i] == em[i - 1]:
+            grp = JOY_CYCLE if em[i] in JOY else MILD_CYCLE
+            em[i] = _alt(grp, {em[i - 1], em[i + 1] if i + 1 < n else None})
+    changed = 0
+    for i, s in enumerate(scenes):
+        if em[i] != orig[i]:
+            s["emotion"] = em[i]
+            s["camera"] = None  # re-picked by assign_cameras to match the new emotion
+            changed += 1
+            if em[i] in JOY and s.get("music") in ("tense", "sad"):
+                s["music"] = "hopeful"
+        if s["emotion"] in JOY and s.get("gesture") in ("cheek", "stop", "facepalm"):
+            s["gesture"] = "cheer" if s["emotion"] in ("excited", "proud") else "open"
+    if scenes[-1].get("gesture") not in ("cheer", "wave", "open", "point"):
+        scenes[-1]["gesture"] = "cheer"
+    log(f"  acting balanced: {changed} scene(s) adjusted; emotions: " + ", ".join(s["emotion"] for s in scenes))
     return scenes
 
 
@@ -1598,7 +1681,7 @@ def _ai_illustration(sc, seed, hashes):
 
 
 # ---------------------------------------------------------------------------
-# 11. DRAMA PACK: no faces, more acting, pop words, tension FX, thumbnail, tags, SRT captions
+# 11. DRAMA PACK: no faces, more acting, tension + JOY FX, thumbnail, tags, SRT captions, playlists
 # ---------------------------------------------------------------------------
 DRAMA = ["crying", "panic", "evil", "gasp", "proud"]
 D_BASE = {"crying": "sad", "panic": "scared", "evil": "suspicious", "gasp": "shocked", "proud": "happy"}
@@ -1765,7 +1848,9 @@ def _sticker(text, width, fill, stroke, burst=None, angle=0.0, seed=0):
 
 
 class _Fx:
-    """Per-render effects (no text on top of the speech): pop words, red tension pulse, heartbeat zoom, shock punch, whip blur."""
+    """Per-render effects: red tension pulse, heartbeat zoom, shock punch, whip blur,
+    JOY effects for happy scenes (bounce-in, warm golden glow, twinkling sparkles).
+    Pop words (GASP!, PSST ...) are OFF by default (drama.pop_words)."""
 
     def __init__(self, story, bounds, total, seed, cfg):
         self.cfg = cfg
@@ -1778,7 +1863,7 @@ class _Fx:
         self.pops, last_word = {}, None
         for i, sc in enumerate(self.scenes):
             e = self.emos[i]
-            if i == 0 or sc.get("rehook") or e not in POP or not cfg.get("pop_words", True):
+            if i == 0 or sc.get("rehook") or e not in POP or not cfg.get("pop_words", False):
                 continue
             if self.emos[i - 1] == e and e not in TENSION:
                 continue
@@ -1786,6 +1871,11 @@ class _Fx:
             last_word = word
             self.pops[i] = (word, rnd.uniform(-9, 9))
         self._stick, self._vmask, self.warned = {}, None, False
+        self.joy_on = bool(cfg.get("joy_effects", True))
+        self._warm = None
+        rs = random.Random(seed * 13 + 5)
+        self._spark = [[(rs.uniform(0.10, 0.90) * W, rs.uniform(0.22, 0.48) * H, rs.uniform(7, 15), rs.uniform(0, 6.28)) for _ in range(10)]
+                       for _ in range(self.n)]
 
     def _scene(self, t):
         return max(0, min(self.n - 1, bisect.bisect_right(self.starts, t) - 1))
@@ -1800,6 +1890,32 @@ class _Fx:
         f *= 1 - 0.34 * s * self._vmask
         f[..., 2] += 60 * s * self._vmask[..., 0]
         return np.clip(f, 0, 255).astype(np.uint8)
+
+    def _joy(self, fr, si, age):
+        """Happy scene: little bounce as it starts, warm golden glow, gold sparkles drifting up for ~2 s."""
+        if self._warm is None:
+            Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+            g = np.exp(-(((X - W / 2) / (W * 0.55)) ** 2 + ((Y - H * 0.60) / (H * 0.40)) ** 2))
+            self._warm = np.ascontiguousarray(np.stack([g * 40, g * 150, g * 255], axis=2).astype(np.uint8))
+        if si > 0 and age < 0.6:
+            z = 1.0 + 0.045 * math.exp(-age * 6) * abs(math.cos(age * 13))
+            M = cv2.getRotationMatrix2D((W / 2, H * 0.60), 0, z)
+            fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        s = (0.11 + 0.04 * math.sin(age * 3.0)) * min(1.0, age / 0.4)
+        fr = cv2.add(fr, cv2.convertScaleAbs(self._warm, alpha=s))
+        if age < 2.4:
+            fade = min(1.0, (2.4 - age) / 0.5)
+            for (x, y, r0, ph) in self._spark[si]:
+                tw = max(0.0, math.sin(age * 5 + ph))
+                rr = r0 * tw * fade
+                if rr < 2:
+                    continue
+                yy = y - 18 * age
+                p1, p2 = (int(x - rr), int(yy)), (int(x + rr), int(yy))
+                cv2.line(fr, p1, p2, (120, 230, 255), 2, cv2.LINE_AA)
+                cv2.line(fr, (int(x), int(yy - rr)), (int(x), int(yy + rr)), (120, 230, 255), 2, cv2.LINE_AA)
+                cv2.circle(fr, (int(x), int(yy)), max(1, int(rr * 0.25)), (255, 255, 255), -1, cv2.LINE_AA)
+        return fr
 
     def process(self, fr, i):
         t = i / FPS
@@ -1820,6 +1936,8 @@ class _Fx:
                 kk = int(27 * (1 - age / 0.22)) | 1
                 if kk >= 3:
                     fr = cv2.blur(fr, (kk, 1))
+        if self.joy_on and e in JOY:
+            fr = self._joy(fr, si, age)
         pop = self.pops.get(si)
         if pop and 0.25 <= age <= 1.45:
             word, ang = pop
@@ -1874,7 +1992,7 @@ class _Proc:
         return getattr(self._p, n)
 
 
-# ---- designed thumbnail: Haru big, sticker outline, sunburst, stylish tilted headline, round badge, speech bubble ----
+# ---- designed thumbnail: Haru big, sticker outline, sunburst, stylish tilted headline, round badge ----
 def _to_bgr_a(img):
     arr = np.asarray(img).astype(np.float32) / 255.0
     return (arr[..., 2::-1] * 255).astype(np.uint8).copy(), arr[..., 3].copy()
@@ -2021,9 +2139,10 @@ def make_thumbnail(story, bgs, thumb_path, seed):
     blend_rgba(img, hb, ha, (W - ha.shape[1]) // 2, int(H * 0.02))
     bb, ba = _round_badge(BADGE_WORD.get(pid, "MONEY"), int(W * 0.30), seed)
     blend_rgba(img, bb, ba, int(W * 0.68), int(H * 0.285))
-    word = POP.get(emo, ["WAIT!"])[seed % len(POP.get(emo, ["WAIT!"]))]
-    sb_, sa = _bubble(word, int(W * 0.52))
-    blend_rgba(img, sb_, sa, int(W * 0.04), int(H * 0.285))
+    if CFG.get("drama", {}).get("thumb_speech_bubble", False):  # OFF by default (no WAIT! / GASP! words)
+        word = POP.get(emo, ["WAIT!"])[seed % len(POP.get(emo, ["WAIT!"]))]
+        sb_, sa = _bubble(word, int(W * 0.52))
+        blend_rgba(img, sb_, sa, int(W * 0.04), int(H * 0.285))
     cv2.rectangle(img, (0, 0), (W - 1, H - 1), (40, 50, 225), 14)
     out = cv2.resize(img, (R["out_width"], R["out_height"]), interpolation=cv2.INTER_CUBIC)
     cv2.imwrite(str(thumb_path), out, [cv2.IMWRITE_JPEG_QUALITY, 92])
@@ -2143,8 +2262,88 @@ def build_srt(story, bounds, total):
     return "\n".join(cues)
 
 
+# ---- playlists: one per content pillar + All Episodes (created automatically) ----
+DEFAULT_PLAYLISTS = {
+    "enabled": True,
+    "privacy": "public",
+    "newest_first": True,
+    "all_episodes": {"title": "Money Plot Twist | All Episodes",
+                     "description": "Every Money Plot Twist short in one place: scams, IPOs, markets, stocks and everyday money, told as 1-minute stories."},
+    "by_pillar": {
+        "scam_alert": {"title": "Scam Alerts | Spot the Trick", "description": "How today's scams really work, the red flags, and the one step that protects your money."},
+        "ipo_watch": {"title": "IPO Watch | Before It Lists", "description": "New listings explained in plain words: filings, pricing, lock-ups and what to check."},
+        "market_news": {"title": "Market News Explained", "description": "Today's market headlines decoded: what moved, why it matters, and what it means for everyday investors."},
+        "stock_watch": {"title": "Stock Watch | Earnings and Company News", "description": "Earnings, buybacks, splits and company news explained simply. Education only, never buy or sell tips."},
+        "personal_finance": {"title": "Everyday Money | Personal Finance Tips", "description": "Credit cards, budgets, savings, 401(k) and the hidden costs nobody mentions."},
+    },
+}
+PLAYLIST_ALIAS = {"latest_money_news": "market_news", "stock_market": "market_news"}
+
+
+def _playlist_cfg():
+    pc = dict(DEFAULT_PLAYLISTS)
+    user = CFG.get("youtube", {}).get("playlists") or {}
+    pc.update({k: v for k, v in user.items() if k != "by_pillar"})
+    pc["by_pillar"] = {**DEFAULT_PLAYLISTS["by_pillar"], **(user.get("by_pillar") or {})}
+    return pc
+
+
+def _find_or_create_playlist(yt, title, desc, privacy, lang):
+    page = None
+    while True:
+        r = yt.playlists().list(part="snippet", mine=True, maxResults=50, pageToken=page).execute()
+        for it in r.get("items", []):
+            if (it.get("snippet", {}).get("title") or "").strip().lower() == title.strip().lower():
+                return it["id"]
+        page = r.get("nextPageToken")
+        if not page:
+            break
+    body = {"snippet": {"title": title[:150], "description": desc[:4900], "defaultLanguage": lang},
+            "status": {"privacyStatus": privacy}}
+    pid = yt.playlists().insert(part="snippet,status", body=body).execute()["id"]
+    log(f"  playlist created: {title}")
+    return pid
+
+
+def add_to_playlists(yt, vid, story, lang="en"):
+    from googleapiclient.errors import HttpError
+    pc = _playlist_cfg()
+    if not pc.get("enabled", True):
+        return
+    key = story.get("pillar_id") or _guess_pillar(" ".join(s.get("narration", "") for s in story.get("scenes", [])))
+    key = PLAYLIST_ALIAS.get(key, key)
+    wanted = []
+    if key in pc["by_pillar"]:
+        wanted.append(pc["by_pillar"][key])
+    if pc.get("all_episodes"):
+        wanted.append(pc["all_episodes"])
+    for p in wanted:
+        title = p.get("title", "")
+        if not title:
+            continue
+        try:
+            plid = _find_or_create_playlist(yt, title, p.get("description", ""), pc.get("privacy", "public"), lang)
+            body = {"snippet": {"playlistId": plid, "resourceId": {"kind": "youtube#video", "videoId": vid}}}
+            if pc.get("newest_first", True):
+                body["snippet"]["position"] = 0
+            try:
+                yt.playlistItems().insert(part="snippet", body=body).execute()
+            except HttpError as e:
+                if "position" in body["snippet"] and getattr(e.resp, "status", 0) == 400:  # playlist sorted automatically: no manual position
+                    body["snippet"].pop("position")
+                    yt.playlistItems().insert(part="snippet", body=body).execute()
+                else:
+                    raise
+            log(f"  added to playlist: {title}")
+        except Exception as e:  # noqa: BLE001
+            log(f"  playlist '{title}' skipped: {str(e)[:220]}")
+            if "insufficient" in str(e).lower() or " 403" in str(e):
+                log("  -> playlists need a refresh token that includes the youtube.force-ssl (or youtube) scope")
+                return
+
+
 def upload_youtube_v2(video, story, lang, credits, privacy, thumb=None):
-    """Upload + tags + thumbnail (retried, no extra scopes needed) + captions. Always returns the video id."""
+    """Upload + tags + thumbnail (retried) + captions + playlists. Always returns the video id."""
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
     from googleapiclient.errors import HttpError
@@ -2226,6 +2425,11 @@ def upload_youtube_v2(video, story, lang, credits, privacy, thumb=None):
         except Exception as e:  # noqa: BLE001
             log(f"  captions NOT uploaded: {str(e)[:300]}")
             log("  -> captions need a refresh token that includes the youtube.force-ssl scope; the .srt file is saved in the output folder")
+
+    try:
+        add_to_playlists(yt, vid, story, lang)
+    except Exception as e:  # noqa: BLE001
+        log(f"  playlists skipped: {str(e)[:200]}")
     return vid
 
 
@@ -2239,18 +2443,36 @@ def _patch(text, old, new):
     return text.replace(old, new, 1)
 
 
+STORY_SPINE = (
+    "STORY SPINE for about $seconds seconds (the whole explanation MUST be finished inside this time; never leave the viewer "
+    "without the answer, the impact and the action):\n"
+    "  Beat 1, HOOK (0 to 3 s): one surprising concrete fact or a relatable 'you' moment. Curiosity first, not fear.\n"
+    "  Beat 2, WHAT HAPPENED (3 to 10 s): the news or situation in one or two plain sentences, naming the source once.\n"
+    "  Beat 3, WHY IT MATTERS TO YOU (10 to 20 s): the real effect on a viewer's money, with ONE small imagined example in simple dollar numbers (say 'imagine').\n"
+    "  Beat 4, RE-HOOK (about 20 s): 'But here's the part most people miss...' or a direct question.\n"
+    "  Beat 5, HOW IT WORKS / THE TWIST (20 to 35 s): the mechanism in 2 or 3 short steps, like explaining to a friend over coffee.\n"
+    "  Beat 6, WHAT TO CHECK (35 to 45 s): exactly two concrete checks or one action viewers can do today, and where to check it (official app, statement, filing, the number on the card).\n"
+    "  Beat 7, PAYOFF (45 s to the end): a one-sentence takeaway that answers the hook, a warm confident line from $hero, then the one-word comment question.\n"
+    "Every scene does ONE job from this list. Each scene starts where the previous one ended, using natural bridges "
+    "('so', 'but', 'here's why', 'that's where it gets interesting', 'and the fix?'). Cut filler, never repeat a point, every sentence must earn its place."
+)
+
 DRAMA_RULES = (
-    "DRAMA AND ACTION RULES (very important): make it feel like a mini movie, not a lecture. "
-    "(a) Give the story a clear trap or villain and a clear stake for the viewer. "
-    "(b) Change $hero's emotion in EVERY scene, never repeat one in two scenes in a row, and use at least eight different ones: shocked, scared, panic, gasp, crying, "
-    "evil (only for the scammer's trick moment), suspicious, smirk, deadpan, excited, proud, determined, wink, laughing. Climax scenes use panic, gasp or shocked. "
-    "(c) Give EVERY scene a different gesture, use action jump for the twist and for relief, and walk for suspense or investigating scenes. "
-    "(d) Use a companion in at least 5 scenes: the scammer in trick scenes, a friend who falls for it or asks questions, the banker or grandma for the safe advice. "
-    "(e) Build in this order: shocking hook, open loop, rising tension, a mid-story twist, relief, then the one clear action. "
-    "(f) Put one comedy beat and one scary beat in the middle. "
-    "(g) The last narration line echoes the first line of the hook so the video loops, then asks a one-word question viewers can answer in the comments "
-    "(for example: comment SCAM if a text like this ever reached you). "
-    "(h) NEVER show or describe a human face, portrait or close-up of a person in image_prompt, art_queries or stock_query: objects, places and scenery only. "
+    "STORY AND ACTING RULES (very important): make it feel like a fun, friendly mini movie, not a lecture and not a horror trailer. "
+    "$hero is the viewer's smart, upbeat friend: curious, witty, calm, always on the viewer's side. "
+    "(a) Emotional arc: curiosity -> concern -> 'aha!' -> relief -> confidence. "
+    "(b) Change $hero's emotion in EVERY scene and never repeat one in two scenes in a row. Use AT MOST three fear emotions in the whole story "
+    "(shocked, scared, panic, gasp, crying, angry), never two of them in a row. Use AT LEAST four happy-side emotions "
+    "(happy, laughing, excited, proud, wink, smirk), and the last two scenes are always happy-side (proud, happy, excited or laughing). "
+    "Other good choices: surprised, curious-looking suspicious, thinking, serious, deadpan, determined. evil only for the scammer's trick moment. "
+    "(c) Give EVERY scene a different gesture: cheer, wave or open for good moments, think for working it out, point for the key fact, stop for a real warning. "
+    "Use action jump for the 'aha' and for relief, and walk for investigating scenes. "
+    "(d) Use a companion in 4 to 6 scenes: the scammer only in trick scenes, Maya (friend) asks the question the viewer is thinking, "
+    "the banker or Grandma Rose gives the safe advice. "
+    "(e) Put one light comedy beat (smirk, deadpan, wink or laughing at a dry joke) in the first half and one clear 'aha!' moment in the second half. "
+    "(f) The last narration line echoes the hook so the video loops, then asks a one-word question viewers can answer in the comments "
+    "(for example: comment CHECKED if you looked at your statement today). "
+    "(g) NEVER show or describe a human face, portrait or close-up of a person in image_prompt, art_queries or stock_query: objects, places and scenery only. "
 )
 TAG_TEXT = ("tags (15 to 20 specific lowercase tags built from THIS video's own content: the exact scam, company, event or product names that appear in the supplied facts, "
             "the mechanism, plain phrases people type into search such as how to ..., is ... a scam, ... explained, and 3 broad tags; no # sign, each under 30 characters, "
@@ -2266,23 +2488,28 @@ def upgrade_prompt(tpl):
                "drift_left / drift_right = calm travelling shot or walking; orbit_left / orbit_right = suspicion, investigating, weighing two options. "
                "Never use the same camera in two scenes in a row. Open with punch_in or zoom_in and end with zoom_out or pan_up.")
     t = _patch(t, "SCENES: split the story into $n_min to $n_max scenes",
-               "SCENES: split the story into 10 to 13 scenes (a new picture every 3 to 4 seconds keeps people watching)")
+               STORY_SPINE + "\n\nSCENES: split the story into 10 to 12 scenes (a new picture every 4 to 5 seconds keeps people watching)")
     t = _patch(t, "1. HOOK, first 3 seconds: a shocking line or a question that opens a curiosity gap.",
-               "1. HOOK, first 3 seconds: a shocking line or a question that opens a curiosity gap, ending with an open loop that promises a payoff later "
-               "(for example: and the last step is the one almost nobody does).")
+               "1. HOOK, first 3 seconds: a surprising concrete fact, a relatable 'you' moment or a question that opens a curiosity gap, ending with an open loop "
+               "that promises a payoff later (for example: and the last step takes ten seconds).")
     t = _patch(t, "3. SUSPENSE: build tension.",
                "2b. RE-HOOK at about 20 seconds: the scene that begins after roughly 45 spoken words MUST open with a pattern interrupt that re-opens curiosity, "
-               "for example 'But here is where it gets weird.', 'Wait, it gets worse.' or a direct question that promises a reveal in the next few seconds. "
-               "3. SUSPENSE: build tension.")
+               "for example 'But here is the part most people miss.', 'Okay, plot twist.' or a direct question that promises a reveal in the next few seconds. "
+               "3. SUSPENSE: build light tension.")
     t = _patch(t, "Style: short punchy spoken sentences,",
-               "Voice: write exactly how a friendly, witty 25-year-old would say it out loud to a friend: contractions, 'you', one idea per sentence, light humour, "
-               "no jargon or stiff words, and one or two comedy beats (a dry joke or playful exaggeration that never distorts a fact). Style: short punchy spoken sentences,")
+               "Voice: write exactly how a friendly, witty, upbeat 25-year-old would say it out loud to a friend: contractions, 'you', one idea per sentence, light humour, "
+               "no jargon or stiff words (explain any money term in five words or less), and one or two comedy beats (a dry joke or playful exaggeration that never distorts a fact). "
+               "Leave the viewer feeling smarter and in control, not scared. Style: short punchy spoken sentences,")
+    t = _patch(t, "Use the stronger ones (shocked, scared, angry, laughing, sad) at the real turning points.",
+               "Keep it fun: fear emotions (shocked, scared, angry) only at one or two real turning points, and plenty of happy ones "
+               "(happy, laughing, excited, proud, wink, smirk), especially for the 'aha' and the ending.")
     t = _patch(t, "Acting: change $hero's emotion",
-               "Acting range: besides the basic emotions use serious (facts and warnings), deadpan or smirk (dry jokes and sarcasm), excited or laughing (fun moments and the twist), "
-               "wink (a sly aside to the viewer). Put at least one comedy beat (deadpan, smirk, laughing or wink) in the middle of the story. "
+               "Acting range: besides the basic emotions use serious (facts and warnings), deadpan or smirk (dry jokes and sarcasm), excited or laughing (fun moments and the 'aha'), "
+               "proud (the smart move), wink (a sly aside to the viewer). Put at least one comedy beat (deadpan, smirk, laughing or wink) in the middle of the story. "
                "Acting: change $hero's emotion")
     t = _patch(t, "- effect: one of $effs",
-               "- effect: one of $effs (embers = rising danger or heat, ink_dust = quiet mystery, rain = sadness or panic, coins = money moments, petals or lanterns = hope)")
+               "- effect: one of $effs (embers = rising danger or heat, ink_dust = quiet mystery, rain = sadness or panic, coins = money moments, "
+               "petals, lanterns or fireflies = hope, relief and happy endings)")
     if CFG.get("boost", {}).get("illustrated_mode"):
         sheet = CFG.get("character_sheet", "").replace("$", "")
         t = _patch(t, "Keep a flat open ground area across the lower third where the characters will stand.",
@@ -2294,12 +2521,13 @@ def upgrade_prompt(tpl):
     else:
         t = _patch(t, "No people, no text or letters.",
                    "No people, no faces, no text or letters. State the camera angle that matches the scene's camera (low angle, high angle, wide establishing shot, close-up on one object) "
-                   "and keep the look classical sumi-e or ukiyo-e. Every scene must be a visibly different place, object and colour mood so no two pictures look alike.")
+                   "and keep the look classical sumi-e or ukiyo-e. Every scene must be a visibly different place, object and colour mood so no two pictures look alike. "
+                   "Happy scenes get warm golden light; warning scenes get cool blue dusk.")
     t = _patch(t, 'Return ONLY valid JSON in this shape:\n{"title":"","description":"","tags":[]',
                'Return ONLY valid JSON in this shape:\n{"title":"","banner":"","description":"","tags":[]')
     t = _patch(t, "Also give: title (max 60 characters",
-               "Also give: banner (2 to 4 words, ALL CAPS, max 24 characters: a gut-punch headline for the huge on-screen title and the thumbnail, in the style of DO NOT TRUST HER, THE IPO TRAP or FAKE TEXT ALERT; "
-               "no quotation marks), title (max 60 characters")
+               "Also give: banner (2 to 4 words, ALL CAPS, max 24 characters: a punchy headline for the huge on-screen title and the thumbnail, in the style of THE IPO TRAP, "
+               "CHECK THIS FIRST or FAKE TEXT ALERT; no quotation marks), title (max 60 characters")
     t = _patch(t, "tags (12 to 15 short tags about personal finance, scams, money news and this topic, no # sign)", TAG_TEXT)
     t = _patch(t, "Make the 3 terms different and ordered from best match to safest.",
                "Make the 3 terms different and ordered from best match to safest: the first is the best classical motif, the second a broader related subject, "
@@ -2307,7 +2535,8 @@ def upgrade_prompt(tpl):
     t = _patch(t, "The angle nobody talks about: $angle",
                "Angle, story format and viewer lens (follow ALL of them so this episode is clearly different from earlier ones): $angle")
     t = _patch(t, "HOW TO WRITE IT (about $words words, spoken in about $seconds seconds)",
-               "HOW TO WRITE IT (about $words words, spoken in about $seconds seconds). Open with the most surprising concrete fact from the supplied facts. "
+               "HOW TO WRITE IT (about $words words, spoken in about $seconds seconds; finish the full explanation within this length). "
+               "Open with the most surprising concrete fact from the supplied facts. "
                "For IPO, market and stock stories explain the mechanism (why it matters, what to check) without naming what to buy or sell")
     t = _patch(t, "Return ONLY valid JSON in this shape:", DRAMA_RULES + "\n\nReturn ONLY valid JSON in this shape:")
     return Template(t)
@@ -2319,7 +2548,10 @@ EXPORTS = ["get_brief", "camera_frame", "reveal_field", "layout_props", "Particl
 def install(g):
     """Called from anime_studio.py:  studio_boost.install(globals())"""
     CFG_ = g["CFG"]
-    dcfg = CFG_.get("drama", {})
+    dcfg = CFG_.setdefault("drama", {})
+    dcfg.setdefault("pop_words", False)
+    dcfg.setdefault("thumb_speech_bubble", False)
+    dcfg.setdefault("joy_effects", True)
     if dcfg.get("no_faces", True):  # no AI cartoon portraits, no face pictures anywhere
         CFG_.setdefault("boost", {})["illustrated_mode"] = False
         CFG_.setdefault("image_sources", {})["pollinations"] = False
@@ -2331,6 +2563,10 @@ def install(g):
 
     def clean_story_b(d):
         story = orig_clean(d)
+        try:
+            balance_emotions(story["scenes"])
+        except Exception as e:  # noqa: BLE001
+            log(f"  (acting) balance skipped: {str(e)[:100]}")
         assign_cameras(story["scenes"])
         story["banner"] = _banner_text(d, story)
         return story
@@ -2465,4 +2701,4 @@ def install(g):
     g["render"] = render_d
 
     g["upload_youtube"] = upload_youtube_v2
-    g["log"]("studio_boost installed: no faces, drama acting, designed thumbnail, content tags, SRT captions, no-overlap props, unique images")
+    g["log"]("studio_boost v3 installed: balanced happy acting, joy FX, no pop words, story spine, playlists, no faces, SRT captions")
