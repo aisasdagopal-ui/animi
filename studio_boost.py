@@ -18,14 +18,13 @@ WHAT IT CHANGES
      how it works, what to check, takeaway) inside about 50 seconds, with smooth bridges between scenes.
   9. THUMBNAIL: Haru big with a white sticker outline, sunburst rays, stylish tilted gradient headline, round badge.
  10. TAGS: content-based tags for every video (+ per-video hashtags).
- 11. UPLOAD: tags, thumbnail with retries, SRT captions, and PLAYLISTS: each video goes only into its
-     matching content-pillar playlist. Playlists are created automatically the first time.
+ 11. UPLOAD: tags, thumbnail with retries, SRT captions, and PLAYLISTS: each NEW video goes into ONE playlist only:
+     Scam Alerts, IPO Watch, Market News, Stock Watch or Everyday Money (made once if missing, nothing else is created).
  12. SUBTITLES: NOT burned into the video. An .srt file is saved next to the mp4 and uploaded as captions.
 """
 from __future__ import annotations
 
 import bisect
-import json
 import math
 import os
 import random
@@ -2263,125 +2262,137 @@ def build_srt(story, bounds, total):
     return "\n".join(cues)
 
 
-# ---- playlists: add each video only to its matching content-pillar playlist ----
-DEFAULT_PLAYLISTS = {
-    "enabled": True,
-    "privacy": "public",
-    "newest_first": True,
-    "by_pillar": {
-        "scam_alert": {"title": "Scam Alerts | Spot the Trick", "description": "How today's scams really work, the red flags, and the one step that protects your money."},
-        "ipo_watch": {"title": "IPO Watch | Before It Lists", "description": "New listings explained in plain words: filings, pricing, lock-ups and what to check."},
-        "market_news": {"title": "Market News Explained", "description": "Today's market headlines decoded: what moved, why it matters, and what it means for everyday investors."},
-        "stock_watch": {"title": "Stock Watch | Earnings and Company News", "description": "Earnings, buybacks, splits and company news explained simply. Education only, never buy or sell tips."},
-        "personal_finance": {"title": "Everyday Money | Personal Finance Tips", "description": "Credit cards, budgets, savings, 401(k) and the hidden costs nobody mentions."},
-    },
+# ---- playlists: ONLY the 5 content-pillar playlists; each NEW video goes into its own pillar playlist ----
+PLAYLIST_NAMES = {
+    "scam_alert": "Scam Alerts", "ipo_watch": "IPO Watch", "market_news": "Market News",
+    "stock_watch": "Stock Watch", "personal_finance": "Everyday Money",
+}
+PLAYLIST_DESC = {
+    "scam_alert": "How today's scams really work, the red flags, and the one step that protects your money.",
+    "ipo_watch": "New listings explained in plain words: filings, pricing, lock-ups and what to check.",
+    "market_news": "Today's market headlines decoded: what moved, why it matters, and what it means for everyday investors.",
+    "stock_watch": "Earnings, buybacks, splits and company news explained simply. Education only, never buy or sell tips.",
+    "personal_finance": "Credit cards, budgets, savings, 401(k) and the hidden costs nobody mentions.",
 }
 PLAYLIST_ALIAS = {"latest_money_news": "market_news", "stock_market": "market_news"}
+_PL_CACHE: dict = {}
+
+
+def _norm(s):
+    return re.sub(r"[^a-z0-9]+", " ", (s or "").lower()).strip()
 
 
 def _playlist_cfg():
-    pc = dict(DEFAULT_PLAYLISTS)
     user = CFG.get("youtube", {}).get("playlists") or {}
-    pc.update({k: v for k, v in user.items() if k != "by_pillar"})
-    pc["by_pillar"] = {**DEFAULT_PLAYLISTS["by_pillar"], **(user.get("by_pillar") or {})}
+    pc = {"enabled": True, "privacy": "public", "newest_first": True, "create_missing": True, "rename_to_exact": True}
+    pc.update({k: v for k, v in user.items() if k in pc})
+    ub = user.get("by_pillar") or {}
+    pc["by_pillar"] = {}
+    for key, name in PLAYLIST_NAMES.items():  # only these 5, nothing else is ever created
+        u = ub.get(key) or {}
+        pc["by_pillar"][key] = {"title": (u.get("title") or name).strip(), "description": u.get("description") or PLAYLIST_DESC[key],
+                                "id": str(u.get("id") or "").strip()}
     return pc
 
 
-def _find_or_create_playlist(yt, title, desc, privacy, lang):
-    page = None
-    while True:
-        r = yt.playlists().list(part="snippet", mine=True, maxResults=50, pageToken=page).execute()
-        for it in r.get("items", []):
-            if (it.get("snippet", {}).get("title") or "").strip().lower() == title.strip().lower():
-                log(f"  playlist found (reusing): {title}")
-                return it["id"]
-        page = r.get("nextPageToken")
-        if not page:
-            break
-    body = {"snippet": {"title": title[:150], "description": desc[:4900], "defaultLanguage": lang},
-            "status": {"privacyStatus": privacy}}
+def _http_reason(e):
+    """Readable YouTube error: status, reason code and message."""
+    try:
+        import json as _json
+        err = _json.loads(e.content.decode("utf-8", "ignore")).get("error", {})
+        reasons = ",".join(x.get("reason", "") for x in err.get("errors", []))
+        return f"{getattr(e.resp, 'status', '?')} {reasons} - {err.get('message', '')}".strip()
+    except Exception:  # noqa: BLE001
+        return str(e)[:300]
+
+
+def _my_playlists(yt):
+    if "list" not in _PL_CACHE:
+        out, page = [], None
+        for _ in range(20):
+            r = yt.playlists().list(part="snippet", mine=True, maxResults=50, pageToken=page).execute()
+            out += [(it["id"], it.get("snippet", {}).get("title", ""), it.get("snippet", {}).get("description", "")) for it in r.get("items", [])]
+            page = r.get("nextPageToken")
+            if not page:
+                break
+        _PL_CACHE["list"] = out
+        log(f"  channel playlists found: {', '.join(x[1] for x in out) or 'none'}")
+    return _PL_CACHE["list"]
+
+
+def _resolve_playlist(yt, p, pc, lang):
+    """Fixed id from studio.json > existing playlist with the same (or longer) name > create it once."""
+    if p["id"]:
+        return p["id"]
+    want = _norm(p["title"])
+    mine = _my_playlists(yt)
+    exact = [x for x in mine if _norm(x[1]) == want]
+    loose = [x for x in mine if _norm(x[1]).startswith(want + " ")]  # e.g. an older 'Scam Alerts | Spot the Trick'
+    hit = (exact or loose or [None])[0]
+    if hit:
+        if not exact and pc["rename_to_exact"]:
+            try:
+                yt.playlists().update(part="snippet", body={"id": hit[0], "snippet": {"title": p["title"], "description": hit[2] or p["description"]}}).execute()
+                log(f"  playlist renamed: '{hit[1]}' -> '{p['title']}'")
+            except Exception as e:  # noqa: BLE001
+                log(f"  playlist rename skipped: {str(e)[:150]}")
+        return hit[0]
+    if not pc["create_missing"]:
+        log(f"  playlist '{p['title']}' not found on the channel and create_missing is off")
+        return None
+    body = {"snippet": {"title": p["title"][:150], "description": p["description"][:4900], "defaultLanguage": lang},
+            "status": {"privacyStatus": pc["privacy"]}}
     pid = yt.playlists().insert(part="snippet,status", body=body).execute()["id"]
-    log(f"  playlist created: {title}")
+    _PL_CACHE["list"].append((pid, p["title"], p["description"]))
+    log(f"  playlist created: {p['title']}")
     return pid
 
 
-def _is_duplicate_playlist_item_error(error):
-    """Return True only for YouTube's specific duplicate-video playlist error.
-
-    Do not treat every HTTP 409 as a duplicate: other conflict reasons must be
-    surfaced so a failed playlist insertion is not silently reported as done.
-    """
-    status = getattr(getattr(error, "resp", None), "status", 0)
-    reasons = []
-    api_message = ""
-    try:
-        raw = getattr(error, "content", b"")
-        if isinstance(raw, bytes):
-            raw = raw.decode("utf-8", errors="replace")
-        payload = json.loads(raw) if raw else {}
-        err = payload.get("error", {}) if isinstance(payload, dict) else {}
-        api_message = str(err.get("message", "")).lower()
-        for detail in err.get("errors", []) or []:
-            reasons.append(str(detail.get("reason", "")).lower())
-    except (TypeError, ValueError, AttributeError):
-        pass
-
-    message = (str(error) + " " + api_message + " " + " ".join(reasons)).lower()
-    return (
-        "videoalreadyinplaylist" in message
-        or "video is already in the playlist" in message
-        or (status == 409 and "requested entity already exists" in message)
-    )
-
-
 def add_to_playlists(yt, vid, story, lang="en"):
+    """Adds ONLY the newly uploaded video to its ONE pillar playlist (Scam Alerts, IPO Watch, Market News, Stock Watch, Everyday Money)."""
     from googleapiclient.errors import HttpError
     pc = _playlist_cfg()
     if not pc.get("enabled", True):
+        log("  playlists off in studio.json")
         return
-    key = story.get("pillar_id") or _guess_pillar(" ".join(s.get("narration", "") for s in story.get("scenes", [])))
-    key = PLAYLIST_ALIAS.get(key, key)
-    wanted = []
-    if key in pc["by_pillar"]:
-        wanted.append(pc["by_pillar"][key])
-    for p in wanted:
-        title = p.get("title", "")
-        if not title:
-            continue
+    blob = " ".join(s.get("narration", "") for s in story.get("scenes", []))
+    key = PLAYLIST_ALIAS.get(story.get("pillar_id") or "", story.get("pillar_id") or "")
+    if key not in pc["by_pillar"]:
+        key = _guess_pillar(blob)
+    p = pc["by_pillar"][key]
+    log(f"  playlist for this video: {p['title']} (pillar: {key})")
+    try:
+        plid = _resolve_playlist(yt, p, pc, lang)
+    except HttpError as e:
+        reason = _http_reason(e)
+        log(f"  playlist lookup failed: {reason}")
+        if "insufficient" in reason.lower() or reason.startswith("403"):
+            log("  -> the token used here has no youtube.force-ssl scope (see the 'YouTube token' line above)")
+        return
+    if not plid:
+        return
+    body = {"snippet": {"playlistId": plid, "resourceId": {"kind": "youtube#video", "videoId": vid}}}
+    if pc.get("newest_first", True):
+        body["snippet"]["position"] = 0
+    for attempt in range(8):
         try:
-            plid = _find_or_create_playlist(yt, title, p.get("description", ""), pc.get("privacy", "public"), lang)
-
-            # Insert directly. YouTube returns HTTP 409 / videoAlreadyInPlaylist
-            # when the video is already present; handle that as a normal skip below.
-            # Avoid a separate playlistItems.list membership check because it can
-            # return playlistNotFound immediately after a playlist is created.
-            body = {"snippet": {"playlistId": plid, "resourceId": {"kind": "youtube#video", "videoId": vid}}}
-            if pc.get("newest_first", True):
-                body["snippet"]["position"] = 0
-            try:
-                yt.playlistItems().insert(part="snippet", body=body).execute()
-            except HttpError as e:
-                if "position" in body["snippet"] and getattr(e.resp, "status", 0) == 400:  # playlist sorted automatically: no manual position
-                    body["snippet"].pop("position")
-                    try:
-                        yt.playlistItems().insert(part="snippet", body=body).execute()
-                    except HttpError as retry_error:
-                        if _is_duplicate_playlist_item_error(retry_error):
-                            log(f"  already in playlist: {title} (duplicate insert ignored)")
-                            continue
-                        raise
-                elif _is_duplicate_playlist_item_error(e):
-                    # Covers the small race between the membership check and the insert.
-                    log(f"  already in playlist: {title} (duplicate insert ignored)")
-                    continue
-                else:
-                    raise
-            log(f"  added to playlist: {title}")
-        except Exception as e:  # noqa: BLE001
-            log(f"  playlist '{title}' skipped: {str(e)[:220]}")
-            if "insufficient" in str(e).lower() or " 403" in str(e):
-                log("  -> playlists need a refresh token that includes the youtube.force-ssl (or youtube) scope")
-                return
+            yt.playlistItems().insert(part="snippet", body=body).execute()
+            log(f"  added to playlist: {p['title']}")
+            return
+        except HttpError as e:
+            code, reason = getattr(e.resp, "status", 0), _http_reason(e)
+            if code == 400 and "position" in body["snippet"]:  # playlist is auto-sorted: add without a position
+                body["snippet"].pop("position")
+                continue
+            if code in (404, 409, 429, 500, 503) or "videoNotFound" in reason:  # brand-new video not visible yet: wait and retry
+                log(f"  playlist add try {attempt + 1}: {reason[:160]} (waiting 15 s)")
+                time.sleep(15)
+                continue
+            log(f"  playlist add failed: {reason}")
+            if code == 403:
+                log("  -> 403: token scope missing, or the playlist belongs to another channel / Brand account")
+            return
+    log("  playlist add gave up after retries")
 
 
 def upload_youtube_v2(video, story, lang, credits, privacy, thumb=None):
@@ -2395,6 +2406,17 @@ def upload_youtube_v2(video, story, lang, credits, privacy, thumb=None):
     creds = Credentials(None, refresh_token=env("YOUTUBE_REFRESH_TOKEN", "YT_REFRESH_TOKEN"),
                         client_id=env("YOUTUBE_CLIENT_ID", "YT_CLIENT_ID"), client_secret=env("YOUTUBE_CLIENT_SECRET", "YT_CLIENT_SECRET"),
                         token_uri="https://oauth2.googleapis.com/token")
+    tok_var = "YOUTUBE_REFRESH_TOKEN" if os.environ.get("YOUTUBE_REFRESH_TOKEN") else "YT_REFRESH_TOKEN"
+    try:  # show which secret is used and what it may do (playlists + captions need youtube.force-ssl)
+        from google.auth.transport.requests import Request
+        creds.refresh(Request())
+        sc = requests.get("https://oauth2.googleapis.com/tokeninfo", params={"access_token": creds.token}, timeout=15).json().get("scope", "")
+        log(f"  YouTube token from secret {tok_var}; scopes: {sc or 'unknown'}")
+        if not any(x.endswith("/youtube") or x.endswith("youtube.force-ssl") for x in sc.split()):
+            log(f"  !! secret {tok_var} has NO youtube.force-ssl scope: playlists and captions will fail. Put the NEW refresh token in {tok_var}"
+                + (" (YOUTUBE_REFRESH_TOKEN is used before YT_REFRESH_TOKEN)" if tok_var == "YOUTUBE_REFRESH_TOKEN" else ""))
+    except Exception as e:  # noqa: BLE001
+        log(f"  token check skipped: {str(e)[:150]}")
     yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
     yc = CFG["youtube"]
     own = clean_tags(story.get("tags") or [], max_total=330, max_tags=24)
