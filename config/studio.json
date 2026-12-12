@@ -333,8 +333,8 @@
       ]
     }
   ],
-  "target_seconds": 50,
-  "max_seconds": 58,
+  "target_seconds": 54,
+  "max_seconds": 60,
   "words_per_second": {
     "en": 2.4,
     "hi": 2.2
@@ -395,7 +395,7 @@
     "hi": "Kore"
   },
   "tts_style": {
-    "en": "Speak as a friendly, warm, upbeat young man of about 25 telling a fascinating story to a close friend. Natural, smooth and crystal clear, a smiling voice, relaxed conversational pace with natural breaths and lively pitch variation. Playful and bright on the funny lines and the happy moments, a little lower and serious on warnings, genuinely excited at the twist and confident and proud at the ending. Never robotic and never an announcer. Leave a short pause between paragraphs:",
+    "en": "Speak like a captivating campfire storyteller: a warm, expressive young man of about 25 with a smiling voice, natural breaths and real emotion. Open the hook with curiosity and energy, slow down and lower the voice for the old tale ('Long ago...'), build excitement at the twist, then become clear, friendly and confident for the real-world facts and the lesson. Playful on funny lines, genuinely proud at the ending. Never robotic, never a news announcer. Leave a short pause between paragraphs:",
     "hi": "Read this in Hindi like a gripping true-story podcast host: warm, intriguing and friendly, with clear pauses between paragraphs:"
   },
   "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American finance-related setting, relevant financial objects, no people, no faces. Layered depth: detailed foreground and middle ground, hazy financial-district or home-office background, flat open ground area across the lower third.",
@@ -693,5 +693,13 @@
   "illustrated_max_images": 10,
   "illustrated_time_budget_s": 480,
   "illustration_style": "Modern editorial vector cartoon illustration, bold flat shapes with subtle paper-grain texture, exaggerated expressive faces with big noses and small eyes, clean thick outlines, warm cinematic sunset gradient lighting, saturated colors, dramatic close-up portrait",
-  "character_sheet": "Main character Haru: a friendly 25-year-old man with messy black hair, big expressive eyes, warm skin tone, indigo hoodie and a small red scarf. Recurring people: Maya, a young woman with a long dark braid and a yellow jacket; Mr. Park, a middle-aged shopkeeper with a mustache and a flat cap; Grandma Rose, a kind elderly woman with white hair in a bun and round glasses; the banker, a man in glasses with a red tie; the scammer, a sly figure in a dark hood and sunglasses."
+  "character_sheet": "Main character Haru: a friendly 25-year-old man with messy black hair, big expressive eyes, warm skin tone, indigo hoodie and a small red scarf. Recurring people: Maya, a young woman with a long dark braid and a yellow jacket; Mr. Park, a middle-aged shopkeeper with a mustache and a flat cap; Grandma Rose, a kind elderly woman with white hair in a bun and round glasses; the banker, a man in glasses with a red tie; the scammer, a sly figure in a dark hood and sunglasses.",
+  "world": {
+    "fable_story": true,
+    "backgrounds": true,
+    "premium_prompt": true,
+    "broll_clips": 2,
+    "broll_seconds": 3.0,
+    "time_budget_s": 150
+  }
 }
