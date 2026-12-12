@@ -255,21 +255,52 @@ def prop_moon(p, t, u):
     p.ell((cx + 34, 0), (40, 10), (140, 140, 146), 0)
 
 
+def prop_lion(p, t, u):
+    """Chinese guardian lion of the temple gate: stone body, golden mane, fierce eyes, paw on a pearl."""
+    STONE, MANE, FACE = (170, 172, 176), (40, 140, 228), (96, 184, 240)
+    p.poly([(-96, 0), (96, 0), (90, -34), (-90, -34)], (140, 140, 148), 2.6)
+    p.line([(-70, -34), (-70, -4)], (110, 110, 118), 2.0)
+    sw = 8 * math.sin(t * 2.0)
+    p.line([(-58, -96), (-96, -120 + sw), (-104, -84 + sw)], INK, 14.0)
+    p.line([(-58, -96), (-96, -120 + sw), (-104, -84 + sw)], MANE, 9.0)
+    p.ell((-6, -88), (62, 54), STONE, 2.8)
+    p.poly([(-30, -34), (-4, -34), (-6, -80), (-34, -80)], STONE, 2.2)
+    p.poly([(30, -34), (60, -34), (56, -84), (28, -84)], STONE, 2.2)
+    p.ell((56, -52), (21, 21), VERM, 2.4)  # pearl ball under the right paw
+    p.ell((50, -58), (7, 5), (150, 150, 240), 0)
+    for a in range(0, 360, 30):  # mane
+        p.ell((8 + 56 * math.cos(math.radians(a)), -170 + 50 * math.sin(math.radians(a))), (19, 19), MANE, 2.0)
+    p.ell((8, -170), (46, 42), FACE, 2.6)
+    p.ell((-12, -180), (9, 9), WHITE, 1.8)
+    p.ell((28, -180), (9, 9), WHITE, 1.8)
+    p.ell((-12, -179), (4, 4), INK, 0)
+    p.ell((28, -179), (4, 4), INK, 0)
+    p.line([(-26, -196), (-2, -188)], INK, 4.4)  # fierce brows
+    p.line([(42, -196), (18, -188)], INK, 4.4)
+    p.ell((8, -166), (11, 8), INK, 0)
+    p.line([(8, -158), (8, -150)], INK, 2.2)
+    p.line([(-12, -150), (8, -146), (28, -150)], INK, 2.4)
+    p.poly([(-6, -148), (0, -148), (-3, -140)], WHITE, 1.2)
+    p.poly([(16, -148), (22, -148), (19, -140)], WHITE, 1.2)
+    p.ell((8, -128), (8, 8), GOLD, 2.0)  # bell
+    p.line([(-24, -134), (40, -134)], VERM, 4.0)
+
+
 NEW_PROPS = {  # name: (draw fn, standing on the ground?, size multiplier)
     "fox": (prop_fox, True, 1.0), "crane": (prop_crane, False, 1.0), "tiger": (prop_tiger, True, 1.0),
     "koi": (prop_koi, False, 1.0), "panda": (prop_panda, True, 1.0), "cat": (prop_cat, True, 1.0),
     "dragon": (prop_dragon, False, 1.0), "pagoda": (prop_pagoda, True, 1.0), "torii": (prop_torii, True, 1.0),
-    "mountain": (prop_mountain, True, 1.0), "moon": (prop_moon, False, 1.0),
+    "mountain": (prop_mountain, True, 1.0), "moon": (prop_moon, False, 1.0), "lion": (prop_lion, True, 1.0),
 }
 NEW_EXT = {  # name: (half width, height above, depth below) for the no-overlap layout
     "fox": (180, 200, 4), "crane": (172, 120, 60), "tiger": (184, 214, 4), "koi": (140, 60, 56), "panda": (100, 240, 4),
     "cat": (84, 210, 4), "dragon": (190, 90, 90), "pagoda": (140, 380, 4), "torii": (160, 240, 4), "mountain": (200, 240, 4),
-    "moon": (112, 112, 112),
+    "moon": (112, 112, 112), "lion": (150, 240, 4),
 }
 PROP_MEANING = (
     " fox = a tricky seller or scammer in a tale; crane = patience, waiting, a calm observer; tiger = a powerful, risky market; "
     "koi = growth and perseverance; panda = calm, steady saving; cat = lucky coins and small daily spending; dragon = big luck, big promises or a hype wave; "
-    "pagoda = a long-term goal or an institution; torii = a gateway, the moment of decision or a listing day; mountain = a big climb or risk; "
+    "lion = the stone guardian of the temple gate (rules, safety checks, the gatekeeper); pagoda = a long-term goal or an institution; torii = a gateway, the moment of decision or a listing day; mountain = a big climb or risk; "
     "moon = a secret, a night-time trick or something far away."
 )
 
@@ -340,76 +371,171 @@ def _pine(img, x, y, s, col):
         cv2.fillPoly(img, [np.array([(x - w, yy), (x, yy - 18 * s), (x + w, yy)], np.int32)], col, cv2.LINE_AA)
 
 
+NOIR = ((0.05, 0.05, 0.06), (0.02, 0.30, 0.74), (0.06, 0.48, 1.00))  # black ink night with an orange sky glow (tiger / fox / dragon scenes)
+
+
+def _premult8(rgb8, a8):
+    pre = cv2.multiply(rgb8, cv2.merge([a8, a8, a8]), scale=1 / 255.0)
+    return np.dstack([pre, a8])
+
+
+def _premult(rgb_f, alpha_f):
+    a8 = (np.clip(alpha_f, 0, 1) * 255 + 0.5).astype(np.uint8)
+    return _premult8((np.clip(rgb_f, 0, 1) * 255 + 0.5).astype(np.uint8), a8)
+
+
+def _halo(rgb8, a8, x, y, r, col, val):
+    m = np.zeros_like(a8)
+    cv2.circle(m, (x, y), r, int(val), -1, cv2.LINE_AA)
+    sel = m > a8
+    rgb8[sel] = col
+    a8[sel] = m[sel]
+
+
+class _Layer:
+    __slots__ = ("img", "kind", "depth", "vx")
+
+    def __init__(self, img, kind, depth, vx=0.0):
+        self.img, self.kind, self.depth, self.vx = img, kind, depth, vx
+
+
+def _cam_M(Wb, Hb, s, fx, fy, rot, t, shake, W, H, depth, vx):
+    """Same virtual camera as the flat pictures, but every layer moves by its own amount: far = little, near = a lot (parallax)."""
+    p = 0.22 + 0.78 * depth
+    sl = 1.0 + (s - 1.0) * (0.6 + 0.8 * depth)
+    vw, vh = min(W * sl, Wb), min(H * sl, Hb)
+    cx0, cy0 = vw / 2 + fx * (Wb - vw), vh / 2 + fy * (Hb - vh)
+    cx = Wb / 2 + (cx0 - Wb / 2) * p + (depth - 0.5) * 26 * math.sin(t * 0.4) + vx * t + 2.5 * math.sin(t * 0.9)
+    cy = Hb / 2 + (cy0 - Hb / 2) * p + 2.5 * math.cos(t * 0.7)
+    if shake > 0:
+        d = shake * math.exp(-t * 2.6)
+        cx += d * math.sin(t * 37.0)
+        cy += d * math.cos(t * 31.0)
+    kx, ky = W / vw, H / vh
+    th = math.radians(rot)
+    c, sn = math.cos(th), math.sin(th)
+    return np.array([[kx * c, kx * sn, W / 2 - kx * (c * cx + sn * cy)],
+                     [-ky * sn, ky * c, H / 2 - ky * (-sn * cx + c * cy)]], np.float32)
+
+
+class WorldScene:
+    """Layered, ANIMATED sumi-e world: sky, drifting clouds, six ink mountain ridges with temples and pines, three drifting mist banks,
+    misty ground. Each layer is a separate picture so the camera moves them at different speeds (real parallax depth)."""
+
+    def __init__(self, sc, seed, w, h):
+        self.w, self.h = w, h
+        rng = np.random.default_rng(seed)
+        mood = sc.get("music") if sc.get("music") in MOODS else "calm"
+        props = set(sc.get("props") or [])
+        noir = mood in ("tense", "mystery") and bool(props & {"tiger", "fox", "dragon", "lion"})
+        top, hor, sun = (np.array(c, np.float32) for c in (NOIR if noir else MOODS[mood]))
+        Y = np.arange(h, dtype=np.float32)[:, None]
+        X = np.arange(w, dtype=np.float32)[None, :]
+        L = []
+        f = np.clip(Y / (h * 0.62), 0, 1) ** 1.5
+        sky = (top[None, None, :] * (1 - f[..., None]) + hor[None, None, :] * f[..., None]) * np.ones((1, w, 1), np.float32)
+        sx, sy, sr = rng.uniform(0.28, 0.72) * w, rng.uniform(0.30, 0.42) * h, 0.10 * w
+        d = np.sqrt((X - sx) ** 2 + (Y - sy) ** 2)
+        disc = np.clip((sr - d) / 3.0 + 0.5, 0, 1)[..., None]
+        sky = sky * (1 - 0.95 * disc) + sun[None, None, :] * 0.95 * disc
+        L.append(_Layer((np.clip(sky, 0, 1) * 255).astype(np.uint8), "sky", 0.0))
+        glow = np.exp(-(d / (sr * 3.4)) ** 2)[..., None] * 0.5
+        L.append(_Layer((np.clip(sun[None, None, :] * glow, 0, 1) * 255).astype(np.uint8), "add", 0.02))
+        cl = np.zeros((h, w, 3), np.float32)  # brush-stroke clouds, orange near the sun
+        for _ in range(11):
+            cy, cx = rng.uniform(0.10, 0.52) * h, rng.uniform(0.0, 1.0) * w
+            near = math.exp(-(((cx - sx) / (0.5 * w)) ** 2 + ((cy - sy) / (0.25 * h)) ** 2))
+            col = np.array([0.20, 0.55, 0.95], np.float32) * near + np.array([0.30, 0.30, 0.33], np.float32) * (1 - near)
+            if noir:
+                col = np.array([0.06, 0.36, 0.85], np.float32) * near + np.array([0.12, 0.12, 0.14], np.float32) * (1 - near)
+            cv2.ellipse(cl, (int(cx), int(cy)), (int(rng.uniform(0.12, 0.34) * w), int(rng.uniform(6, 16) * h / 1664 * 1.5)), 0, 0, 360, col.tolist(), -1, cv2.LINE_AA)
+        cl = cv2.GaussianBlur(cl, (0, 0), sigmaX=26 * w / 936, sigmaY=5 * h / 1664)
+        ca = np.clip(cl.sum(2) * 1.1, 0, 0.55)
+        L.append(_Layer(_premult(np.clip(cl * 1.3, 0, 1), ca), "blend", 0.10, 7.0))
+        layers = 6
+        mist_c = np.array([0.80, 0.82, 0.85], np.float32) if noir else np.clip(hor * 0.5 + 0.55, 0, 1)
+        dark = np.array([0.08, 0.08, 0.09], np.float32)
+        for k in range(layers):
+            far = k / (layers - 1)
+            base = h * (0.50 + 0.065 * k)
+            amp = h * (0.17 - 0.012 * k) * (1.0 if k < 4 else 0.55)
+            ridge = _ridge(rng, w, base, amp)
+            shade = (0.42 - 0.42 * far ** 0.7) if noir else (0.80 - 0.80 * far ** 0.8)
+            col = np.array([shade * 0.99, shade, shade * 0.97], np.float32)
+            alpha = np.clip((Y - ridge[None, :]) / 2.4 + 0.5, 0, 1)
+            stripe = cv2.GaussianBlur(rng.random((1, w)).astype(np.float32), (0, 0), 3)
+            streak = 1 - 0.18 * (cv2.resize(stripe, (w, h), interpolation=cv2.INTER_LINEAR) - 0.5)
+            rgb = col[None, None, :] * streak[..., None]
+            edge = np.clip(1 - np.abs(Y - ridge[None, :]) / 3.0, 0, 1)[..., None] * 0.35 * (0.4 + 0.6 * far)
+            rgb = rgb * (1 - edge) + dark[None, None, :] * edge
+            rgb8 = (np.clip(rgb, 0, 1) * 255).astype(np.uint8)
+            a8 = (alpha * 255).astype(np.uint8)
+            if k in (2, 3):  # temple and pines standing on this ridge
+                px = int(rng.uniform(0.18, 0.82) * w)
+                pyy = int(ridge[min(w - 1, px)]) + 6
+                sc_ = (0.9 + 0.5 * far) * w / 936
+                dk = (int(max(0.05, shade * 0.45) * 255),) * 3
+                _small_pagoda(rgb8, px, pyy, sc_, dk)
+                _small_pagoda(a8, px, pyy, sc_, 255)
+                for _ in range(5):
+                    qx = int(np.clip(px + rng.integers(-130, 130) * w // 936, 4, w - 5))
+                    _pine(rgb8, qx, int(ridge[qx]) + 4, (0.8 + 0.5 * far) * w / 936, dk)
+                    _pine(a8, qx, int(ridge[qx]) + 4, (0.8 + 0.5 * far) * w / 936, 255)
+                lx, ly = px, int(pyy - 30 * sc_)  # selective orange: lantern glow at the temple
+                _halo(rgb8, a8, lx, ly, int(24 * w / 936), (60, 160, 250), 80)
+                cv2.circle(rgb8, (lx, ly), max(2, int(5 * w / 936)), (40, 130, 245), -1, cv2.LINE_AA)
+                cv2.circle(a8, (lx, ly), max(2, int(5 * w / 936)), 255, -1, cv2.LINE_AA)
+            L.append(_Layer(_premult8(rgb8, a8), "blend", 0.12 + 0.78 * far))
+            if k in (1, 3, 4):  # drifting mist bank in front of this ridge
+                ymid = float(ridge.mean() + 0.04 * h)
+                band = np.exp(-(((Y - ymid) / (h * 0.045)) ** 2))
+                nz = cv2.resize(rng.random((max(3, h // 170), max(3, w // 85))).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
+                nz = np.clip((nz - nz.min()) / (nz.max() - nz.min() + 1e-6), 0, 1)
+                ma = band * (0.30 + 0.70 * nz) * (0.45 if noir else 0.80)
+                L.append(_Layer(_premult(np.ones((h, w, 3), np.float32) * mist_c[None, None, :], ma), "blend", 0.2 + 0.7 * far, (14.0 if k % 2 else -18.0)))
+        gy = int(h * 0.80)  # open misty ground + dark mounds in the lower corners
+        gm = np.clip((Y - gy) / (h * 0.06), 0, 1) * 0.88
+        ground = np.clip(hor * 0.35 + 0.62, 0, 1) if not noir else np.array([0.10, 0.12, 0.16], np.float32)
+        g8 = (np.ones((h, w, 3), np.float32) * ground[None, None, :] * 255).astype(np.uint8)
+        ga8 = (np.ones((h, w), np.float32) * gm * 255).astype(np.uint8)
+        for bx, rx in ((int(-0.04 * w), int(0.34 * w)), (int(1.04 * w), int(0.30 * w))):
+            cv2.ellipse(g8, (bx, int(h * 1.01)), (rx, int(h * 0.075)), 0, 0, 360, (36, 34, 38), -1, cv2.LINE_AA)
+            cv2.ellipse(ga8, (bx, int(h * 1.01)), (rx, int(h * 0.075)), 0, 0, 360, 255, -1, cv2.LINE_AA)
+        L.append(_Layer(_premult8(g8, ga8), "blend", 0.95))
+        self.layers = L
+        self.noir = noir
+
+    def _compose(self, make_M, size):
+        out = None
+        pulse = 1.0
+        for lay in self.layers:
+            M = make_M(lay)
+            if M is None:
+                wp = lay.img
+            else:
+                wp = cv2.warpAffine(lay.img, M, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            if lay.kind == "sky":
+                out = wp.copy()
+            elif lay.kind == "add":
+                out = cv2.add(out, wp)
+            else:
+                a = wp[..., 3]
+                out = cv2.add(cv2.multiply(out, cv2.bitwise_not(cv2.merge([a, a, a])), scale=1 / 255.0), wp[..., :3])
+        return out
+
+    def frame(self, move, u, t, shake, W, H, boost):
+        s, fx, fy, rot, _e, _s0 = boost.camera_params(move, u)
+        out = self._compose(lambda lay: _cam_M(self.w, self.h, s, fx, fy, rot, t, shake, W, H, lay.depth, lay.vx), (W, H))
+        return out
+
+    def still(self):
+        return self._compose(lambda lay: None, (self.w, self.h))
+
+
 def world_background(sc, seed, w, h):
-    """Layered cinematic sumi-e landscape: ink mountains, mist, amber sunset, temples, pines, selective orange. Returns BGR uint8 (h, w, 3)."""
-    rng = np.random.default_rng(seed)
-    mood = sc.get("music") if sc.get("music") in MOODS else "calm"
-    top, hor, sun = (np.array(c, np.float32) for c in MOODS[mood])
-    Y = np.arange(h, dtype=np.float32)[:, None]
-    X = np.arange(w, dtype=np.float32)[None, :]
-    f = np.clip(Y / (h * 0.62), 0, 1) ** 1.5
-    img = (top[None, None, :] * (1 - f[..., None]) + hor[None, None, :] * f[..., None]) * np.ones((1, w, 1), np.float32)
-    sx, sy, sr = rng.uniform(0.28, 0.72) * w, rng.uniform(0.30, 0.42) * h, 0.10 * w
-    d = np.sqrt((X - sx) ** 2 + (Y - sy) ** 2)
-    glow = np.exp(-(d / (sr * 3.4)) ** 2)[..., None] * 0.55
-    img = img * (1 - glow) + sun[None, None, :] * glow
-    disc = np.clip((sr - d) / 3.0 + 0.5, 0, 1)[..., None]
-    img = img * (1 - 0.95 * disc) + sun[None, None, :] * 0.95 * disc
-    cl = np.zeros((h, w, 3), np.float32)  # brush-stroke clouds: orange near the sun, charcoal away from it
-    for _ in range(11):
-        cy, cx = rng.uniform(0.10, 0.52) * h, rng.uniform(0.0, 1.0) * w
-        near = math.exp(-(((cx - sx) / (0.5 * w)) ** 2 + ((cy - sy) / (0.25 * h)) ** 2))
-        col = (np.array([0.20, 0.55, 0.95], np.float32) * near + np.array([0.30, 0.30, 0.33], np.float32) * (1 - near))
-        cv2.ellipse(cl, (int(cx), int(cy)), (int(rng.uniform(0.12, 0.34) * w), int(rng.uniform(6, 16))), 0, 0, 360, col.tolist(), -1, cv2.LINE_AA)
-    cl = cv2.GaussianBlur(cl, (0, 0), sigmaX=26, sigmaY=5)
-    ca = np.clip(cl.sum(2, keepdims=True) * 1.1, 0, 0.55)
-    img = np.clip(img * (1 - ca) + cl * 1.3 * ca, 0, 1)
-    layers = 6
-    ink = img.copy()
-    glows = []
-    for k in range(layers):
-        far = k / (layers - 1)
-        base = h * (0.50 + 0.065 * k)
-        amp = h * (0.17 - 0.012 * k) * (1.0 if k < 4 else 0.55)
-        ridge = _ridge(rng, w, base, amp)
-        shade = 0.80 - 0.80 * far ** 0.8  # distant = pale grey, near = black ink
-        col = np.array([shade * 0.99, shade, shade * 0.97], np.float32)
-        alpha = np.clip((Y - ridge[None, :]) / 2.4 + 0.5, 0, 1)
-        stripe = cv2.GaussianBlur(rng.random((1, w)).astype(np.float32), (0, 0), 3)  # vertical brush streaks
-        streak = 1 - 0.18 * (cv2.resize(stripe, (w, h), interpolation=cv2.INTER_LINEAR) - 0.5)
-        layer = col[None, None, :] * streak[..., None]
-        edge = np.clip(1 - np.abs(Y - ridge[None, :]) / 3.0, 0, 1)[..., None] * 0.35  # dark ink rim along the ridge
-        ink = ink * (1 - alpha[..., None]) + layer * alpha[..., None]
-        ink = ink * (1 - edge * (0.4 + 0.6 * far)) + np.array([0.08, 0.08, 0.09], np.float32) * edge * (0.4 + 0.6 * far)
-        if k in (2, 3):  # temple silhouette and pines on a ridge crest
-            canvas = (np.clip(ink, 0, 1) * 255).astype(np.uint8)
-            px = int(rng.uniform(0.18, 0.82) * w)
-            pyy = int(ridge[min(w - 1, px)]) + 6
-            dark = (int(shade * 255 * 0.45),) * 3
-            _small_pagoda(canvas, px, pyy, 0.9 + 0.5 * far, dark)
-            glows.append((px, int(pyy - 30 * (0.9 + 0.5 * far))))
-            for _ in range(5):
-                qx = int(np.clip(px + rng.integers(-130, 130), 4, w - 5))
-                _pine(canvas, qx, int(ridge[qx]) + 4, 0.8 + 0.5 * far, dark)
-            ink = canvas.astype(np.float32) / 255.0
-        mist_c = np.clip(hor * 0.5 + 0.55, 0, 1)
-        mist = np.exp(-(((Y - (ridge.mean() + h * 0.04)) / (h * 0.04)) ** 2)) * (0.55 + 0.1 * (1 - far))
-        ink = np.clip(ink * (1 - mist[..., None] * 0.45) + mist_c[None, None, :] * mist[..., None] * 0.45, 0, 1)
-    gy = int(h * 0.80)  # open misty ground for the characters
-    gm = np.clip((Y - gy) / (h * 0.06), 0, 1)
-    ground = np.clip(hor * 0.35 + 0.62, 0, 1)
-    ink = ink * (1 - gm[..., None] * 0.88) + ground[None, None, :] * gm[..., None] * 0.88
-    canvas = (np.clip(ink, 0, 1) * 255).astype(np.uint8)
-    for bx, rx in ((int(-0.04 * w), int(0.34 * w)), (int(1.04 * w), int(0.30 * w))):  # dark ink mounds in the lower corners
-        cv2.ellipse(canvas, (bx, int(h * 1.01)), (rx, int(h * 0.075)), 0, 0, 360, (36, 34, 38), -1, cv2.LINE_AA)
-    for lx, ly in glows[:3]:  # selective orange: a lantern glow at every temple
-        ov = canvas.copy()
-        cv2.circle(ov, (lx, ly), 26, (60, 160, 250), -1, cv2.LINE_AA)
-        canvas = cv2.addWeighted(ov, 0.30, canvas, 0.70, 0)
-        cv2.circle(canvas, (lx, ly), 5, (40, 130, 245), -1, cv2.LINE_AA)
-    out = cv2.GaussianBlur(canvas, (0, 0), 1.1).astype(np.float32)
-    out *= _paper(w, h, seed) * (PAPER_C * 0.35 + 0.65) * 1.03
-    return np.clip(out, 0, 255).astype(np.uint8)
+    """One still picture of the layered world (used for the thumbnail, hashes and as a fallback). Built at half size and enlarged."""
+    ws = WorldScene(sc, seed, max(64, w // 2), max(64, h // 2))
+    return cv2.resize(ws.still(), (w, h), interpolation=cv2.INTER_CUBIC)
 
 
 # ---------------------------------------------------------------------------
@@ -595,34 +721,36 @@ def attach_clips(story, seed, w, h, cfg):
 # ---------------------------------------------------------------------------
 # 4. FABLE STORYTELLING
 # ---------------------------------------------------------------------------
-ARCHETYPES = {
+ARCHETYPES = {  # pillar: [(fable idea, animals on screen, scenery on screen)]
     "scam_alert": [
-        "the fox who sells moonlight in a jar to a trusting village, with a 'only until sunset' deadline (a too-good-to-be-true offer)",
-        "the fox in a monk's robe who knocks at midnight and says the village rice store is in danger (fake authority and urgency)",
-        "the masked lantern seller who asks every traveller to whisper their secret number (stealing codes)",
-        "the river spirit who demands payment right now or the bridge will vanish (a pressure scam)",
+        ("the fox who sells moonlight in a jar to a trusting village, with a 'only until sunset' deadline (a too-good-to-be-true offer)", ["fox"], ["moon", "torii"]),
+        ("the fox in a monk's robe who knocks at midnight and says the village rice store is in danger (fake authority and urgency)", ["fox"], ["pagoda", "moon"]),
+        ("the masked lantern seller who asks every traveller to whisper their secret number (stealing codes)", ["fox", "cat"], ["torii", "moon"]),
+        ("the river spirit who demands payment right now or the bridge will vanish (a pressure scam)", ["dragon", "fox"], ["mountain", "moon"]),
     ],
     "ipo_watch": [
-        "the crane who waits at a brand-new temple gate while the monks decide how many seats exist (patience, lock-ups, first-day crowds)",
-        "a village that opens a brand-new rice market, and the first-day crowd rushes in shouting prices (first-day volatility)",
-        "the merchant guild's scroll full of promises, and the clever panda who reads the fine print (the prospectus)",
+        ("the crane who waits at a brand-new temple gate guarded by stone lions while the monks decide how many seats exist (patience, lock-ups, first-day crowds)", ["crane", "lion"], ["torii", "pagoda"]),
+        ("a village that opens a brand-new rice market, and the first-day crowd rushes in shouting prices (first-day volatility)", ["tiger", "crane"], ["pagoda", "torii"]),
+        ("the merchant guild's scroll full of promises, and the clever panda who reads the fine print (the prospectus)", ["panda", "lion"], ["pagoda", "mountain"]),
     ],
     "market_news": [
-        "the tiger who walks into the rice market and every merchant shouts, though the harvest has not changed (volatility)",
-        "a big ship and a small boat in the same storm while the harbour bell rings (an index versus single companies)",
-        "the mountain pass where one rumour of an avalanche sends every traveller running (a sell-off driven by fear)",
+        ("the tiger who walks into the rice market and every merchant shouts, though the harvest has not changed (volatility)", ["tiger"], ["mountain", "pagoda"]),
+        ("a big dragon and a small koi in the same storm while the harbour bell rings (an index versus single companies)", ["dragon", "koi"], ["mountain", "moon"]),
+        ("the mountain pass where one rumour of an avalanche sends every traveller running (a sell-off driven by fear)", ["tiger", "crane"], ["mountain", "moon"]),
     ],
     "stock_watch": [
-        "the koi who leaps the waterfall: the leap looks huge, but what matters is staying strong upstream (earnings)",
-        "the merchant's lantern that glows brighter right after the oil is secretly running low (headline versus business)",
-        "the dragon who splits one gold pearl into ten pieces, the villagers cheer, but the pearl is the same size (a stock split)",
+        ("the koi who leaps the waterfall: the leap looks huge, but what matters is staying strong upstream (earnings)", ["koi", "crane"], ["mountain", "moon"]),
+        ("the merchant's lantern that glows brighter right after the oil is secretly running low (headline versus business)", ["cat", "fox"], ["pagoda", "moon"]),
+        ("the dragon who splits one gold pearl into ten pieces, the villagers cheer, but the pearl is the same size (a stock split)", ["dragon", "lion"], ["torii", "pagoda"]),
     ],
     "personal_finance": [
-        "the panda who stores one bamboo shoot every day while the monkey spends them all by the weekend (a saving habit)",
-        "the lucky cat shop whose coin jar leaks through one tiny crack (small recurring fees and subscriptions)",
-        "the crane carrying a cracked water jar along a long mountain road (small costs that add up)",
+        ("the panda who stores one bamboo shoot every day while the monkey spends them all by the weekend (a saving habit)", ["panda", "cat"], ["mountain", "pagoda"]),
+        ("the lucky cat shop whose coin jar leaks through one tiny crack (small recurring fees and subscriptions)", ["cat", "koi"], ["pagoda", "torii"]),
+        ("the crane carrying a cracked water jar along a long mountain road (small costs that add up)", ["crane", "panda"], ["mountain", "moon"]),
     ],
 }
+_CAST = {"animals": ["fox", "crane", "tiger", "panda"], "scenery": ["pagoda", "mountain", "torii", "moon"]}
+HUMAN_CYCLE = ["sage", "merchant", "mei"]
 ARCH_ALIAS = {"latest_money_news": "market_news", "stock_market": "market_news"}
 
 TALE_SPINE = (
@@ -669,10 +797,69 @@ def _tale_cast(brief, state):
     if not lst:
         return brief
     used = [ARCH_ALIAS.get(x, x) for x in state.get("pillar_history", [])].count(pid)
-    cast = lst[used % len(lst)]
+    cast, animals, scenery = lst[used % len(lst)]
+    _CAST["animals"], _CAST["scenery"] = list(animals), list(scenery)
     ang = re.sub(r"STORY FORMAT \(follow it\):", "SUPPORTING EXPLAINER (use it inside beats 4 and 5):", brief.get("angle", ""))
     brief["angle"] = (ang + f" TALE CAST (retell it as an old fable and adapt it to the real facts): {cast}.").strip()
     return brief
+
+
+def enforce_cast(story, normalize):
+    """Guarantee the new assets and humans really appear: tale scenes get animals + scenery props and a villager companion,
+    the hook and the last scene get the lead animal, real-life scenes keep finance props."""
+    scenes = story["scenes"]
+    n = len(scenes)
+    if n < 5:
+        return story
+    new = set(NEW_PROPS)
+    animals_set = {"fox", "crane", "tiger", "koi", "panda", "cat", "dragon", "lion"}
+    an, sc_list = _CAST["animals"] or ["fox"], _CAST["scenery"] or ["pagoda"]
+    tale = list(range(1, max(3, int(n * 0.55))))
+    for j, i in enumerate(tale):
+        sc = scenes[i]
+        props = [p for p in sc.get("props", []) if p in new]
+        if not any(p in animals_set for p in props):
+            props.insert(0, an[j % len(an)])
+        if not any(p not in animals_set for p in props):
+            props.append(sc_list[j % len(sc_list)])
+        sc["props"] = props[:3]
+    humans = sum(1 for sc in scenes if sc.get("companion") in HUMANS)
+    for j, i in enumerate(tale):
+        if humans >= 3 and j >= 3:
+            break
+        sc = scenes[i]
+        if sc.get("companion") in (None, "none") and (j % 2 == 0 or humans < 3):
+            sc["companion"] = HUMAN_CYCLE[humans % 3]
+            humans += 1
+    for i in (0, n - 1):  # the hook and the closing scene show the lead animal
+        sc = scenes[i]
+        if not any(p in animals_set for p in sc.get("props", [])):
+            sc["props"] = [an[0]] + [p for p in sc.get("props", []) if p != an[0]][:2]
+    for sc in scenes:
+        normalize(sc)
+    return story
+
+
+# ---------------------------------------------------------------------------
+# 5. FILM LOOK: smoother frame blending, light grade, fine grain
+# ---------------------------------------------------------------------------
+def start_ffmpeg_film(audio, out, total):
+    import subprocess
+    R_, W_, H_, FPS_ = globals()["R"], globals()["W"], globals()["H"], globals()["FPS"]
+    fc = globals()["CFG"].get("film", {})
+    vf = f"scale={R_['out_width']}:{R_['out_height']}:flags=lanczos"
+    if fc.get("blend_frames", True):
+        vf += f",minterpolate=fps={R_['out_fps']}:mi_mode=blend"
+    else:
+        vf += f",fps={R_['out_fps']}"
+    vf += f",eq=contrast={fc.get('contrast', 1.04)}:saturation={fc.get('saturation', 1.08)}"
+    if fc.get("grain", 4) > 0:
+        vf += f",noise=alls={int(fc.get('grain', 4))}:allf=t"
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W_}x{H_}", "-r", str(FPS_), "-i", "-",
+           "-i", str(audio), "-map", "0:v", "-map", "1:a", "-vf", vf,
+           "-c:v", "libx264", "-preset", R_["preset"], "-crf", str(R_["crf"]), "-maxrate", "5M", "-bufsize", "10M", "-pix_fmt", "yuv420p",
+           "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-t", f"{total:.3f}", "-movflags", "+faststart", str(out)]
+    return subprocess.Popen(cmd, stdin=subprocess.PIPE)
 
 
 # ---------------------------------------------------------------------------
@@ -684,7 +871,7 @@ def install(g):
         if not k.startswith("__") and k not in globals():
             globals()[k] = v
     wcfg = g["CFG"].setdefault("world", {})
-    wcfg.setdefault("backgrounds", True)
+    wcfg.setdefault("mode", "world")
     wcfg.setdefault("broll_clips", 2)
     wcfg.setdefault("broll_seconds", 3.0)
     wcfg.setdefault("time_budget_s", 150)
@@ -712,6 +899,19 @@ def install(g):
 
         g["get_brief"] = get_brief_w
 
+    prev_clean = g["clean_story"]
+
+    def clean_story_w(d):
+        story = prev_clean(d)
+        try:
+            enforce_cast(story, g["normalize_scene"])
+        except Exception as e:  # noqa: BLE001
+            sb.log(f"  (world) cast check skipped: {str(e)[:100]}")
+        return story
+
+    g["clean_story"] = clean_story_w
+    if g["CFG"].get("film", {}).get("enabled", True):
+        sb.start_ffmpeg = start_ffmpeg_film
     prev_bg = g["get_backgrounds"]
 
     def get_backgrounds_w(story, seed, demo, have_gemini, used_art=None):
