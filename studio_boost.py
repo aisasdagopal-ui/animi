@@ -516,6 +516,8 @@ def b_is_dup(img, hashes, thr=8):
 
 _OV_TOKEN = {"t": None, "exp": 0.0}
 _PH_FAILS: dict = {}
+import sys as _sys
+_THIS = _sys.modules[__name__]
 CLIPS_REF: dict = {}   # id(scene) -> list of restyled video frames (filled by studio_world)
 _WORLD = None         # the studio_world module (set in install)
 _ART_DEADLINE = 0.0
@@ -894,6 +896,15 @@ def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
                     src, sc["_ai"] = "AI illustration", True
                     hashes.append(hh)
                     ai_left -= 1
+            wmode = CFG.get("world", {}).get("mode", "world")  # animated layered sumi-e world: world = every scene, mix = 2 of 3, art = pictures only
+            if img is None and _WORLD is not None and wmode in ("world", "mix") and not (wmode == "mix" and i % 3 == 2):
+                try:
+                    img = _WORLD.world_background(sc, seed + i * 17, int(W * 1.3), int(H * 1.3))
+                    sc["_world"], sc["_wseed"] = True, int(seed + i * 17)
+                    src = "animated sumi world"
+                except Exception as e:  # noqa: BLE001
+                    log(f"  world background failed: {str(e)[:100]}")
+                    img = None
             if img is None and subject_paint and paint_left > 0:  # a real painting of the subject (bank, phone, card...)
                 got = _ai_painting(sc, seed + i * 31, hashes, sc.get("art_style"), i)
                 if got:
@@ -901,13 +912,6 @@ def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
                     src = "painted subject"
                     hashes.append(hh)
                     paint_left -= 1
-            if img is None and _WORLD is not None and CFG.get("world", {}).get("backgrounds", True):  # one consistent premium sumi-e look
-                try:
-                    img = _WORLD.world_background(sc, seed + i * 17, int(W * 1.3), int(H * 1.3))
-                    src = "sumi world"
-                except Exception as e:  # noqa: BLE001
-                    log(f"  world background failed: {str(e)[:100]}")
-                    img = None
             tried_photo = False
             if img is None and related_first and kind != "nature":  # the real subject (bank, phone, card...) painted as ukiyo-e / ink wash
                 tried_photo = True
@@ -947,6 +951,12 @@ def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
                 a = any_asset(rng)
                 if a is not None:
                     img, src = cv2.imread(str(a)), "asset"
+        if img is None and _WORLD is not None and not demo:  # last resort before the plain drawn fallbacks
+            try:
+                img = _WORLD.world_background(sc, seed + i * 17, int(W * 1.3), int(H * 1.3))
+                sc["_world"], sc["_wseed"], src = True, int(seed + i * 17), "animated sumi world (fallback)"
+            except Exception as e:  # noqa: BLE001
+                log(f"  world fallback failed: {str(e)[:100]}")
         if img is None:
             if kind == "finance" and not demo:
                 img, src = procedural_finance_scene(sc, seed * 31 + i, int(W * 1.4), int(H * 1.4)), "procedural finance"
@@ -1010,6 +1020,12 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
         dur = nf / FPS
         ill = bool(sc.get("_ai"))
         clip = CLIPS_REF.get(id(sc))
+        world = None
+        if sc.get("_world") and _WORLD is not None and not clip:
+            try:
+                world = _WORLD.WorldScene(sc, sc["_wseed"], int(W * 1.3), int(H * 1.3))
+            except Exception as e:  # noqa: BLE001
+                log(f"  world layers failed for scene {si + 1}: {str(e)[:100]}")
         cap = make_caption(sc["caption"], lang)
         parts = Particles(sc["effect"], seed + si)
         field = reveal_field(rng, trans[(si + seed) % len(trans)])
@@ -1026,7 +1042,7 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
         rev_frames = 0 if si == 0 else max(2, min(int(rev_sec * FPS), nf // 2))  # scene 1 is visible from the very first frame
         last = prev
         lut = make_grade_lut(sc.get("music", "calm")) if bc.get("grade", True) else None
-        dep = make_depth(camera_frame(bg, sc["camera"], 0.5, 0.0)) if par_amp > 0 else None
+        dep = make_depth(camera_frame(bg, sc["camera"], 0.5, 0.0)) if (par_amp > 0 and world is None) else None
         rehook = bool(sc.get("rehook")) and rh_badge is not None
         shake = SHAKE_BY_EMOTION.get(sc["emotion"], 0.0) + (6.0 if sc["camera"] == "punch_in" else 0.0) + (5.0 if rehook else 0.0)
         flash = bc.get("flash", True) and (sc["emotion"] == "shocked" or any(x in (sc.get("sfx") or []) for x in ("gong", "taiko")) or rehook or si == 0)
@@ -1034,13 +1050,16 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
         for k in range(nf):
             t = k / FPS
             u = k / max(1, nf - 1)
-            if clip:  # real video behind the cast, ping-pong loop so there is never a jump
-                m_ = len(clip)
-                j_ = k % (2 * m_ - 2) if m_ > 1 else 0
-                src_bg = clip[j_ if j_ < m_ else 2 * m_ - 2 - j_]
+            if world is not None:  # layered world: every layer moves by its own amount
+                cur = world.frame(sc["camera"], u, t, shake, W, H, _THIS)
             else:
-                src_bg = bg
-            cur = camera_frame(src_bg, sc["camera"], u, t, shake)
+                if clip:  # real video behind the cast, ping-pong loop so there is never a jump
+                    m_ = len(clip)
+                    j_ = k % (2 * m_ - 2) if m_ > 1 else 0
+                    src_bg = clip[j_ if j_ < m_ else 2 * m_ - 2 - j_]
+                else:
+                    src_bg = bg
+                cur = camera_frame(src_bg, sc["camera"], u, t, shake)
             if dep is not None:
                 cur = apply_parallax(cur, dep, bx, by, sc["camera"], u, par_amp, 0.25)
             if ill:
