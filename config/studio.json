@@ -333,8 +333,8 @@
       ]
     }
   ],
-  "target_seconds": 54,
-  "max_seconds": 60,
+  "target_seconds": 58,
+  "max_seconds": 75,
   "words_per_second": {
     "en": 2.4,
     "hi": 2.2
@@ -345,7 +345,7 @@
   "render": {
     "width": 720,
     "height": 1280,
-    "fps": 12,
+    "fps": 16,
     "out_width": 1080,
     "out_height": 1920,
     "out_fps": 24,
@@ -695,11 +695,18 @@
   "illustration_style": "Modern editorial vector cartoon illustration, bold flat shapes with subtle paper-grain texture, exaggerated expressive faces with big noses and small eyes, clean thick outlines, warm cinematic sunset gradient lighting, saturated colors, dramatic close-up portrait",
   "character_sheet": "Main character Haru: a friendly 25-year-old man with messy black hair, big expressive eyes, warm skin tone, indigo hoodie and a small red scarf. Recurring people: Maya, a young woman with a long dark braid and a yellow jacket; Mr. Park, a middle-aged shopkeeper with a mustache and a flat cap; Grandma Rose, a kind elderly woman with white hair in a bun and round glasses; the banker, a man in glasses with a red tie; the scammer, a sly figure in a dark hood and sunglasses.",
   "world": {
+    "mode": "world",
     "fable_story": true,
-    "backgrounds": true,
     "premium_prompt": true,
     "broll_clips": 2,
     "broll_seconds": 3.0,
     "time_budget_s": 150
+  },
+  "film": {
+    "enabled": true,
+    "blend_frames": true,
+    "contrast": 1.04,
+    "saturation": 1.08,
+    "grain": 4
   }
 }
