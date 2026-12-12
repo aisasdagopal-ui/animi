@@ -516,6 +516,8 @@ def b_is_dup(img, hashes, thr=8):
 
 _OV_TOKEN = {"t": None, "exp": 0.0}
 _PH_FAILS: dict = {}
+CLIPS_REF: dict = {}   # id(scene) -> list of restyled video frames (filled by studio_world)
+_WORLD = None         # the studio_world module (set in install)
 _ART_DEADLINE = 0.0
 ART_SRC_B = ["aic", "cleveland", "met", "commons", "openverse"]
 
@@ -820,7 +822,20 @@ def _subject_for(sc):
     return (sc.get("stock_query") or "a quiet street at dusk") + ", drawn as a traditional East Asian scene"
 
 
+SUMI_PREMIUM = ("Cinematic Japanese sumi-e ink-wash landscape painting with manga-inspired environmental detailing. Dramatic black ink brush-painted mountains, "
+                "traditional monochrome Japanese architectural details, atmospheric white mist and fog between distant mountains, deep charcoal shadows and expressive "
+                "black brush strokes, rich amber, burnt orange and golden sunset clouds, selective orange highlights against predominantly black and white artwork, "
+                "traditional rice-paper texture and hand-painted watercolor details, strong foreground, middle-ground and distant background separation, "
+                "dramatic cinematic lighting, atmospheric perspective, high contrast professional editorial illustration")
+MOOD_SKY_WORDS = {"tense": "stormy deep burnt-orange sky", "mystery": "pale moonlit amber glow", "sad": "cold grey sky with one faint orange sun",
+                  "hopeful": "bright golden sunrise", "upbeat": "warm golden afternoon", "triumphant": "glorious blazing orange sunset", "calm": "soft amber dusk"}
+
+
 def _paint_prompt(sc, style):
+    if CFG.get("world", {}).get("premium_prompt", True):
+        return (f"{SUMI_PREMIUM}. {MOOD_SKY_WORDS.get(sc.get('music') or 'calm', 'soft amber dusk')}. Scene focus: {_subject_for(sc)}, placed small in the middle ground "
+                "of the landscape. Vertical 9:16 composition with an open flat misty ground area across the lower third. "
+                "NO people, NO faces, NO text, NO letters, NO logos, NO watermark.")
     base = STYLE_JP if style == "japanese" else STYLE_CN
     return (f"{base}. Subject: {_subject_for(sc)}. The subject must be clearly recognisable. Atmosphere: {sc.get('music') or 'calm'} mood. "
             "Vertical 9:16 composition with an open flat ground area across the lower third. NO people, NO faces, NO text, NO letters, NO logos, NO watermark.")
@@ -886,6 +901,13 @@ def get_backgrounds(story, seed, demo, have_gemini, used_art=None):
                     src = "painted subject"
                     hashes.append(hh)
                     paint_left -= 1
+            if img is None and _WORLD is not None and CFG.get("world", {}).get("backgrounds", True):  # one consistent premium sumi-e look
+                try:
+                    img = _WORLD.world_background(sc, seed + i * 17, int(W * 1.3), int(H * 1.3))
+                    src = "sumi world"
+                except Exception as e:  # noqa: BLE001
+                    log(f"  world background failed: {str(e)[:100]}")
+                    img = None
             tried_photo = False
             if img is None and related_first and kind != "nature":  # the real subject (bank, phone, card...) painted as ukiyo-e / ink wash
                 tried_photo = True
@@ -987,6 +1009,7 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
         nf = max(1, f1 - f0)
         dur = nf / FPS
         ill = bool(sc.get("_ai"))
+        clip = CLIPS_REF.get(id(sc))
         cap = make_caption(sc["caption"], lang)
         parts = Particles(sc["effect"], seed + si)
         field = reveal_field(rng, trans[(si + seed) % len(trans)])
@@ -1011,7 +1034,13 @@ def render(story, lang, bgs, bounds, total, audio, out_mp4, thumb, seed, voice_w
         for k in range(nf):
             t = k / FPS
             u = k / max(1, nf - 1)
-            cur = camera_frame(bg, sc["camera"], u, t, shake)
+            if clip:  # real video behind the cast, ping-pong loop so there is never a jump
+                m_ = len(clip)
+                j_ = k % (2 * m_ - 2) if m_ > 1 else 0
+                src_bg = clip[j_ if j_ < m_ else 2 * m_ - 2 - j_]
+            else:
+                src_bg = bg
+            cur = camera_frame(src_bg, sc["camera"], u, t, shake)
             if dep is not None:
                 cur = apply_parallax(cur, dep, bx, by, sc["camera"], u, par_amp, 0.25)
             if ill:
@@ -2765,4 +2794,10 @@ def install(g):
     g["render"] = render_d
 
     g["upload_youtube"] = upload_youtube_v2
+    try:  # world pack: fable storytelling, new animal / temple assets, sumi world backgrounds, real video b-roll
+        import studio_world
+        globals()["_WORLD"] = studio_world
+        studio_world.install(g)
+    except Exception as ex:  # noqa: BLE001
+        g["log"](f"  (world) pack not loaded: {str(ex)[:160]}")
     g["log"]("studio_boost v3 installed: balanced happy acting, joy FX, no pop words, story spine, playlists, no faces, SRT captions")
