@@ -255,6 +255,218 @@ def prop_moon(p, t, u):
     p.ell((cx + 34, 0), (40, 10), (140, 140, 146), 0)
 
 
+def _txt(p, s_, x, y, size, col, th=2.0):
+    f = cv2.FONT_HERSHEY_DUPLEX
+    sc_ = max(0.25, size * p.k)
+    thk = max(1, int(round(th * max(0.6, p.k))))
+    (tw, tht), _ = cv2.getTextSize(s_, f, sc_, thk)
+    px, py = p.p(x, y)
+    cv2.putText(p.fr, s_, (px - tw // 2, py + tht // 2), f, sc_, col, thk, cv2.LINE_AA)
+
+
+NAVY, GREEN, RED = (84, 52, 34), (82, 196, 70), (66, 66, 226)
+
+
+def _series(n, seed, up=True):
+    r = np.random.default_rng(seed)
+    v = [100.0]
+    for i in range(n):
+        v.append(v[-1] + r.normal(0.6 if up else -0.6, 3.0))
+    return v
+
+
+def prop_stock_chart(p, t, u):
+    """Animated candlestick chart: candles appear one by one, orange average line, volume bars, blinking last price."""
+    p.poly([(-170, -112), (170, -112), (170, 112), (-170, 112)], NAVY, 3.2)
+    p.poly([(-170, -112), (170, -112), (170, -88), (-170, -88)], (120, 84, 50), 0)
+    _txt(p, "MARKET", -112, -100, 0.55, (230, 236, 240), 1.6)
+    p.ell((146, -100), (6, 6), GREEN if int(t * 2) % 2 == 0 else (40, 90, 40), 0)
+    for gy in (-50, -8, 34):
+        p.line([(-156, gy), (156, gy)], (120, 90, 64), 1.0)
+    n = 18
+    sr = _series(n, 11, True)
+    vis = max(3, int(3 + (n - 3) * min(1.0, 0.25 + u * 1.2)))
+    lo, hi = min(sr) - 4, max(sr) + 4
+
+    def Y(v):
+        return 72 - (v - lo) / (hi - lo) * 140
+    ma = []
+    for i in range(vis):
+        x = -146 + i * 16.8
+        o, c = sr[i], sr[i + 1]
+        hi_, lo_ = max(o, c) + 2.4, min(o, c) - 2.4
+        col = GREEN if c >= o else RED
+        p.line([(x, Y(hi_)), (x, Y(lo_))], col, 1.6)
+        p.poly([(x - 5, Y(o)), (x + 5, Y(o)), (x + 5, Y(c)), (x - 5, Y(c))], col, 0)
+        vh = 6 + abs(c - o) * 3
+        p.poly([(x - 5, 98), (x + 5, 98), (x + 5, 98 - vh), (x - 5, 98 - vh)], (col[0] // 2 + 40, col[1] // 2 + 40, col[2] // 2 + 40), 0)
+        seg = sr[max(0, i - 3):i + 2]
+        ma.append((x, Y(sum(seg) / len(seg))))
+    if len(ma) > 1:
+        p.line(ma, (40, 150, 245), 2.6)
+    lx, ly = ma[-1]
+    if int(t * 3) % 2 == 0:
+        p.ell((lx, ly), (7, 7), (250, 250, 250), 1.4)
+    p.poly([(lx + 10, ly - 10), (lx + 56, ly - 10), (lx + 56, ly + 10), (lx + 10, ly + 10)], (40, 150, 245), 1.4)
+    _txt(p, "%.1f" % sr[vis], lx + 33, ly, 0.42, (20, 20, 20), 1.4)
+
+
+def prop_stock_board(p, t, u):
+    """Trading board / table: fictional tickers, prices that tick, green and red arrows."""
+    p.poly([(-150, -112), (150, -112), (150, 112), (-150, 112)], NAVY, 3.2)
+    p.poly([(-150, -112), (150, -112), (150, -86), (-150, -86)], (60, 150, 230), 0)
+    _txt(p, "TICKER", -96, -99, 0.5, (30, 30, 36), 1.8)
+    _txt(p, "PRICE", 14, -99, 0.5, (30, 30, 36), 1.8)
+    _txt(p, "CHG", 104, -99, 0.5, (30, 30, 36), 1.8)
+    names = [("FOX", 41.2), ("KOI", 18.7), ("PAN", 66.4), ("TGR", 120.9), ("DRG", 9.3), ("LION", 77.8)]
+    for i, (nm, base) in enumerate(names):
+        y = -62 + i * 30
+        if i % 2 == 0:
+            p.poly([(-146, y - 14), (146, y - 14), (146, y + 14), (-146, y + 14)], (96, 64, 42), 0)
+        ph = t * 1.1 + i * 1.7
+        price = base * (1 + 0.012 * math.sin(ph))
+        up = math.cos(ph) >= 0
+        col = GREEN if up else RED
+        flash = 0.5 + 0.5 * abs(math.sin(ph * 2))
+        _txt(p, nm, -96, y, 0.5, (236, 240, 244), 1.6)
+        _txt(p, "%.2f" % price, 18, y, 0.5, (int(210 + 40 * (1 - flash)),) * 3, 1.6)
+        tri = [(88, y + 7), (108, y + 7), (98, y - 8)] if up else [(88, y - 7), (108, y - 7), (98, y + 8)]
+        p.poly(tri, col, 0)
+        _txt(p, "%.1f%%" % abs(1.2 * math.cos(ph) + 0.04 * i), 130, y, 0.4, col, 1.4)
+
+
+def prop_bank2(p, t, u):
+    """Grand bank: steps, six columns, pediment with a gold coin, clock, waving flag, brass sign."""
+    STONE, SHD = (224, 234, 240), (184, 196, 206)
+    for i, (wd, y) in enumerate(((196, -6), (180, -22), (164, -38))):
+        p.poly([(-wd, y), (wd, y), (wd, y + 17), (-wd, y + 17)], (202, 210, 214) if i % 2 == 0 else (176, 186, 192), 2.2)
+    p.poly([(-156, -56), (156, -56), (156, -196), (-156, -196)], STONE, 2.8)
+    p.poly([(-156, -56), (-104, -56), (-104, -196), (-156, -196)], SHD, 0)
+    p.poly([(104, -56), (156, -56), (156, -196), (104, -196)], SHD, 0)
+    for wx in (-130, 130):
+        p.poly([(wx - 16, -150), (wx + 16, -150), (wx + 16, -100), (wx - 16, -100)], (60, 165, 250), 1.8)
+    for x in np.linspace(-84, 84, 6):
+        p.poly([(x - 11, -60), (x + 11, -60), (x + 9, -188), (x - 9, -188)], (248, 250, 252), 2.0)
+        p.line([(x - 4, -66), (x - 4, -182)], (214, 222, 228), 1.4)
+        p.poly([(x - 16, -190), (x + 16, -190), (x + 16, -178), (x - 16, -178)], SHD, 1.6)
+        p.poly([(x - 15, -60), (x + 15, -60), (x + 15, -70), (x - 15, -70)], SHD, 1.6)
+    p.poly([(-26, -58), (26, -58), (26, -128), (0, -146), (-26, -128)], (60, 90, 150), 2.4)
+    p.line([(0, -58), (0, -140)], (40, 60, 100), 1.8)
+    p.ell((-9, -96), (3, 3), GOLD, 0)
+    p.ell((9, -96), (3, 3), GOLD, 0)
+    p.poly([(-176, -196), (176, -196), (0, -272)], STONE, 3.0)
+    p.poly([(-150, -203), (150, -203), (0, -258)], (240, 244, 248), 1.6)
+    p.poly([(-176, -196), (176, -196), (176, -184), (-176, -184)], (60, 165, 250), 1.8)
+    p.ell((0, -226), (28, 28), GOLD, 2.8)
+    p.ell((0, -226), (21, 21), (110, 205, 248), 1.4)
+    _txt(p, "$", 0, -225, 0.8, (30, 70, 120), 2.4)
+    _txt(p, "BANK", 0, -171, 0.62, (30, 70, 120), 2.2)
+    ang = t * 0.9
+    p.ell((-96, -226), (15, 15), (244, 248, 250), 2.0)
+    p.line([(-96, -226), (-96 + 9 * math.sin(ang), -226 - 9 * math.cos(ang))], INK, 2.0)
+    p.line([(-96, -226), (-96 + 6 * math.sin(ang / 12), -226 - 6 * math.cos(ang / 12))], INK, 2.6)
+    p.line([(0, -272), (0, -340)], INK, 3.0)
+    wv = 8 * math.sin(t * 5)
+    p.poly([(0, -340), (50, -330 + wv), (46, -314 - wv), (0, -318)], VERM, 1.8)
+    for k in range(3):
+        sp_ = max(0.0, math.sin(t * 2.6 + k * 2.1))
+        if sp_ > 0:
+            x0, y0 = -190 + k * 190, -240 + (k % 2) * 40
+            p.line([(x0 - 10 * sp_, y0), (x0 + 10 * sp_, y0)], (250, 250, 250), 2.4)
+            p.line([(x0, y0 - 10 * sp_), (x0, y0 + 10 * sp_)], (250, 250, 250), 2.4)
+
+
+def prop_wall_street(p, t, u):
+    """Wall Street: towers with flickering lit windows, the exchange hall, LED ticker, street sign, a yellow taxi driving by."""
+    pal = [(150, 130, 110), (120, 150, 170), (100, 120, 100), (170, 150, 140), (110, 110, 150)]
+    for i, (cx, wd, ht) in enumerate([(-236, 58, 250), (-164, 52, 330), (164, 52, 300), (236, 58, 220), (-92, 40, 190)]):
+        col = pal[i % len(pal)]
+        p.poly([(cx - wd, 0), (cx + wd, 0), (cx + wd, -ht), (cx - wd, -ht)], col, 2.6)
+        p.poly([(cx + wd * 0.5, 0), (cx + wd, 0), (cx + wd, -ht), (cx + wd * 0.5, -ht)], (col[0] * 3 // 4, col[1] * 3 // 4, col[2] * 3 // 4), 0)
+        for r in range(int(ht // 28) - 1):
+            for c in range(int(wd // 18)):
+                wx, wy = cx - wd + 14 + c * 20, -ht + 22 + r * 28
+                lit = ((i * 7 + r * 3 + c * 5 + int(t * 0.8 + r)) % 4) != 0
+                p.poly([(wx, wy), (wx + 11, wy), (wx + 11, wy + 15), (wx, wy + 15)], (70, 175, 250) if lit else (90, 84, 78), 0)
+        p.line([(cx, -ht), (cx, -ht - 30)], INK, 2.4)
+    p.poly([(-70, 0), (70, 0), (70, -150), (-70, -150)], (232, 238, 242), 2.8)
+    for x in np.linspace(-56, 56, 5):
+        p.poly([(x - 7, -4), (x + 7, -4), (x + 6, -140), (x - 6, -140)], (250, 250, 252), 1.8)
+    p.poly([(-86, -150), (86, -150), (0, -206)], (222, 230, 236), 2.8)
+    p.ell((0, -170), (13, 13), GOLD, 2.2)
+    p.line([(0, -206), (0, -262)], INK, 2.8)
+    wv = 7 * math.sin(t * 5)
+    p.poly([(0, -262), (40, -254 + wv), (36, -240 - wv), (0, -244)], VERM, 1.6)
+    p.poly([(-60, -128), (60, -128), (60, -112), (-60, -112)], (30, 30, 34), 1.4)
+    for i in range(10):
+        x = -56 + ((i * 13 + t * 34) % 112)
+        p.poly([(x, -125), (x + 7, -125), (x + 7, -115), (x, -115)], GREEN if i % 2 == 0 else RED, 0)
+    p.line([(-130, 0), (-130, -120)], (60, 60, 66), 3.2)
+    p.poly([(-176, -134), (-84, -134), (-84, -108), (-176, -108)], (70, 130, 40), 2.2)
+    _txt(p, "WALL ST", -130, -121, 0.5, (250, 250, 250), 1.8)
+    tx = ((t * 70) % 640) - 320
+    p.poly([(tx - 44, -6), (tx + 44, -6), (tx + 44, -26), (tx + 24, -26), (tx + 12, -44), (tx - 20, -44), (tx - 30, -26), (tx - 44, -26)], (40, 205, 250), 2.4)
+    p.poly([(tx - 14, -41), (tx + 8, -41), (tx + 16, -27), (tx - 24, -27)], (230, 236, 242), 1.4)
+    for wx in (tx - 26, tx + 26):
+        p.ell((wx, -6), (9, 9), (46, 44, 48), 2.0)
+        p.ell((wx, -6), (3, 3), (200, 200, 204), 0)
+
+
+def prop_bull(p, t, u):
+    BR, BRD, HORN = (38, 58, 150), (28, 40, 104), (214, 232, 242)
+    p.line([(-88, -104), (-128, -70 + 6 * math.sin(t * 3)), (-122, -32)], INK, 9.0)
+    p.line([(-88, -104), (-128, -70 + 6 * math.sin(t * 3)), (-122, -32)], BRD, 5.0)
+    p.ell((-122, -26), (9, 14), BR, 1.6)
+    for x in (-58, -24, 46, 78):
+        p.poly([(x - 12, -56), (x + 12, -56), (x + 9, 0), (x - 9, 0)], BRD, 2.2)
+        p.poly([(x - 10, -8), (x + 10, -8), (x + 11, 0), (x - 11, 0)], (30, 30, 34), 1.4)
+    p.ell((0, -94), (92, 52), BR, 2.8)
+    p.ell((54, -126), (50, 42), BR, 2.6)
+    p.ell((8, -70), (60, 22), (80, 110, 200), 0)
+    p.ell((122, -96), (38, 31), (60, 84, 176), 2.8)
+    p.ell((152, -84), (22, 17), (150, 150, 232), 2.4)
+    p.ell((158, -90), (3.5, 3.5), INK, 0)
+    p.ell((158, -78), (3.5, 3.5), INK, 0)
+    p.ell((148, -66), (9, 9), None, 2.8, 0, 0, 180)
+    for sgn, hx in ((1, 118), (-1, 98)):
+        p.poly([(hx, -118), (hx + sgn * 8, -158), (hx + 8 + sgn * 18, -190), (hx + 22 + sgn * 10, -176), (hx + 14, -136)], HORN, 2.4)
+    p.poly([(98, -112), (86, -134), (112, -122)], (60, 84, 176), 2.0)
+    p.line([(114, -112), (134, -108)], INK, 4.4)
+    p.ell((126, -106), (6, 6), (250, 250, 250), 1.6)
+    p.ell((126, -106), (2.6, 2.6), INK, 0)
+    for k in range(3):
+        ph = (t * 1.2 + k / 3) % 1
+        p.ell((170 + ph * 40, -88 - ph * 18), (5 + 9 * ph, 4 + 7 * ph), (246, 246, 248), 0)
+    ay = -230 + 8 * math.sin(t * 3)
+    p.poly([(60, ay), (86, ay + 30), (70, ay + 30), (70, ay + 56), (50, ay + 56), (50, ay + 30), (34, ay + 30)], GREEN, 2.4)
+
+
+def prop_bear(p, t, u):
+    BR, BRD, TAN = (52, 84, 122), (36, 60, 92), (130, 172, 206)
+    for x in (-54, -22, 44, 74):
+        p.poly([(x - 16, -60), (x + 16, -60), (x + 13, 0), (x - 13, 0)], BRD, 2.4)
+        for c in (-6, 0, 6):
+            p.line([(x + c, -4), (x + c, 4)], (236, 236, 240), 2.0)
+    p.ell((-2, -98), (96, 58), BR, 2.8)
+    p.ell((48, -132), (54, 46), BR, 2.6)
+    p.ell((6, -74), (60, 24), (96, 130, 168), 0)
+    for k in range(7):
+        p.line([(-70 + k * 18, -150 + 6 * math.sin(k)), (-62 + k * 18, -136)], BRD, 2.0)
+    p.ell((124, -100), (40, 36), BR, 2.8)
+    p.ell((156, -86), (22, 17), TAN, 2.4)
+    p.ell((166, -92), (6, 4.5), INK, 0)
+    p.line([(158, -80), (158, -72), (146, -68)], INK, 2.2)
+    p.ell((108, -136), (13, 13), BR, 2.4)
+    p.ell((108, -136), (7, 7), TAN, 0)
+    p.ell((142, -134), (13, 13), BR, 2.4)
+    p.ell((142, -134), (7, 7), TAN, 0)
+    p.line([(120, -118), (134, -112)], INK, 4.4)
+    p.ell((130, -108), (5, 5), (250, 250, 250), 1.4)
+    p.ell((130, -108), (2.4, 2.4), INK, 0)
+    ay = -236 + 8 * math.sin(t * 3)
+    p.poly([(60, ay + 56), (86, ay + 26), (70, ay + 26), (70, ay), (50, ay), (50, ay + 26), (34, ay + 26)], RED, 2.4)
+
+
 def prop_lion(p, t, u):
     """Chinese guardian lion of the temple gate: stone body, golden mane, fierce eyes, paw on a pearl."""
     STONE, MANE, FACE = (170, 172, 176), (40, 140, 228), (96, 184, 240)
@@ -290,17 +502,22 @@ NEW_PROPS = {  # name: (draw fn, standing on the ground?, size multiplier)
     "fox": (prop_fox, True, 1.0), "crane": (prop_crane, False, 1.0), "tiger": (prop_tiger, True, 1.0),
     "koi": (prop_koi, False, 1.0), "panda": (prop_panda, True, 1.0), "cat": (prop_cat, True, 1.0),
     "dragon": (prop_dragon, False, 1.0), "pagoda": (prop_pagoda, True, 1.0), "torii": (prop_torii, True, 1.0),
-    "mountain": (prop_mountain, True, 1.0), "moon": (prop_moon, False, 1.0), "lion": (prop_lion, True, 1.0),
+    "mountain": (prop_mountain, True, 1.0), "moon": (prop_moon, False, 1.0), "lion": (prop_lion, True, 1.0), "bull": (prop_bull, True, 1.0), "bear": (prop_bear, True, 1.0),
+}
+FIN_PROPS = {  # finance assets (bank overrides the small old icon)
+    "bank": (prop_bank2, True, 1.0), "wall_street": (prop_wall_street, True, 1.0),
+    "stock_chart": (prop_stock_chart, False, 1.0), "stock_board": (prop_stock_board, False, 1.0),
 }
 NEW_EXT = {  # name: (half width, height above, depth below) for the no-overlap layout
     "fox": (180, 200, 4), "crane": (172, 120, 60), "tiger": (184, 214, 4), "koi": (140, 60, 56), "panda": (100, 240, 4),
     "cat": (84, 210, 4), "dragon": (190, 90, 90), "pagoda": (140, 380, 4), "torii": (160, 240, 4), "mountain": (200, 240, 4),
-    "moon": (112, 112, 112), "lion": (150, 240, 4),
+    "moon": (112, 112, 112), "lion": (150, 240, 4), "bull": (170, 240, 4), "bear": (180, 200, 4),
+    "bank": (200, 300, 4), "wall_street": (270, 340, 4), "stock_chart": (170, 112, 112), "stock_board": (150, 112, 112),
 }
 PROP_MEANING = (
     " fox = a tricky seller or scammer in a tale; crane = patience, waiting, a calm observer; tiger = a powerful, risky market; "
     "koi = growth and perseverance; panda = calm, steady saving; cat = lucky coins and small daily spending; dragon = big luck, big promises or a hype wave; "
-    "lion = the stone guardian of the temple gate (rules, safety checks, the gatekeeper); pagoda = a long-term goal or an institution; torii = a gateway, the moment of decision or a listing day; mountain = a big climb or risk; "
+    "lion = the stone guardian of the temple gate (rules, safety checks, the gatekeeper); bull = a rising, optimistic market; bear = a falling, pessimistic market; stock_chart = prices moving on a candlestick chart; stock_board = a table of share prices; wall_street = the stock market district and exchange; bank = a bank building; pagoda = a long-term goal or an institution; torii = a gateway, the moment of decision or a listing day; mountain = a big climb or risk; "
     "moon = a secret, a night-time trick or something far away."
 )
 
@@ -317,6 +534,43 @@ HUMANS = {
 HUMAN_SCALE = {"sage": 0.90, "merchant": 1.0, "mei": 0.92}
 HUMAN_MEANING = (" sage = Master Lin, an old wise storyteller who warns and explains; merchant = Merchant Chen, a village rice trader (prices, fees, deals); "
                  "mei = Mei, a curious village girl who asks the question the viewer is thinking.")
+
+
+_NOISE = {}
+
+
+def _grain(h_, w_):
+    if "n" not in _NOISE:
+        _NOISE["n"] = (1.0 + 0.07 * (cv2.GaussianBlur(np.random.default_rng(3).random((1500, 1500)).astype(np.float32), (0, 0), 1.1) - 0.5) * 5).astype(np.float32)
+    return _NOISE["n"][:h_, :w_]
+
+
+def shaded(fn):
+    """Depth for every 2D asset: light from the top-left, soft shadow to the bottom-right, richer colour, painted grain. Outlines stay crisp."""
+    if getattr(fn, "_shaded", False):
+        return fn
+
+    def draw(p, t, u):
+        fr = p.fr
+        before = fr.copy()
+        fn(p, t, u)
+        m = (cv2.absdiff(fr, before).max(axis=2) > 0)
+        ys, xs = np.nonzero(m)
+        if len(xs) < 60:
+            return
+        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+        roi, mm = fr[y0:y1, x0:x1], m[y0:y1, x0:x1]
+        hh, ww = mm.shape
+        mult = (np.linspace(1.10, 0.80, hh)[:, None] * np.linspace(1.05, 0.91, ww)[None, :]).astype(np.float32) * _grain(hh, ww)
+        r = roi.astype(np.float32)
+        sel = mm & (r.mean(axis=2) > 64)
+        r[sel] *= mult[sel][:, None]
+        hsv = cv2.cvtColor(np.clip(r, 0, 255).astype(np.uint8), cv2.COLOR_BGR2HSV).astype(np.float32)
+        hsv[..., 1] = np.where(sel, np.minimum(255, hsv[..., 1] * 1.2), hsv[..., 1])
+        outc = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+        roi[sel] = outc[sel]
+    draw._shaded = True
+    return draw
 
 
 # ---------------------------------------------------------------------------
@@ -393,10 +647,149 @@ def _halo(rgb8, a8, x, y, r, col, val):
 
 
 class _Layer:
-    __slots__ = ("img", "kind", "depth", "vx")
+    __slots__ = ("img", "kind", "depth", "vx", "hook")
 
-    def __init__(self, img, kind, depth, vx=0.0):
-        self.img, self.kind, self.depth, self.vx = img, kind, depth, vx
+    def __init__(self, img, kind, depth, vx=0.0, hook=None):
+        self.img, self.kind, self.depth, self.vx, self.hook = img, kind, depth, vx, hook
+
+
+class _Dual:
+    """Draws the same shape on the colour picture and on the alpha mask."""
+
+    def __init__(self, rgb8, a8):
+        self.c, self.a = rgb8, a8
+
+    @staticmethod
+    def _i(p):
+        return (int(p[0]), int(p[1]))
+
+    def rect(self, p1, p2, col):
+        cv2.rectangle(self.c, self._i(p1), self._i(p2), col, -1)
+        cv2.rectangle(self.a, self._i(p1), self._i(p2), 255, -1)
+
+    def poly(self, pts, col):
+        pa = np.array([self._i(p) for p in pts], np.int32)
+        cv2.fillPoly(self.c, [pa], col, cv2.LINE_AA)
+        cv2.fillPoly(self.a, [pa], 255, cv2.LINE_AA)
+
+    def line(self, p1, p2, col, th):
+        th = max(1, int(th))
+        cv2.line(self.c, self._i(p1), self._i(p2), col, th, cv2.LINE_AA)
+        cv2.line(self.a, self._i(p1), self._i(p2), 255, th, cv2.LINE_AA)
+
+    def circle(self, c, r, col):
+        cv2.circle(self.c, self._i(c), max(1, int(r)), col, -1, cv2.LINE_AA)
+        cv2.circle(self.a, self._i(c), max(1, int(r)), 255, -1, cv2.LINE_AA)
+
+
+def _pagoda_big(d, x, yb, s, wall, roof, trim, tiers=5):
+    for i in range(tiers):
+        wd = (100 - i * 13) * s
+        y = yb - i * 62 * s
+        d.rect((x - 0.55 * wd, y - 40 * s), (x + 0.55 * wd, y), wall)
+        d.rect((x - 0.16 * wd, y - 34 * s), (x + 0.16 * wd, y - 8 * s), (60, 160, 250))
+        d.poly([(x - wd - 26 * s, y - 36 * s), (x - wd * 0.7, y - 48 * s), (x - 0.5 * wd, y - 60 * s), (x + 0.5 * wd, y - 60 * s),
+                (x + wd * 0.7, y - 48 * s), (x + wd + 26 * s, y - 36 * s), (x + wd * 0.6, y - 30 * s), (x - wd * 0.6, y - 30 * s)], roof)
+        d.line((x - wd - 26 * s, y - 36 * s), (x + wd + 26 * s, y - 36 * s), trim, max(2, 3 * s))
+    top = yb - tiers * 62 * s + 8 * s
+    d.line((x, top - 40 * s), (x, top - 120 * s), roof, max(2, 4 * s))
+    for k in range(4):
+        d.rect((x - (11 - 2 * k) * s, top - (60 + k * 14) * s), (x + (11 - 2 * k) * s, top - (52 + k * 14) * s), trim)
+
+
+def _build_village(rgb8, a8, w, h, rng, noir):
+    """Houses, a stone bridge, a river bank and a BIG temple hall with a five-storey pagoda. Returns anchors for the moving parts."""
+    d = _Dual(rgb8, a8)
+    u = w / 936.0
+    wall = (96, 100, 106) if noir else (204, 212, 218)
+    roof = (22, 22, 26) if noir else (54, 52, 58)
+    stone = (80, 82, 88) if noir else (150, 152, 158)
+    red = (45, 60, 205)
+    warm = (60, 165, 250)
+    y0 = int(h * 0.700)
+    right = rng.random() > 0.5
+    tx = int(w * (0.70 if right else 0.30))
+    tdir = -1 if right else 1  # pagoda tower stands toward the middle of the picture
+    d.poly([(0, int(h * 0.80))] + [(int(x), int(y0 + 5 * u * math.sin(x / (60 * u)) + 6 * u)) for x in np.linspace(0, w, 16)] + [(w, int(h * 0.80))], (96, 98, 104) if not noir else (40, 40, 44))
+    ryt, ryb = int(h * 0.728), int(h * 0.80)  # river
+    d.rect((0, ryt), (w, ryb), (206, 196, 176) if not noir else (70, 62, 52))
+    anchors = {"chimneys": [], "lanterns": [], "river": (ryt, ryb), "walk_y": y0 + 4 * u, "u": u, "flag": None, "noir": noir}
+    ts = 1.15 * u  # temple hall
+    yb = y0 + 2 * u
+    d.rect((tx - 205 * ts, yb - 14 * ts), (tx + 205 * ts, yb + 8 * ts), stone)
+    d.rect((tx - 150 * ts, yb - 112 * ts), (tx + 150 * ts, yb - 14 * ts), wall)
+    for px in np.linspace(-132, 132, 5):
+        d.rect((tx + (px - 6) * ts, yb - 112 * ts), (tx + (px + 6) * ts, yb - 14 * ts), red)
+    d.rect((tx - 24 * ts, yb - 90 * ts), (tx + 24 * ts, yb - 14 * ts), (30, 30, 36))
+    for wx in (-98, 98):
+        d.rect((tx + (wx - 18) * ts, yb - 86 * ts), (tx + (wx + 18) * ts, yb - 50 * ts), warm)
+    d.poly([(tx - 238 * ts, yb - 106 * ts), (tx - 200 * ts, yb - 98 * ts), (tx + 200 * ts, yb - 98 * ts), (tx + 238 * ts, yb - 106 * ts),
+            (tx + 150 * ts, yb - 150 * ts), (tx + 60 * ts, yb - 178 * ts), (tx, yb - 186 * ts), (tx - 60 * ts, yb - 178 * ts), (tx - 150 * ts, yb - 150 * ts)], roof)
+    d.line((tx - 214 * ts, yb - 100 * ts), (tx + 214 * ts, yb - 100 * ts), (40, 130, 235), max(2, 5 * ts))
+    d.rect((tx - 110 * ts, yb - 198 * ts), (tx + 110 * ts, yb - 180 * ts), wall)
+    d.poly([(tx - 150 * ts, yb - 196 * ts), (tx - 120 * ts, yb - 192 * ts), (tx + 120 * ts, yb - 192 * ts), (tx + 150 * ts, yb - 196 * ts),
+            (tx + 70 * ts, yb - 236 * ts), (tx, yb - 248 * ts), (tx - 70 * ts, yb - 236 * ts)], roof)
+    for lx in (-200, -100, 100, 200):
+        anchors["lanterns"].append((tx + lx * ts, yb - 98 * ts, rng.uniform(0, 6)))
+    tx2 = tx + tdir * 330 * ts  # pagoda tower beside the hall
+    _pagoda_big(d, tx2, yb + 4 * ts, 1.0 * ts, wall, roof, (40, 130, 235))
+    anchors["flag"] = (tx2, yb - 5 * 62 * ts - 110 * ts)
+    for i in (1, 2, 3):
+        anchors["lanterns"].append((tx2 + 60 * ts * tdir * 0, yb - i * 62 * ts - 34 * ts, rng.uniform(0, 6)))
+    lo, hi = (0.03, 0.22) if right else (0.78, 0.97)  # houses on the other side
+    xs = sorted(rng.uniform(lo, hi, 6) * w)
+    last = -999
+    for x in xs:
+        if x - last < 96 * u:
+            continue
+        last = x
+        wd, hh, rh = rng.uniform(78, 112) * u, rng.uniform(46, 66) * u, rng.uniform(34, 48) * u
+        yb2 = y0 + rng.uniform(-4, 8) * u
+        d.rect((x - 0.5 * wd, yb2 - hh), (x + 0.5 * wd, yb2), wall)
+        d.rect((x - 0.34 * wd, yb2 - 0.72 * hh), (x - 0.12 * wd, yb2 - 0.34 * hh), warm)
+        d.rect((x + 0.14 * wd, yb2 - 0.72 * hh), (x + 0.36 * wd, yb2 - 0.34 * hh), warm)
+        d.poly([(x - 0.72 * wd, yb2 - hh - 6 * u), (x - 0.58 * wd, yb2 - hh + 3 * u), (x + 0.58 * wd, yb2 - hh + 3 * u), (x + 0.72 * wd, yb2 - hh - 6 * u),
+                (x + 0.34 * wd, yb2 - hh - rh * 0.8), (x, yb2 - hh - rh), (x - 0.34 * wd, yb2 - hh - rh * 0.8)], roof)
+        if rng.random() < 0.6:
+            d.rect((x + 0.16 * wd, yb2 - hh - rh * 0.95), (x + 0.30 * wd, yb2 - hh - rh * 0.55), roof)
+            anchors["chimneys"].append((x + 0.23 * wd, yb2 - hh - rh * 0.98, rng.random()))
+    if len(anchors["chimneys"]) < 2:
+        anchors["chimneys"].append((w * (0.2 if right else 0.8), y0 - 70 * u, 0.3))
+    bx = int(w * (0.36 if right else 0.64))  # arched stone bridge
+    for k in range(-6, 6):
+        a0, a1 = math.pi * (k + 6) / 12, math.pi * (k + 7) / 12
+        p0 = (bx + 96 * u * math.cos(math.pi - a0), ryt + 2 * u - 34 * u * math.sin(a0))
+        p1 = (bx + 96 * u * math.cos(math.pi - a1), ryt + 2 * u - 34 * u * math.sin(a1))
+        d.line(p0, p1, stone, 10 * u)
+    d.line((bx - 96 * u, ryt - 6 * u), (bx + 96 * u, ryt - 6 * u), roof, 4 * u)
+    for k in range(3):  # trees: pines and one blossom tree
+        qx = int(rng.uniform(0.04, 0.96) * w)
+        if abs(qx - tx) < 230 * ts:
+            continue
+        _pine(d.c, qx, y0 + 4 * u, 1.5 * u, (40, 44, 40) if not noir else (14, 16, 14))
+        _pine(d.a, qx, y0 + 4 * u, 1.5 * u, 255)
+    qx = int(w * (0.18 if right else 0.82))
+    d.line((qx, y0 + 6 * u), (qx, y0 - 52 * u), (40, 44, 52), 7 * u)
+    for _ in range(14):
+        d.circle((qx + rng.uniform(-40, 40) * u, y0 - 62 * u + rng.uniform(-26, 24) * u), rng.uniform(9, 17) * u, (196, 176, 244) if not noir else (120, 100, 170))
+    return anchors
+
+
+def _blend_circle(out, x, y, r, col, a):
+    r = int(max(1, r))
+    x, y = int(x), int(y)
+    x0, y0, x1, y1 = max(0, x - r), max(0, y - r), min(out.shape[1], x + r + 1), min(out.shape[0], y + r + 1)
+    if x1 <= x0 or y1 <= y0 or a <= 0.01:
+        return
+    roi = out[y0:y1, x0:x1]
+    m = np.zeros(roi.shape[:2], np.uint8)
+    cv2.circle(m, (x - x0, y - y0), r, 255, -1, cv2.LINE_AA)
+    af = (m.astype(np.float32) / 255.0 * a)[..., None]
+    roi[:] = (roi.astype(np.float32) * (1 - af) + np.array(col, np.float32) * af).astype(np.uint8)
+
+
+def _pt(M, x, y):
+    return M[0, 0] * x + M[0, 1] * y + M[0, 2], M[1, 0] * x + M[1, 1] * y + M[1, 2]
 
 
 def _cam_M(Wb, Hb, s, fx, fy, rot, t, shake, W, H, depth, vx):
@@ -429,6 +822,14 @@ class WorldScene:
         props = set(sc.get("props") or [])
         noir = mood in ("tense", "mystery") and bool(props & {"tiger", "fox", "dragon", "lion"})
         top, hor, sun = (np.array(c, np.float32) for c in (NOIR if noir else MOODS[mood]))
+        var = int(seed) % 3
+        if not noir and mood in ("hopeful", "upbeat", "triumphant", "calm"):  # more colour: sakura-pink and jade-green dawns
+            if var == 1:
+                top, hor = np.array((0.95, 0.80, 0.86), np.float32), np.array((0.60, 0.62, 0.98), np.float32)
+            elif var == 2:
+                top, hor = np.array((0.90, 0.92, 0.78), np.float32), np.array((0.52, 0.80, 0.84), np.float32)
+        self.anchors = None
+        village = bool(sc.get("_village", True))
         Y = np.arange(h, dtype=np.float32)[:, None]
         X = np.arange(w, dtype=np.float32)[None, :]
         L = []
@@ -451,7 +852,7 @@ class WorldScene:
             cv2.ellipse(cl, (int(cx), int(cy)), (int(rng.uniform(0.12, 0.34) * w), int(rng.uniform(6, 16) * h / 1664 * 1.5)), 0, 0, 360, col.tolist(), -1, cv2.LINE_AA)
         cl = cv2.GaussianBlur(cl, (0, 0), sigmaX=26 * w / 936, sigmaY=5 * h / 1664)
         ca = np.clip(cl.sum(2) * 1.1, 0, 0.55)
-        L.append(_Layer(_premult(np.clip(cl * 1.3, 0, 1), ca), "blend", 0.10, 7.0))
+        L.append(_Layer(_premult(np.clip(cl * 1.3, 0, 1), ca), "blend", 0.10, 7.0, "birds"))
         layers = 6
         mist_c = np.array([0.80, 0.82, 0.85], np.float32) if noir else np.clip(hor * 0.5 + 0.55, 0, 1)
         dark = np.array([0.08, 0.08, 0.09], np.float32)
@@ -461,7 +862,8 @@ class WorldScene:
             amp = h * (0.17 - 0.012 * k) * (1.0 if k < 4 else 0.55)
             ridge = _ridge(rng, w, base, amp)
             shade = (0.42 - 0.42 * far ** 0.7) if noir else (0.80 - 0.80 * far ** 0.8)
-            col = np.array([shade * 0.99, shade, shade * 0.97], np.float32)
+            tint = np.array([1.07, 1.0, 0.93], np.float32) * (1 - far) + np.array([0.97, 1.0, 1.05], np.float32) * far  # cool far, warm near
+            col = np.clip(np.array([shade, shade, shade], np.float32) * tint, 0, 1)
             alpha = np.clip((Y - ridge[None, :]) / 2.4 + 0.5, 0, 1)
             stripe = cv2.GaussianBlur(rng.random((1, w)).astype(np.float32), (0, 0), 3)
             streak = 1 - 0.18 * (cv2.resize(stripe, (w, h), interpolation=cv2.INTER_LINEAR) - 0.5)
@@ -486,6 +888,11 @@ class WorldScene:
                 cv2.circle(rgb8, (lx, ly), max(2, int(5 * w / 936)), (40, 130, 245), -1, cv2.LINE_AA)
                 cv2.circle(a8, (lx, ly), max(2, int(5 * w / 936)), 255, -1, cv2.LINE_AA)
             L.append(_Layer(_premult8(rgb8, a8), "blend", 0.12 + 0.78 * far))
+            if k == 3 and village:  # a living village between the mountain ridges and the misty ground
+                v8 = np.zeros((h, w, 3), np.uint8)
+                va = np.zeros((h, w), np.uint8)
+                self.anchors = _build_village(v8, va, w, h, rng, noir)
+                L.append(_Layer(_premult8(v8, va), "blend", 0.86, 0.0, "village"))
             if k in (1, 3, 4):  # drifting mist bank in front of this ridge
                 ymid = float(ridge.mean() + 0.04 * h)
                 band = np.exp(-(((Y - ymid) / (h * 0.045)) ** 2))
@@ -505,9 +912,8 @@ class WorldScene:
         self.layers = L
         self.noir = noir
 
-    def _compose(self, make_M, size):
+    def _compose(self, make_M, size, t=0.0):
         out = None
-        pulse = 1.0
         for lay in self.layers:
             M = make_M(lay)
             if M is None:
@@ -521,12 +927,88 @@ class WorldScene:
             else:
                 a = wp[..., 3]
                 out = cv2.add(cv2.multiply(out, cv2.bitwise_not(cv2.merge([a, a, a])), scale=1 / 255.0), wp[..., :3])
+            if lay.hook and M is not None:
+                getattr(self, "_hook_" + lay.hook)(out, M, t)
         return out
 
     def frame(self, move, u, t, shake, W, H, boost):
         s, fx, fy, rot, _e, _s0 = boost.camera_params(move, u)
-        out = self._compose(lambda lay: _cam_M(self.w, self.h, s, fx, fy, rot, t, shake, W, H, lay.depth, lay.vx), (W, H))
-        return out
+        return self._compose(lambda lay: _cam_M(self.w, self.h, s, fx, fy, rot, t, shake, W, H, lay.depth, lay.vx), (W, H), t)
+
+    def _hook_birds(self, out, M, t):
+        Hh, Ww = out.shape[:2]
+        for i in range(6):
+            x = (Ww * (0.1 + 0.12 * i) + 46 * t * (1 + 0.07 * i)) % (Ww + 120) - 60
+            y = Hh * (0.13 + 0.018 * i) + 16 * math.sin(t * 1.4 + i)
+            fl = 10 + 8 * math.sin(t * 9 + i * 1.7)
+            col = (40, 38, 40)
+            cv2.polylines(out, [np.array([(x - 16, y - fl * 0.3), (x - 7, y - fl), (x, y), (x + 7, y - fl), (x + 16, y - fl * 0.3)], np.int32)], False, col, 2, cv2.LINE_AA)
+
+    def _hook_village(self, out, M, t):
+        an = self.anchors
+        if not an:
+            return
+        u, sf, noir = an["u"], math.hypot(M[0, 0], M[1, 0]), an["noir"]
+        smoke_c = (235, 235, 238) if noir else (226, 226, 230)
+        for (cx, cy, ph0) in an["chimneys"]:  # chimney smoke
+            for i in range(5):
+                ph = (t * 0.32 + i / 5.0 + ph0) % 1.0
+                px, py = _pt(M, cx + (12 * math.sin(ph * 6 + i) + 26 * ph) * u, cy - 110 * u * ph)
+                _blend_circle(out, px, py, (5 + 22 * ph) * u * sf, smoke_c, 0.55 * (1 - ph) ** 1.2 * min(1.0, ph * 6))
+        for (lx, ly, ph) in an["lanterns"]:  # swinging lanterns
+            ang = 0.28 * math.sin(t * 2.1 + ph)
+            ax_, ay_ = _pt(M, lx, ly)
+            L = 30 * u * sf
+            ex, ey = ax_ + L * math.sin(ang), ay_ + L * math.cos(ang)
+            cv2.line(out, (int(ax_), int(ay_)), (int(ex), int(ey)), (40, 40, 44), max(1, int(2 * sf)), cv2.LINE_AA)
+            _blend_circle(out, ex, ey + 6 * u * sf, 24 * u * sf, (70, 170, 250), 0.30)
+            cv2.ellipse(out, (int(ex), int(ey + 8 * u * sf)), (max(2, int(9 * u * sf)), max(3, int(13 * u * sf))), 0, 0, 360, (40, 110, 235), -1, cv2.LINE_AA)
+            cv2.ellipse(out, (int(ex), int(ey + 8 * u * sf)), (max(2, int(9 * u * sf)), max(3, int(13 * u * sf))), 0, 0, 360, (30, 30, 36), 1, cv2.LINE_AA)
+        if an["flag"]:  # waving temple pennant
+            fx, fy = an["flag"]
+            bx_, by_ = _pt(M, fx, fy)
+            tx_, ty_ = _pt(M, fx, fy - 70 * u)
+            cv2.line(out, (int(bx_), int(by_)), (int(tx_), int(ty_)), (30, 30, 34), max(1, int(3 * sf)), cv2.LINE_AA)
+            tip = (tx_ + (58 + 9 * math.sin(t * 5)) * u * sf, ty_ + (16 + 6 * math.sin(t * 7)) * u * sf)
+            cv2.fillPoly(out, [np.array([(tx_, ty_), tip, (tx_, ty_ + 30 * u * sf)], np.int32)], (45, 60, 205), cv2.LINE_AA)
+        ryt, ryb = an["river"]
+        for j in range(16):  # river shimmer
+            xx = (j * 61 * u + t * (16 + 6 * (j % 3)) * u) % (self.w + 60 * u) - 30 * u
+            yy = ryt + (4 + (j * 37) % int(max(8, (ryb - ryt) - 8))) * 1.0
+            x1, y1 = _pt(M, xx, yy)
+            x2, y2 = _pt(M, xx + (26 + 10 * math.sin(t * 2 + j)) * u, yy)
+            cv2.line(out, (int(x1), int(y1)), (int(x2), int(y2)), (240, 238, 232), max(1, int(2 * sf)), cv2.LINE_AA)
+        bx = (0.16 * self.w + 14 * u * t) % (self.w * 0.8)  # little boat with a rower
+        by = ryt + (ryb - ryt) * 0.42 + 3 * u * math.sin(t * 2.0)
+        px, py = _pt(M, bx, by)
+        k = u * sf
+        cv2.fillPoly(out, [np.array([(px - 40 * k, py), (px + 40 * k, py), (px + 30 * k, py + 11 * k), (px - 30 * k, py + 11 * k)], np.int32)], (40, 44, 52), cv2.LINE_AA)
+        cv2.circle(out, (int(px), int(py - 30 * k)), max(2, int(6 * k)), (186, 214, 247), -1, cv2.LINE_AA)
+        cv2.fillPoly(out, [np.array([(px - 12 * k, py - 33 * k), (px, py - 50 * k), (px + 12 * k, py - 33 * k)], np.int32)], (126, 176, 206), cv2.LINE_AA)
+        cv2.fillPoly(out, [np.array([(px - 8 * k, py - 24 * k), (px + 8 * k, py - 24 * k), (px + 12 * k, py), (px - 12 * k, py)], np.int32)], (170, 110, 60), cv2.LINE_AA)
+        oa = 0.7 * math.sin(t * 3.2)
+        cv2.line(out, (int(px + 8 * k), int(py - 14 * k)), (int(px + 8 * k + 34 * k * math.cos(oa + 1.0)), int(py - 14 * k + 34 * k * math.sin(oa + 1.0))), (60, 60, 64), max(1, int(2 * k)), cv2.LINE_AA)
+        for fi, (fx0, off) in enumerate(((0.30, 0.0), (0.62, 1.3))):  # leaping fish
+            ph = ((t + off) % 2.8) / 0.75
+            if ph < 1.0:
+                fxx = fx0 * self.w + 46 * u * ph
+                fyy = ryt + (ryb - ryt) * 0.55 - 56 * u * math.sin(math.pi * ph)
+                ang = math.degrees(math.atan2(-56 * u * math.pi * math.cos(math.pi * ph) / 46 / u * 0.01, 1.0)) - 30 * math.cos(math.pi * ph)
+                fx_, fy_ = _pt(M, fxx, fyy)
+                cv2.ellipse(out, (int(fx_), int(fy_)), (max(3, int(15 * k)), max(2, int(7 * k))), ang, 0, 360, (40, 120, 235), -1, cv2.LINE_AA)
+                cv2.ellipse(out, (int(fx_ - 14 * k), int(fy_)), (max(2, int(7 * k)), max(2, int(6 * k))), ang, 0, 360, (45, 60, 205), -1, cv2.LINE_AA)
+                if ph < 0.15 or ph > 0.85:
+                    sx_, sy_ = _pt(M, fx0 * self.w + (0 if ph < 0.5 else 46 * u), ryt + (ryb - ryt) * 0.55)
+                    cv2.ellipse(out, (int(sx_), int(sy_)), (int(26 * k), int(7 * k)), 0, 0, 360, (250, 248, 244), 1, cv2.LINE_AA)
+        wy = an["walk_y"]  # villagers walking along the bank
+        for i, (col, sp, x0) in enumerate((((100, 80, 170), 30, 0.10), ((60, 150, 225), -24, 0.70), ((150, 112, 60), 20, 0.45))):
+            xx = (x0 * self.w + sp * u * t) % (self.w + 100 * u) - 50 * u
+            bob = 2.5 * u * abs(math.sin(t * 7 + i))
+            px, py = _pt(M, xx, wy - bob)
+            hk = 1.5 * k
+            cv2.fillPoly(out, [np.array([(px - 8 * hk, py - 20 * hk), (px + 8 * hk, py - 20 * hk), (px + 11 * hk, py), (px - 11 * hk, py)], np.int32)], col, cv2.LINE_AA)
+            cv2.circle(out, (int(px), int(py - 26 * hk)), max(2, int(6 * hk)), (186, 214, 247), -1, cv2.LINE_AA)
+            cv2.fillPoly(out, [np.array([(px - 12 * hk, py - 28 * hk), (px, py - 44 * hk), (px + 12 * hk, py - 28 * hk)], np.int32)], (126, 176, 206), cv2.LINE_AA)
 
     def still(self):
         return self._compose(lambda lay: None, (self.w, self.h))
@@ -749,28 +1231,34 @@ ARCHETYPES = {  # pillar: [(fable idea, animals on screen, scenery on screen)]
         ("the crane carrying a cracked water jar along a long mountain road (small costs that add up)", ["crane", "panda"], ["mountain", "moon"]),
     ],
 }
-_CAST = {"animals": ["fox", "crane", "tiger", "panda"], "scenery": ["pagoda", "mountain", "torii", "moon"]}
+FIN_BY_PILLAR = {"market_news": ["wall_street", "stock_chart", "bear", "stock_board"], "stock_watch": ["stock_chart", "stock_board", "bull", "bear"],
+                  "ipo_watch": ["stock_board", "wall_street", "bank", "stock_chart"], "scam_alert": ["bank", "bear", "bank"],
+                  "personal_finance": ["bank", "stock_chart", "bull"]}
+_CAST = {"pillar": "", "animals": ["fox", "crane", "tiger", "panda"], "scenery": ["pagoda", "mountain", "torii", "moon"]}
 HUMAN_CYCLE = ["sage", "merchant", "mei"]
 ARCH_ALIAS = {"latest_money_news": "market_news", "stock_market": "market_news"}
 
 TALE_SPINE = (
-    "STORY SPINE for about $seconds seconds. It must sound like a campfire storyteller telling a TALE, never like someone reading the news. "
-    "The whole explanation MUST finish inside this time.\n"
-    "  Beat 1, HOOK (0 to 4 s): stop the scroll by talking straight to the viewer, for example 'Stop. Do you know why ...?', 'Listen to this.', "
-    "'Here is what nobody tells you about ...' or 'Do you know what really happened this week?'. One curious question plus a promise "
-    "(by the end you will know the one thing to check).\n"
-    "  Beat 2, ONCE UPON A TIME (4 to 18 s): slide into the old tale: 'Long ago, in a village below a misty mountain ...'. Introduce the animal cast from TALE CAST AND two or three villagers "
-    "(Master Lin the old sage, Merchant Chen the rice trader, Mei the curious village girl; name them in the narration), with $hero walking through the tale as the narrator, and say "
-    "what they wanted and what the problem was. Vivid senses (colours, sounds, objects), 3 to 4 short sentences. Make clear it is an old tale ('they say', 'imagine').\n"
-    "  Beat 3, THE TURN (18 to 30 s): 'And then it happened ...'. Escalation, a funny or tense twist. Re-hook around 20 s ('But here is where it gets strange').\n"
-    "  Beat 4, BACK TO REAL LIFE (30 to 42 s): 'That tale is older than any money app, and this week it happened again.' Explain the REAL facts (source named once), "
-    "matching each part of the tale to the real thing ('the fox is the text message', 'the gate is the listing day'). Use ONLY the supplied facts here.\n"
-    "  Beat 5, THE LESSON (42 to 52 s): exactly two simple things to check or do today, and where (official app, statement, filing, the number on the card).\n"
-    "  Beat 6, PAYOFF (last 5 s): a warm one-line moral like a proverb that closes the loop with the hook, then the one-word comment question.\n"
-    "Tale scenes (beats 2 and 3) use ONLY animal and scenery props (fox, crane, tiger, koi, panda, cat, dragon, pagoda, torii, mountain, moon, lantern, umbrella) "
-    "and no finance props; real-life scenes (beats 4 and 5) use finance props. Every scene starts where the last one ended, using storyteller bridges "
-    "('so', 'then', 'but', 'until one night', 'and that is exactly why'). Cut filler, never repeat a point. The tale is fiction and must never claim to be real news; "
-    "never recommend buying or selling anything."
+    "STORY SPINE for about $seconds seconds. Tell ONE COMPLETE STORY with a beginning, a middle and an END, like a campfire storyteller, never like someone reading the news. "
+    "The fable is built FROM the real topic: every important person, object and event in the tale must map one-to-one onto a real fact or a real money idea from the supplied facts "
+    "(if an element maps to nothing, delete it). The viewer must feel 'oh, that is exactly what happened in real life'.\n"
+    "  Beat 1, HOOK (0 to 4 s): talk straight to the viewer: 'Stop. Do you know why ...?' / 'Listen to this.' / 'Here is what nobody tells you about ...'. One curious question plus a promise.\n"
+    "  Beat 2, SETUP (4 to 14 s): 'Long ago, in a village below a misty mountain ...'. Name the animal from TALE CAST and the villagers (Master Lin the sage, Merchant Chen the rice trader, "
+    "Mei the curious village girl) and show what each one wants. Put the money idea inside the tale as a simple object (a jar, a scroll, a gate, a bamboo shoot).\n"
+    "  Beat 3, TROUBLE (14 to 24 s): the temptation, trick, rush or risk, with a deadline. Re-hook around 20 s ('But here is where it gets strange').\n"
+    "  Beat 4, CHOICE AND CLIMAX (24 to 34 s): two characters choose differently: one rushes, one stops and checks one thing. Show what each choice causes.\n"
+    "  Beat 5, THE TALE ENDS (34 to 40 s): the ending of the tale for each character, then the moral in ONE sentence (like an old proverb).\n"
+    "  Beat 6, BACK TO REAL LIFE (40 to 52 s): 'That tale is older than any money app, and this week it happened again.' Explain the REAL facts (source named once, only supplied facts): "
+    "what happened, who is affected, how it works step by step, matching each tale element to the real thing ('the fox is the text message', 'the gate is the listing day').\n"
+    "  Beat 7, THE LESSON (52 to 60 s): exactly two concrete things to check or do today, and where (official app, statement, filing, the number on the card).\n"
+    "  Beat 8, PAYOFF (last 6 s): repeat the moral in a warm line that closes the loop with the hook, then the one-word comment question.\n"
+    "TWO VOICES: $hero tells the story and a second voice, Mei, joins in. Mei is bright, curious and giggly: she asks the question the viewer is thinking, reacts with surprise, laughs "
+    "('Ha ha!', 'Hehe', 'No way!', 'Wait, really?') and sometimes sums things up. Give Mei about one scene in three (never two in a row); every other scene is $hero. "
+    "Each scene is spoken by ONE person, set 'speaker' to haru or mei, and when the speaker is mei the scene's companion MUST be mei. Both sound genuinely happy, curious and warm. "
+    "Mei's lines are short (one or two sentences) and $hero answers her in the next scene, so it feels like a real conversation.\n"
+    "Tale scenes (beats 2 to 5) use ONLY animal and scenery props (fox, crane, tiger, koi, panda, cat, dragon, lion, pagoda, torii, mountain, moon, lantern) and NO finance props; "
+    "real-life scenes (beats 6 and 7) use finance props. Every scene starts where the last one ended, with storyteller bridges ('so', 'then', 'but', 'until one night', 'and that is exactly why'). "
+    "Cut filler, never repeat a point. The tale is fiction and must never claim to be real news; never recommend buying or selling anything."
 )
 
 
@@ -786,6 +1274,10 @@ def _upgrade_prompt(tpl):
     t = sb._patch(t, "Use a companion in 4 to 6 scenes.",
                   "Extra companions for the tale:" + HUMAN_MEANING + " In the tale scenes (beats 2 and 3) use sage, merchant and mei as companions (a different one in each tale scene, "
                   "at least three tale scenes with a human), and in the real-life scenes use grandma, uncle, friend, banker or scammer. Use a companion in 5 to 8 scenes in total.")
+    t = t.replace("10 to 12 scenes", "13 to 15 scenes")
+    t = sb._patch(t, "- music: the mood of the background music",
+                  "- speaker: haru or mei. Who speaks this scene's narration out loud (see TWO VOICES). When it is mei, put mei as the companion.\n- music: the mood of the background music")
+    t = sb._patch(t, '"music":"","sfx":[]}]}', '"music":"","sfx":[],"speaker":""}]}')
     t = sb._patch(t, "stock_query: ENGLISH, 2 to 5 plain words",
                   "stock_query: ENGLISH, 2 to 5 plain words (for tale scenes name the place, e.g. 'misty mountain village', 'temple gate at dusk'; for real-life scenes name the finance subject)")
     return Template(t)
@@ -798,10 +1290,119 @@ def _tale_cast(brief, state):
         return brief
     used = [ARCH_ALIAS.get(x, x) for x in state.get("pillar_history", [])].count(pid)
     cast, animals, scenery = lst[used % len(lst)]
-    _CAST["animals"], _CAST["scenery"] = list(animals), list(scenery)
+    _CAST["animals"], _CAST["scenery"], _CAST["pillar"] = list(animals), list(scenery), pid
     ang = re.sub(r"STORY FORMAT \(follow it\):", "SUPPORTING EXPLAINER (use it inside beats 4 and 5):", brief.get("angle", ""))
     brief["angle"] = (ang + f" TALE CAST (retell it as an old fable and adapt it to the real facts): {cast}.").strip()
     return brief
+
+
+BIG_SPEC = {  # name: (x, y as share of the height, size, delay)  - big, proper characters and scenery, not stickers
+    "pagoda": (0.50, 0.80, 1.55, 0.10), "torii": (0.50, 0.82, 1.80, 0.10), "mountain": (0.50, 0.80, 1.40, 0.05), "moon": (0.76, 0.30, 1.25, 0.10),
+    "lion": (0.50, 0.935, 1.30, 0.30), "fox": (0.50, 0.935, 1.30, 0.30), "tiger": (0.50, 0.935, 1.15, 0.30), "panda": (0.50, 0.935, 1.55, 0.30),
+    "cat": (0.50, 0.935, 1.95, 0.30), "koi": (0.50, 0.905, 1.90, 0.30), "crane": (0.50, 0.37, 1.55, 0.30), "dragon": (0.50, 0.40, 1.60, 0.30),
+    "bull": (0.50, 0.935, 1.20, 0.30), "bear": (0.50, 0.935, 1.20, 0.30),
+    "bank": (0.50, 0.81, 1.35, 0.10), "wall_street": (0.50, 0.81, 1.25, 0.10),
+    "stock_chart": (0.50, 0.40, 1.80, 0.20), "stock_board": (0.50, 0.40, 1.90, 0.20),
+}
+SCENERY = ("pagoda", "torii", "mountain", "moon", "bank", "wall_street")
+PANELS = ("stock_chart", "stock_board")
+
+
+def make_layout(prev_layout, H_):
+    def layout_props_w(sc, hero_x, comp_x):
+        names = [n for n in sc.get("props", []) if n in BIG_SPEC]
+        if not names:
+            return prev_layout(sc, hero_x, comp_x)
+        out = []
+        panel = next((n for n in names if n in PANELS), None)
+        scen = next((n for n in names if n in SCENERY), None)
+        anim = next((n for n in names if n not in SCENERY and n not in PANELS), None)
+        for n in (scen, panel, anim):
+            if not n:
+                continue
+            x, y, size, delay = BIG_SPEC[n]
+            if n == "moon" and hero_x > 0.55:
+                x = 0.24
+            if n in ("bank", "wall_street") and panel:
+                size *= 0.78
+            if n in PANELS and scen in ("bank", "wall_street"):
+                y = 0.36
+            ground = bool((NEW_PROPS.get(n) or FIN_PROPS.get(n))[1])
+            out.append((n, globals()["W"] * x, H_ * y, size, delay, ground))
+        rest = dict(sc)
+        rest["props"] = [n for n in sc.get("props", []) if n not in BIG_SPEC][:2]
+        if rest["props"]:
+            out += prev_layout(rest, hero_x, comp_x)
+        return out
+    return layout_props_w
+
+
+def companion_state_w(g):
+    def _sm(u):
+        u = min(max(u, 0.0), 1.0)
+        return u * u * (3 - 2 * u)
+
+    def companion_state(sc, k, nf, t, blink, mouth_lv=0):
+        W_, H_ = g["W"], g["H"]
+        kind = sc["companion"]
+        CH = H_ * 0.40 * g["COMP_SCALE"][kind]
+        SH = g["SPRITE_H"]
+        scale = CH / SH
+        hero_x = {"left": 0.30, "center": 0.50, "right": 0.70}[sc["position"]]
+        base = 0.74 if hero_x < 0.5 else 0.26
+        slide = 1 - _sm((t - 0.25) / 0.8)
+        cx = W_ * base + (1 if base > 0.5 else -1) * W_ * 0.22 * slide
+        flip = base > 0.55
+        u = k / max(1, nf - 1)
+        sway = 2.2 * math.sin(2 * math.pi * 0.27 * t + 1.0)
+        bob = 1.8 * math.sin(2 * math.pi * 0.33 * t + 0.5) * scale
+        nod = max(0.0, math.sin(2 * math.pi * 0.5 * t + 0.8)) ** 3
+        arm = 8.0 + 62.0 * _sm((u - 0.25) / 0.2) * (1 - _sm((u - 0.68) / 0.2))
+        sy = 1.0 + 0.010 * math.sin(2 * math.pi * 0.4 * t + 1.3)
+        txt = (sc.get("narration") or "").lower()
+        if kind == "scammer":
+            emo = "determined"
+        elif mouth_lv > 0 or sc.get("speaker") == kind:  # the speaking companion is cheerful, curious, laughing
+            emo = "laughing" if re.search(r"ha ha|haha|hehe|ha!", txt) else ("surprised" if "?" in txt else "happy")
+        else:
+            emo = g["COMP_EMO"].get(sc["emotion"], "happy")
+        hop = (2.5 * abs(math.sin(t * 9.0))) if (mouth_lv > 0 and emo == "laughing") else 0.0
+        sp = g["draw_person"](g["STYLES"][kind], emo, mouth_lv, blink, arm, False, False, sway, sway * 0.8, 2.4 * nod - bob / max(scale, 1e-6) * 0.25 - hop, 0.0, (0.7, 0.0))
+        col, msk = sp.finish(scale, flip, sy)
+        return col, msk, cx, H_ * 0.915 - bob - hop * scale * 2, CH
+    return companion_state
+
+
+def dialogue_voice(g, story, out_wav):
+    """Two real voices in ONE Gemini TTS call: Haru (storyteller) and Mei (curious, giggly)."""
+    from google.genai import types
+    CFG = g["CFG"]
+    haru_v = CFG["voices"].get("en", "Achird")
+    mei_v = CFG["voices"].get("guest", "Leda")
+    head = CFG["tts_style"].get("dialogue") or (
+        "Perform this as a joyful, funny and heartwarming conversation. Haru is a warm, upbeat storyteller who sounds delighted and curious. "
+        "Mei is a bright, curious girl who gasps, giggles and laughs out loud naturally. Real laughter and surprise, never robotic. Leave short pauses between lines:")
+    lines = [f"{'Mei' if sc.get('speaker') == 'mei' else 'Haru'}: {sc['narration']}" for sc in story["scenes"]]
+    prompt = head + "\n\n" + "\n".join(lines)
+    cfg = types.GenerateContentConfig(response_modalities=["AUDIO"], speech_config=types.SpeechConfig(
+        multi_speaker_voice_config=types.MultiSpeakerVoiceConfig(speaker_voice_configs=[
+            types.SpeakerVoiceConfig(speaker="Haru", voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=haru_v))),
+            types.SpeakerVoiceConfig(speaker="Mei", voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=mei_v)))])))
+    last = None
+    for model in g["model_list"]("tts", "tts"):
+        try:
+            resp = g["retry"](lambda: g["gemini"]().models.generate_content(model=model, contents=prompt, config=cfg), tries=3, base=5,
+                              deadline=float(CFG.get("tts_call_deadline_s", 100)))
+            part = resp.candidates[0].content.parts[0].inline_data
+            m = re.search(r"rate=(\d+)", part.mime_type or "")
+            sr = int(m.group(1)) if m else 24000
+            x = np.frombuffer(part.data, "<i2").astype(np.float32) / 32768.0
+            g["write_wav"](out_wav, x, sr)
+            return model
+        except Exception as e:  # noqa: BLE001
+            last = e
+            g["log"](f"  dialogue voice {model} failed: {str(e)[:140]}")
+    raise RuntimeError(f"two-voice TTS failed: {last}")
 
 
 def enforce_cast(story, normalize):
@@ -835,7 +1436,18 @@ def enforce_cast(story, normalize):
         sc = scenes[i]
         if not any(p in animals_set for p in sc.get("props", [])):
             sc["props"] = [an[0]] + [p for p in sc.get("props", []) if p != an[0]][:2]
+    fin = FIN_BY_PILLAR.get(_CAST.get("pillar", ""), ["bank", "stock_chart"])
+    for j, i in enumerate(range(len(tale) + 1, n - 1)):
+        sc = scenes[i]
+        if not any(p_ in BIG_SPEC for p_ in sc.get("props", [])):
+            sc["props"] = [fin[j % len(fin)]] + [p_ for p_ in sc.get("props", []) if p_ not in BIG_SPEC][:2]
+    fx_cycle = ["petals", "mist", "lanterns", "leaves", "fireflies"]
+    for j, i in enumerate(tale):
+        if scenes[i].get("effect") in (None, "none", "rain", "snow", "coins"):
+            scenes[i]["effect"] = fx_cycle[j % len(fx_cycle)]
     for sc in scenes:
+        if sc.get("speaker") == "mei":
+            sc["companion"] = "mei"
         normalize(sc)
     return story
 
@@ -876,11 +1488,15 @@ def install(g):
     wcfg.setdefault("broll_seconds", 3.0)
     wcfg.setdefault("time_budget_s", 150)
     wcfg.setdefault("fable_story", True)
+    wcfg.setdefault("depth_shading", True)
 
-    for name, spec in NEW_PROPS.items():  # new assets become normal props (layout, animation, Gemini choice)
+    for name, spec in list(NEW_PROPS.items()) + list(FIN_PROPS.items()):  # new assets become normal props (layout, animation, Gemini choice)
         g["PROPS"][name] = spec
         if name not in g["PROP_KINDS"]:
             g["PROP_KINDS"].append(name)
+    if wcfg.get("depth_shading", True):  # light, shadow, richer colour and painted grain on every 2D asset
+        for name, (fn, gr, mu) in list(g["PROPS"].items()):
+            g["PROPS"][name] = (shaded(fn), gr, mu)
     sb.PROP_EXT.update(NEW_EXT)
     for name, st in HUMANS.items():  # new human companions: same engine as Maya, Grandma Rose and the banker
         g["STYLES"][name] = st
@@ -903,6 +1519,9 @@ def install(g):
 
     def clean_story_w(d):
         story = prev_clean(d)
+        raw = [x for x in (d.get("scenes") or []) if str(x.get("narration", "")).strip()]
+        for sc, rs in zip(story["scenes"], raw):  # who speaks each scene (Haru or Mei)
+            sc["speaker"] = "mei" if str(rs.get("speaker", "")).strip().lower() == "mei" else "haru"
         try:
             enforce_cast(story, g["normalize_scene"])
         except Exception as e:  # noqa: BLE001
@@ -912,6 +1531,22 @@ def install(g):
     g["clean_story"] = clean_story_w
     if g["CFG"].get("film", {}).get("enabled", True):
         sb.start_ffmpeg = start_ffmpeg_film
+    sb.layout_props = make_layout(sb.layout_props, g["H"])
+    g["companion_state"] = sb.companion_state = companion_state_w(g)
+    sb._COMP_MOUTH = True
+    prev_voice = g["make_voice"]
+
+    def make_voice_w(story, lang, out_wav):
+        if lang == "en" and any(x.get("speaker") == "mei" for x in story["scenes"]):
+            try:
+                m = dialogue_voice(g, story, out_wav)
+                sb.log(f"  two-voice dialogue made with {m} (Haru + Mei)")
+                return
+            except Exception as e:  # noqa: BLE001
+                sb.log(f"  two-voice dialogue unavailable, using the single storyteller voice: {str(e)[:120]}")
+        return prev_voice(story, lang, out_wav)
+
+    g["make_voice"] = make_voice_w
     prev_bg = g["get_backgrounds"]
 
     def get_backgrounds_w(story, seed, demo, have_gemini, used_art=None):
