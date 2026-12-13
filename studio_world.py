@@ -1,22 +1,26 @@
 # -*- coding: utf-8 -*-
 """
-studio_world.py  -  WORLD PACK for Money Plot Twist   (loaded automatically by studio_boost.install, nothing else to change)
+studio_world.py  -  ALL-IN-ONE WORLD + CINEMA + POLICY PACK for Money Plot Twist
+(replaces the old studio_world.py AND the separate studio_cine.py; studio_boost.py loads it automatically)
 
-  1. FABLE STORYTELLING: every episode is told like a campfire tale ("Stop. Do you know why...?" -> "Long ago, in a village below a misty
-     mountain..." -> the twist -> "that tale just happened again this week" -> the lesson). Real facts stay in the real-world part.
-  2. NEW ASSETS (drawn by code, animated): fox, crane, tiger, koi, panda, lucky cat, Chinese dragon, pagoda, torii gate, mountain, moon.
-  3. PREMIUM SUMI-E WORLD: layered ink mountains, mist, amber/burnt-orange sunset, temples and pines, selective orange on black-and-white.
-     Used for every scene that has no painted picture, so all scenes share one consistent cinematic look.
-  4. REAL MOTION (b-roll): 2 short free stock video clips per episode (Pexels licence), restyled as ink-wash with selective orange,
-     so the picture MOVES behind Haru. Needs the PEXELS_API_KEY you already use.
+  STORY    5 different story structures (fable, riddle, debate, journey, scroll), chosen per episode; own-insight beat; calm tone;
+           Haru is an animated storyteller, never an expert/adviser; episode length varies.
+  CAST     fox, crane, tiger, koi, panda, cat, dragon, lion, bull, bear, rabbit, turtle, owl + river boat; humans Master Lin, Merchant Chen,
+           Mei, Brother Wen (monk), Lady Hua (tea-house owner).
+  LOOK     layered animated sumi-e world, depth tiers + haze, bigger characters, raised ground line (Shorts-safe), breathing + entrance bounce,
+           bloom + split toning, ink-scroll chart / ledger instead of navy-yellow panels.
+  B-ROLL   3 free stock clips (Pexels / Pixabay) restyled with an ink gradient map.
+  UPLOAD   public as configured; automatically held PRIVATE only if the script contains risky wording; honest AI disclosure in the description.
 """
 from __future__ import annotations
 
 import math
 import os
+import random
 import re
 import time
 from pathlib import Path
+from string import Template
 
 import cv2
 import numpy as np
@@ -267,72 +271,37 @@ def _txt(p, s_, x, y, size, col, th=2.0):
 NAVY, GREEN, RED = (84, 52, 34), (82, 196, 70), (66, 66, 226)
 
 
-def _series(n, seed, up=True):
-    r = np.random.default_rng(seed)
-    v = [100.0]
-    for i in range(n):
-        v.append(v[-1] + r.normal(0.6 if up else -0.6, 3.0))
-    return v
+def prop_ink_chart(p, t, u):
+    """Ink scroll chart: one brush line and a vermilion dot (replaces the old navy/yellow candlestick panel)."""
+    p.poly([(-170, -110), (170, -110), (170, 110), (-170, 110)], CREAM, 3.0)
+    p.line([(-170, -110), (170, -110)], DARK, 10.0)
+    p.line([(-170, 110), (170, 110)], DARK, 10.0)
+    for gy in (-50, 0, 50):
+        p.line([(-150, gy), (150, gy)], (190, 205, 214), 1.2)
+    n = 16
+    vis = int(4 + (n - 4) * min(1.0, 0.2 + u * 1.3))
+    r = np.random.default_rng(7)
+    v = np.cumsum(r.normal(0.4, 1.6, n + 1))
+    span = v.max() - v.min() + 1e-6
+    pts = [(-150 + i * 18.7, 70 - (v[i] - v.min()) / span * 130) for i in range(vis)]
+    p.line(pts, INK, 5.0)
+    lx, ly = pts[-1]
+    rr = 8 + 2 * math.sin(t * 5)
+    p.ell((lx, ly), (rr, rr), VERM, 2.0)
 
 
-def prop_stock_chart(p, t, u):
-    """Animated candlestick chart: candles appear one by one, orange average line, volume bars, blinking last price."""
-    p.poly([(-170, -112), (170, -112), (170, 112), (-170, 112)], NAVY, 3.2)
-    p.poly([(-170, -112), (170, -112), (170, -88), (-170, -88)], (120, 84, 50), 0)
-    _txt(p, "MARKET", -112, -100, 0.55, (230, 236, 240), 1.6)
-    p.ell((146, -100), (6, 6), GREEN if int(t * 2) % 2 == 0 else (40, 90, 40), 0)
-    for gy in (-50, -8, 34):
-        p.line([(-156, gy), (156, gy)], (120, 90, 64), 1.0)
-    n = 18
-    sr = _series(n, 11, True)
-    vis = max(3, int(3 + (n - 3) * min(1.0, 0.25 + u * 1.2)))
-    lo, hi = min(sr) - 4, max(sr) + 4
-
-    def Y(v):
-        return 72 - (v - lo) / (hi - lo) * 140
-    ma = []
-    for i in range(vis):
-        x = -146 + i * 16.8
-        o, c = sr[i], sr[i + 1]
-        hi_, lo_ = max(o, c) + 2.4, min(o, c) - 2.4
-        col = GREEN if c >= o else RED
-        p.line([(x, Y(hi_)), (x, Y(lo_))], col, 1.6)
-        p.poly([(x - 5, Y(o)), (x + 5, Y(o)), (x + 5, Y(c)), (x - 5, Y(c))], col, 0)
-        vh = 6 + abs(c - o) * 3
-        p.poly([(x - 5, 98), (x + 5, 98), (x + 5, 98 - vh), (x - 5, 98 - vh)], (col[0] // 2 + 40, col[1] // 2 + 40, col[2] // 2 + 40), 0)
-        seg = sr[max(0, i - 3):i + 2]
-        ma.append((x, Y(sum(seg) / len(seg))))
-    if len(ma) > 1:
-        p.line(ma, (40, 150, 245), 2.6)
-    lx, ly = ma[-1]
-    if int(t * 3) % 2 == 0:
-        p.ell((lx, ly), (7, 7), (250, 250, 250), 1.4)
-    p.poly([(lx + 10, ly - 10), (lx + 56, ly - 10), (lx + 56, ly + 10), (lx + 10, ly + 10)], (40, 150, 245), 1.4)
-    _txt(p, "%.1f" % sr[vis], lx + 33, ly, 0.42, (20, 20, 20), 1.4)
-
-
-def prop_stock_board(p, t, u):
-    """Trading board / table: fictional tickers, prices that tick, green and red arrows."""
-    p.poly([(-150, -112), (150, -112), (150, 112), (-150, 112)], NAVY, 3.2)
-    p.poly([(-150, -112), (150, -112), (150, -86), (-150, -86)], (60, 150, 230), 0)
-    _txt(p, "TICKER", -96, -99, 0.5, (30, 30, 36), 1.8)
-    _txt(p, "PRICE", 14, -99, 0.5, (30, 30, 36), 1.8)
-    _txt(p, "CHG", 104, -99, 0.5, (30, 30, 36), 1.8)
-    names = [("FOX", 41.2), ("KOI", 18.7), ("PAN", 66.4), ("TGR", 120.9), ("DRG", 9.3), ("LION", 77.8)]
-    for i, (nm, base) in enumerate(names):
-        y = -62 + i * 30
-        if i % 2 == 0:
-            p.poly([(-146, y - 14), (146, y - 14), (146, y + 14), (-146, y + 14)], (96, 64, 42), 0)
+def prop_ink_board(p, t, u):
+    """Paper ledger with ink bars and up/down marks (ink = up, vermilion = down)."""
+    p.poly([(-140, -100), (140, -100), (140, 100), (-140, 100)], CREAM, 3.0)
+    p.line([(-140, -100), (140, -100)], DARK, 10.0)
+    for i in range(5):
+        y = -62 + i * 34
         ph = t * 1.1 + i * 1.7
-        price = base * (1 + 0.012 * math.sin(ph))
         up = math.cos(ph) >= 0
-        col = GREEN if up else RED
-        flash = 0.5 + 0.5 * abs(math.sin(ph * 2))
-        _txt(p, nm, -96, y, 0.5, (236, 240, 244), 1.6)
-        _txt(p, "%.2f" % price, 18, y, 0.5, (int(210 + 40 * (1 - flash)),) * 3, 1.6)
-        tri = [(88, y + 7), (108, y + 7), (98, y - 8)] if up else [(88, y - 7), (108, y - 7), (98, y + 8)]
-        p.poly(tri, col, 0)
-        _txt(p, "%.1f%%" % abs(1.2 * math.cos(ph) + 0.04 * i), 130, y, 0.4, col, 1.4)
+        p.line([(-120, y), (-60 + 40 * abs(math.sin(ph * 0.5 + i)), y)], INK, 6.0)
+        p.line([(30, y), (30 + 50 * (0.5 + 0.5 * math.sin(ph)), y)], GREY, 4.0)
+        tri = [(96, y + 8), (116, y + 8), (106, y - 10)] if up else [(96, y - 8), (116, y - 8), (106, y + 10)]
+        p.poly(tri, INK if up else VERM, 0)
 
 
 def prop_bank2(p, t, u):
@@ -498,31 +467,103 @@ def prop_lion(p, t, u):
     p.line([(-24, -134), (40, -134)], VERM, 4.0)
 
 
+def prop_rabbit(p, t, u):
+    ear = 6 * math.sin(t * 2.4)
+    p.ell((-70, -30), (14, 14), WHITE, 2.2)  # tail
+    p.ell((-26, -42), (48, 40), WHITE, 2.6)  # body
+    p.ell((-6, -10), (30, 12), WHITE, 2.2)   # foot
+    p.ell((22, -96), (32, 29), WHITE, 2.6)   # head
+    p.poly([(8, -114), (-2 + ear, -194), (24, -118)], WHITE, 2.4)  # ears
+    p.poly([(13, -122), (6 + ear, -178), (21, -124)], (176, 170, 232), 0)
+    p.poly([(28, -118), (44 + ear, -190), (46, -112)], WHITE, 2.4)
+    p.ell((36, -98), (4, 5), INK, 0)
+    p.ell((52, -90), (4, 3), VERM, 0)
+    for dy in (-4, 4):
+        p.line([(44, -88 + dy), (68, -92 + dy * 2)], INK, 1.4)
+    bob = 3 * math.sin(t * 3)
+    p.ell((74, -58 + bob), (15, 15), GOLD, 2.2)  # lucky coin
+    p.ell((74, -58 + bob), (6, 6), None, 1.6)
+
+
+def prop_turtle(p, t, u):
+    w = 4 * math.sin(t * 1.6)
+    for x, s in ((-46, 1), (42, -1)):
+        p.ell((x, -6 + w * 0.3 * s), (16, 10), GREY, 2.2)
+    p.poly([(-72, -22), (72, -22), (66, -4), (-66, -4)], GREY, 2.0)
+    p.poly([(-70, -26), (-98, -20), (-72, -14)], GREY, 2.0)
+    p.ell((84, -36 + w * 0.2), (24, 18), GREY, 2.4)
+    p.ell((92, -40 + w * 0.2), (3, 3), INK, 0)
+    p.line([(76, -28), (98, -26)], INK, 1.8)
+    p.ell((0, -44), (72, 46), DARK, 2.8)
+    for (a, b) in ((-30, -54), (0, -72), (30, -54), (-14, -30), (16, -30)):
+        p.ell((a, b), (14, 10), OR, 1.8)
+
+
+def prop_owl(p, t, u):
+    bob = 3 * math.sin(t * 2.0)
+    p.line([(-96, -4), (96, -4)], DARK, 8.0)
+    p.ell((0, -70 + bob), (46, 64), GREY, 2.8)
+    p.ell((0, -58 + bob), (28, 40), CREAM, 0)
+    p.poly([(-34, -120 + bob), (-44, -150 + bob), (-14, -126 + bob)], GREY, 2.2)
+    p.poly([(34, -120 + bob), (44, -150 + bob), (14, -126 + bob)], GREY, 2.2)
+    for x in (-18, 18):
+        p.ell((x, -104 + bob), (17, 17), CREAM, 2.2)
+        if (t % 3.2) < 0.12:
+            p.line([(x - 10, -104 + bob), (x + 10, -104 + bob)], INK, 3.0)
+        else:
+            p.ell((x, -104 + bob), (8, 8), OR, 0)
+            p.ell((x, -104 + bob), (4, 4), INK, 0)
+    p.poly([(-5, -92 + bob), (5, -92 + bob), (0, -80 + bob)], GOLD, 1.6)
+    p.poly([(-46, -84 + bob), (-64, -40 + bob), (-40, -30 + bob)], DARK, 2.2)
+    p.poly([(46, -84 + bob), (64, -40 + bob), (40, -30 + bob)], DARK, 2.2)
+    for x in (-14, 14):
+        p.line([(x, -8), (x, -2)], OR, 3.0)
+
+
+def prop_boat(p, t, u):
+    b = 4 * math.sin(t * 1.5)
+    p.ell((0, 6), (150, 12), (230, 236, 240), 0)
+    p.poly([(-112, -18 + b), (112, -18 + b), (84, 6), (-84, 6)], DARK, 2.6)
+    p.line([(0, -18 + b), (0, -196 + b)], DARK, 5.0)
+    p.poly([(4, -190 + b), (96, -60 + b), (4, -60 + b)], CREAM, 2.4)
+    for yy, xe in ((-150, 32), (-120, 54), (-90, 75)):
+        p.line([(4, yy + b), (xe, yy + b)], GREY, 1.6)
+    fl = 6 * math.sin(t * 5)
+    p.poly([(0, -196 + b), (38, -190 + b + fl), (0, -176 + b)], VERM, 1.6)
+
+
 NEW_PROPS = {  # name: (draw fn, standing on the ground?, size multiplier)
     "fox": (prop_fox, True, 1.0), "crane": (prop_crane, False, 1.0), "tiger": (prop_tiger, True, 1.0),
     "koi": (prop_koi, False, 1.0), "panda": (prop_panda, True, 1.0), "cat": (prop_cat, True, 1.0),
     "dragon": (prop_dragon, False, 1.0), "pagoda": (prop_pagoda, True, 1.0), "torii": (prop_torii, True, 1.0),
-    "mountain": (prop_mountain, True, 1.0), "moon": (prop_moon, False, 1.0), "lion": (prop_lion, True, 1.0), "bull": (prop_bull, True, 1.0), "bear": (prop_bear, True, 1.0),
+    "mountain": (prop_mountain, True, 1.0), "moon": (prop_moon, False, 1.0), "lion": (prop_lion, True, 1.0),
+    "bull": (prop_bull, True, 1.0), "bear": (prop_bear, True, 1.0),
+    "rabbit": (prop_rabbit, True, 1.0), "turtle": (prop_turtle, True, 1.0), "owl": (prop_owl, True, 1.0), "boat": (prop_boat, True, 1.0),
 }
-FIN_PROPS = {  # finance assets (bank overrides the small old icon)
+FIN_PROPS = {  # finance assets (bank overrides the small old icon); stock panels are now ink scrolls
     "bank": (prop_bank2, True, 1.0), "wall_street": (prop_wall_street, True, 1.0),
-    "stock_chart": (prop_stock_chart, False, 1.0), "stock_board": (prop_stock_board, False, 1.0),
+    "stock_chart": (prop_ink_chart, False, 1.0), "stock_board": (prop_ink_board, False, 1.0),
 }
 NEW_EXT = {  # name: (half width, height above, depth below) for the no-overlap layout
     "fox": (180, 200, 4), "crane": (172, 120, 60), "tiger": (184, 214, 4), "koi": (140, 60, 56), "panda": (100, 240, 4),
     "cat": (84, 210, 4), "dragon": (190, 90, 90), "pagoda": (140, 380, 4), "torii": (160, 240, 4), "mountain": (200, 240, 4),
     "moon": (112, 112, 112), "lion": (150, 240, 4), "bull": (170, 240, 4), "bear": (180, 200, 4),
+    "rabbit": (100, 200, 4), "turtle": (110, 100, 4), "owl": (96, 160, 4), "boat": (150, 200, 10),
     "bank": (200, 300, 4), "wall_street": (270, 340, 4), "stock_chart": (170, 112, 112), "stock_board": (150, 112, 112),
 }
 PROP_MEANING = (
     " fox = a tricky seller or scammer in a tale; crane = patience, waiting, a calm observer; tiger = a powerful, risky market; "
     "koi = growth and perseverance; panda = calm, steady saving; cat = lucky coins and small daily spending; dragon = big luck, big promises or a hype wave; "
-    "lion = the stone guardian of the temple gate (rules, safety checks, the gatekeeper); bull = a rising, optimistic market; bear = a falling, pessimistic market; stock_chart = prices moving on a candlestick chart; stock_board = a table of share prices; wall_street = the stock market district and exchange; bank = a bank building; pagoda = a long-term goal or an institution; torii = a gateway, the moment of decision or a listing day; mountain = a big climb or risk; "
-    "moon = a secret, a night-time trick or something far away."
+    "lion = the stone guardian of the temple gate (rules, safety checks, the gatekeeper); bull = a rising, optimistic market; bear = a falling, pessimistic market; "
+    "stock_chart = prices moving on an ink chart; stock_board = a ledger of share prices; wall_street = the stock market district and exchange; bank = a bank building; "
+    "pagoda = a long-term goal or an institution; torii = a gateway, the moment of decision or a listing day; mountain = a big climb or risk; "
+    "moon = a secret, a night-time trick or something far away; rabbit = a gentle moon rabbit who asks questions or stands for a lucky saver; "
+    "turtle = slow, steady compounding and patience; owl = a night watcher who spots small details and fine print; "
+    "boat = a ferry or a journey (a payment or a deal crossing the river)."
 )
 
 
-# ---- extra HUMAN cast for the tale (same drawing style as Haru and the other companions) ----
+# ---- extra HUMAN cast (same drawing style as Haru and the other companions) ----
 HUMANS = {
     "sage": dict(robe=(120, 150, 40), robe_d=(86, 112, 26), sash=(40, 150, 235), sash2=(30, 110, 190), hair=(232, 232, 236), collar=(210, 230, 240),
                  hat=False, knot=False, bun=True, wrinkles=True, mustache=True),          # Master Lin, the old storyteller
@@ -530,10 +571,15 @@ HUMANS = {
                      hat=False, knot=False, bun=False, cap=(44, 50, 170), mustache=True),  # Merchant Chen, the rice trader
     "mei": dict(robe=(120, 110, 228), robe_d=(86, 78, 180), sash=(220, 232, 240), sash2=(190, 206, 220), hair=(40, 32, 34), collar=(226, 236, 244),
                 hat=False, knot=False, bun=False, braid=True),                              # Mei, the curious village girl
+    "monk": dict(robe=(52, 120, 196), robe_d=(36, 86, 150), sash=(40, 40, 150), sash2=(30, 30, 110), hair=(40, 34, 36), collar=(226, 236, 244),
+                 hat=False, knot=False, bun=False),                                         # Brother Wen, a calm young monk
+    "lady": dict(robe=(45, 60, 205), robe_d=(32, 42, 150), sash=(30, 30, 36), sash2=(20, 20, 26), hair=(40, 32, 34), collar=(226, 236, 244),
+                 hat=False, knot=False, bun=True),                                          # Lady Hua, the tea-house owner
 }
-HUMAN_SCALE = {"sage": 0.90, "merchant": 1.0, "mei": 0.92}
-HUMAN_MEANING = (" sage = Master Lin, an old wise storyteller who warns and explains; merchant = Merchant Chen, a village rice trader (prices, fees, deals); "
-                 "mei = Mei, a curious village girl who asks the question the viewer is thinking.")
+HUMAN_SCALE = {"sage": 0.90, "merchant": 1.0, "mei": 0.92, "monk": 0.98, "lady": 0.95}
+HUMAN_MEANING = (" sage = Master Lin, an old storyteller who tells tales and never gives advice; merchant = Merchant Chen, a village rice trader (prices, fees, deals); "
+                 "mei = Mei, a curious village girl who asks the question the viewer is thinking; monk = Brother Wen, a calm young monk who counts and checks things; "
+                 "lady = Lady Hua, a sharp tea-house owner who reads the fine print.")
 
 
 _NOISE = {}
@@ -585,16 +631,6 @@ MOODS = {  # sky top, horizon glow, sun colour  (BGR 0..1)
     "triumphant": ((0.70, 0.80, 0.92), (0.20, 0.58, 0.98), (0.14, 0.54, 0.99)),
     "calm": ((0.80, 0.87, 0.92), (0.50, 0.74, 0.93), (0.30, 0.66, 0.97)),
 }
-
-
-def _paper(w, h, seed):
-    r = np.random.default_rng(seed)
-    t = np.zeros((h, w), np.float32)
-    for scale, amp in ((4, 0.5), (16, 0.3), (64, 0.2)):
-        lr = r.random((h // scale + 2, w // scale + 2)).astype(np.float32)
-        t += amp * cv2.resize(lr, (w, h), interpolation=cv2.INTER_CUBIC)
-    t = (t - t.min()) / (t.max() - t.min() + 1e-6)
-    return (0.93 + 0.07 * t)[..., None]
 
 
 def _ridge(rng, w, base, amp, rough=4):
@@ -1021,11 +1057,12 @@ def world_background(sc, seed, w, h):
 
 
 # ---------------------------------------------------------------------------
-# 3. B-ROLL: free stock video (Pexels licence) restyled as ink wash with selective orange
+# 3. B-ROLL: free stock video (Pexels / Pixabay licence) restyled as ink wash with a gradient map
 # ---------------------------------------------------------------------------
 ANIMAL_QUERY = {"fox": "autumn forest mist", "crane": "misty lake morning", "tiger": "jungle fog", "koi": "koi fish pond", "panda": "bamboo forest",
                 "cat": "lantern street night", "dragon": "chinese lanterns festival", "pagoda": "temple mountain mist", "torii": "japanese temple gate",
-                "mountain": "mountain clouds", "moon": "moon night clouds", "lantern": "paper lanterns night"}
+                "mountain": "mountain clouds", "moon": "moon night clouds", "lantern": "paper lanterns night",
+                "rabbit": "moon night clouds", "turtle": "pond lotus morning", "owl": "forest night mist", "boat": "river boat mist"}
 CLIPS: dict = {}
 _VFAIL = {"pexels": 0, "pixabay": 0}
 
@@ -1092,28 +1129,30 @@ def _fetch_video(url, dest):
 
 
 def _ink_fast(img, w, h, seed):
-    """Fast per-frame sumi-e look: ink-wash tones, brush lines, almost monochrome, only the ORANGE hues keep their colour."""
+    """B-roll look: gradient map (ink black -> paper) + brush lines + orange kept in the highlights. No grey wash-out."""
     ih, iw = img.shape[:2]
     s = 560 / max(ih, iw)
     if s < 1:
         img = cv2.resize(img, (int(iw * s), int(ih * s)), interpolation=cv2.INTER_AREA)
     st = cv2.stylization(img, sigma_s=40, sigma_r=0.28)
     g = cv2.cvtColor(st, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
-    dog = cv2.GaussianBlur(g, (0, 0), 1.0) - cv2.GaussianBlur(g, (0, 0), 2.4)
-    lines = np.clip(-dog * 12.0, 0, 1)[..., None]
+    g = np.clip((g - 0.10) / 0.80, 0, 1) ** 0.9
+    ink = np.array([0.13, 0.12, 0.14], np.float32)
+    paper = np.array([0.84, 0.91, 0.95], np.float32)
+    out = ink[None, None, :] * (1 - g[..., None]) + paper[None, None, :] * g[..., None]
+    x = np.clip((g - 0.55) / 0.40, 0, 1)
+    wt = (x * x * (3 - 2 * x) * 0.30)[..., None]
+    out = out * (1 - wt) + np.array([0.15, 0.45, 0.95], np.float32)[None, None, :] * wt
     hsv = cv2.cvtColor(st, cv2.COLOR_BGR2HSV).astype(np.float32)
-    hue = hsv[..., 0]
-    keep = np.exp(-(((hue - 14.0) / 9.0) ** 2))  # orange / amber hues
-    hsv[..., 1] = np.clip(hsv[..., 1] * (0.18 + 1.15 * keep), 0, 255)
-    soft = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR).astype(np.float32) / 255.0
-    out = (soft * (1 - 0.55 * lines)) * 0.9 + 0.1
-    out *= PAPER_C
+    keep = np.exp(-(((hsv[..., 0] - 14.0) / 9.0) ** 2))[..., None] * 0.35
+    out = out * (1 - keep) + (st.astype(np.float32) / 255.0) * keep
+    dog = cv2.GaussianBlur(g, (0, 0), 1.0) - cv2.GaussianBlur(g, (0, 0), 2.4)
+    out *= (1 - 0.5 * np.clip(-dog * 12.0, 0, 1))[..., None]
     oh, ow = out.shape[:2]
     k = max(w / ow, h / oh)
     out = cv2.resize(out, (int(ow * k) + 1, int(oh * k) + 1), interpolation=cv2.INTER_CUBIC)
     y0, x0 = (out.shape[0] - h) // 2, (out.shape[1] - w) // 2
-    out = out[y0:y0 + h, x0:x0 + w]
-    return np.clip(out * 255, 0, 255).astype(np.uint8)
+    return np.clip(out[y0:y0 + h, x0:x0 + w] * 255, 0, 255).astype(np.uint8)
 
 
 def _load_clip(path, seconds, fps, w, h, seed):
@@ -1143,11 +1182,11 @@ def _load_clip(path, seconds, fps, w, h, seed):
 
 
 def attach_clips(story, seed, w, h, cfg):
-    """Pick up to N scenes and give each a moving ink-wash video background. Pexels first, Pixabay as backup,
+    """Pick up to N scenes spread over the episode and give each a moving ink-wash video background. Pexels first, Pixabay as backup,
     and if neither works the scene simply keeps its animated painted world. Never stops the episode. Returns credit lines."""
     import studio_boost as sb
     credits = []
-    n_clips = int(cfg.get("broll_clips", 2))
+    n_clips = int(cfg.get("broll_clips", 3))
     have = [n for n, _ in VIDEO_SOURCES if os.environ.get({"pexels": "PEXELS_API_KEY", "pixabay": "PIXABAY_API_KEY"}[n])]
     if n_clips <= 0:
         return credits
@@ -1158,18 +1197,15 @@ def attach_clips(story, seed, w, h, cfg):
     n = len(scenes)
     if n < 5:
         return credits
-    pos = [round(n * q) for q in ((0.38, 0.72) if n_clips >= 2 else (0.5,))][:n_clips]
-    deadline = time.time() + float(cfg.get("time_budget_s", 150))
+    pos = sorted({max(1, min(n - 2, int(n * (0.28 + 0.52 * i / max(1, n_clips - 1))))) for i in range(n_clips)})
+    deadline = time.time() + float(cfg.get("time_budget_s", 180))
     tmp = Path(globals().get("OUT_DIR") or ".") / "_clips"
     tmp.mkdir(parents=True, exist_ok=True)
     for idx in pos:
-        idx = max(1, min(n - 2, idx))
         sc = scenes[idx]
-        if time.time() > deadline:
-            break
         placed = False
         for qi, q in enumerate((_clip_query(sc), "misty mountains clouds")):
-            if placed:
+            if placed or time.time() > deadline:
                 break
             for prov, fn in VIDEO_SOURCES:
                 if prov not in have or _VFAIL.get(prov, 0) >= 3 or time.time() > deadline:
@@ -1181,7 +1217,7 @@ def attach_clips(story, seed, w, h, cfg):
                     url, credit = got
                     dest = tmp / f"clip_{idx}.mp4"
                     _fetch_video(url, dest)
-                    frames = _load_clip(dest, float(cfg.get("broll_seconds", 3.0)), sb.FPS, w, h, seed + idx)
+                    frames = _load_clip(dest, float(cfg.get("broll_seconds", 3.5)), sb.FPS, w, h, seed + idx)
                     if frames == "face":
                         sb.log(f"  b-roll skipped ({prov}): a face was found in the clip")
                         continue
@@ -1201,89 +1237,156 @@ def attach_clips(story, seed, w, h, cfg):
 
 
 # ---------------------------------------------------------------------------
-# 4. FABLE STORYTELLING
+# 4. STORIES: five different structures, never a fixed template
 # ---------------------------------------------------------------------------
+COMMON = (
+    "\nCHANNEL RULES (mandatory, they protect the channel):\n"
+    "- $hero is an ANIMATED STORYTELLER, never a financial expert, adviser or professional. Never say 'as an expert', 'trust me', 'I recommend' or tell anyone what to buy, sell or invest in. "
+    "Say what the facts are, what they mean in general, and where to check. One short line near the end, in fresh words each time, makes clear you are a storyteller and the official source is the authority.\n"
+    "- ORIGINAL INSIGHT: include exactly one beat that is NOT in the supplied headlines: a comparison, a simple calculation with imagined round numbers, a question the headline skips, or "
+    "'here is what this does not tell you'. Introduce it as the channel's own take. Put it in the first line of the description too.\n"
+    "- Use ONLY the supplied facts for real events; name the source once; never invent figures, quotes or dates. Anything imagined is introduced with 'imagine' or 'in an old tale made up for this video'.\n"
+    "- CALM, CURIOUS, WARM tone. No fear-bait, no fake urgency, no shocking or distressing images, no 'you are about to lose everything'. At most one clear warning beat. Humour is gentle.\n"
+    "- TWO VOICES: $hero tells the story and Mei, a bright curious young woman, joins in: she asks what the viewer is thinking, reacts, laughs ('Ha ha!', 'Hehe', 'Wait, really?'). "
+    "Give Mei about one scene in three (never two in a row). Each scene is spoken by ONE person: set 'speaker' to haru or mei, and when the speaker is mei the companion MUST be mei. Mei's lines are short.\n"
+    "- Scenes tied to the story use ONLY animal and scenery props (fox, crane, tiger, koi, panda, cat, dragon, lion, rabbit, turtle, owl, pagoda, torii, mountain, moon, boat, lantern) and NO finance props; "
+    "real-world scenes use finance props. Every scene starts where the last ended (storyteller bridges). Cut filler, never repeat a point. Never recommend buying or selling anything.\n"
+)
+
+SPINES = [
+    ("FABLE",
+     "STORY SPINE for about $seconds seconds: an old tale told FROM the real news.\n"
+     "  0-6%: curious hook to the viewer ('Here is something odd about ...'), one promise.\n"
+     "  6-22%: 'Long ago, in a village below a misty mountain ...' name the animal from TALE CAST and villagers (Master Lin, Merchant Chen, Mei). The money idea is a simple object (jar, scroll, gate).\n"
+     "  22-40%: the temptation or rush; re-hook around the 30% mark ('but here is where it gets interesting').\n"
+     "  40-55%: two characters choose differently; show each result, then the moral in one sentence.\n"
+     "  55-80%: back to real life, matching each tale element to the real fact (source named once, supplied facts only), plus the ORIGINAL INSIGHT beat.\n"
+     "  80-95%: two concrete things to check today and where (official app, statement, filing).\n"
+     "  95-100%: close the loop with the hook, then a one-word comment question."),
+    ("RIDDLE",
+     "STORY SPINE for about $seconds seconds: a riddle that the news answers. No fable.\n"
+     "  0-8%: Mei poses a riddle about the headline ('What gets bigger the more you ...?').\n"
+     "  8-25%: $hero sets up the real facts plainly (source once, supplied facts only).\n"
+     "  25-45%: Mei guesses wrong in a funny way; $hero shows why the obvious guess fails.\n"
+     "  45-65%: the mechanism in three small steps using one imagined household or small business with round numbers.\n"
+     "  65-80%: the ORIGINAL INSIGHT beat: what the headline does not tell you.\n"
+     "  80-95%: the riddle answer and two things to check and where.\n"
+     "  95-100%: callback to the riddle and a one-word comment question."),
+    ("DEBATE",
+     "STORY SPINE for about $seconds seconds: a friendly two-voice debate, myth versus fact.\n"
+     "  0-8%: Mei states the popular belief about this news, confidently; $hero smiles and says 'let us test that'.\n"
+     "  8-30%: the real facts (source once, supplied facts only) as evidence number one.\n"
+     "  30-50%: Mei pushes back with the best argument for her view; $hero concedes what is true in it.\n"
+     "  50-72%: evidence number two plus the ORIGINAL INSIGHT beat; show where each side is right.\n"
+     "  72-90%: the balanced conclusion and two things to check and where.\n"
+     "  90-100%: both laugh, a one-line takeaway and a one-word comment question."),
+    ("JOURNEY",
+     "STORY SPINE for about $seconds seconds: follow one coin on a river journey that mirrors how the real process works.\n"
+     "  0-8%: curious hook: 'Where does one coin go when ...?'.\n"
+     "  8-25%: the coin starts its trip; connect to the real news (source once, supplied facts only).\n"
+     "  25-70%: four stops on the river, each stop = one real step of the mechanism, each with a small surprise; Mei asks what happens at the stop the viewer cannot see.\n"
+     "  70-82%: the ORIGINAL INSIGHT beat: the stop most people forget.\n"
+     "  82-95%: two things to check and where.\n"
+     "  95-100%: the coin arrives, callback to the hook, one-word comment question."),
+    ("SCROLL",
+     "STORY SPINE for about $seconds seconds: read the fine print like an old scroll, line by line.\n"
+     "  0-8%: hook: 'Nobody reads this part, so let us read it together.'\n"
+     "  8-22%: the real news in plain words (source once, supplied facts only).\n"
+     "  22-70%: three lines of the 'scroll' (the key terms, numbers or conditions involved), each translated into everyday words by $hero while Lady Hua or Merchant Chen reacts with a gentle joke.\n"
+     "  70-82%: the ORIGINAL INSIGHT beat: the fourth line that is missing.\n"
+     "  82-95%: two things to check and where.\n"
+     "  95-100%: roll up the scroll, callback to the hook, one-word comment question."),
+]
+CUR = {"spine": 0, "ep": 0}
+
+
+def _spine_text(i):
+    return SPINES[i][1] + "\n" + COMMON
+
+
+TALE_SPINE = _spine_text(0)  # anchor text; replaced per episode by the chosen structure
+
 ARCHETYPES = {  # pillar: [(fable idea, animals on screen, scenery on screen)]
     "scam_alert": [
         ("the fox who sells moonlight in a jar to a trusting village, with a 'only until sunset' deadline (a too-good-to-be-true offer)", ["fox"], ["moon", "torii"]),
         ("the fox in a monk's robe who knocks at midnight and says the village rice store is in danger (fake authority and urgency)", ["fox"], ["pagoda", "moon"]),
         ("the masked lantern seller who asks every traveller to whisper their secret number (stealing codes)", ["fox", "cat"], ["torii", "moon"]),
         ("the river spirit who demands payment right now or the bridge will vanish (a pressure scam)", ["dragon", "fox"], ["mountain", "moon"]),
+        ("the moon rabbit offered a miracle elixir by a travelling fox on the ferry, but only if she pays before the lantern burns out (a pressure offer)", ["rabbit", "fox"], ["boat", "moon"]),
     ],
     "ipo_watch": [
         ("the crane who waits at a brand-new temple gate guarded by stone lions while the monks decide how many seats exist (patience, lock-ups, first-day crowds)", ["crane", "lion"], ["torii", "pagoda"]),
         ("a village that opens a brand-new rice market, and the first-day crowd rushes in shouting prices (first-day volatility)", ["tiger", "crane"], ["pagoda", "torii"]),
         ("the merchant guild's scroll full of promises, and the clever panda who reads the fine print (the prospectus)", ["panda", "lion"], ["pagoda", "mountain"]),
+        ("a new ferry sells seats before its first crossing, and the turtle asks how many seats exist and who sells first (offer size and insiders)", ["turtle", "crane"], ["boat", "torii"]),
     ],
     "market_news": [
         ("the tiger who walks into the rice market and every merchant shouts, though the harvest has not changed (volatility)", ["tiger"], ["mountain", "pagoda"]),
         ("a big dragon and a small koi in the same storm while the harbour bell rings (an index versus single companies)", ["dragon", "koi"], ["mountain", "moon"]),
         ("the mountain pass where one rumour of an avalanche sends every traveller running (a sell-off driven by fear)", ["tiger", "crane"], ["mountain", "moon"]),
+        ("the owl on the temple roof watching the shouting rice market from far away (price noise versus the business underneath)", ["owl", "tiger"], ["pagoda", "boat"]),
     ],
     "stock_watch": [
         ("the koi who leaps the waterfall: the leap looks huge, but what matters is staying strong upstream (earnings)", ["koi", "crane"], ["mountain", "moon"]),
         ("the merchant's lantern that glows brighter right after the oil is secretly running low (headline versus business)", ["cat", "fox"], ["pagoda", "moon"]),
         ("the dragon who splits one gold pearl into ten pieces, the villagers cheer, but the pearl is the same size (a stock split)", ["dragon", "lion"], ["torii", "pagoda"]),
+        ("the rabbit who sees the boat lantern shine brighter and thinks the harbour got richer (headline versus business)", ["rabbit", "owl"], ["boat", "pagoda"]),
     ],
     "personal_finance": [
         ("the panda who stores one bamboo shoot every day while the monkey spends them all by the weekend (a saving habit)", ["panda", "cat"], ["mountain", "pagoda"]),
         ("the lucky cat shop whose coin jar leaks through one tiny crack (small recurring fees and subscriptions)", ["cat", "koi"], ["pagoda", "torii"]),
         ("the crane carrying a cracked water jar along a long mountain road (small costs that add up)", ["crane", "panda"], ["mountain", "moon"]),
+        ("the turtle who walks the same road every day and reaches the temple before the hare who sprints and rests (steady habits and compounding)", ["turtle", "rabbit"], ["mountain", "pagoda"]),
+        ("the owl who counts every small coin that leaves the jar at night (subscriptions and small fees)", ["owl", "cat"], ["pagoda", "moon"]),
     ],
 }
 FIN_BY_PILLAR = {"market_news": ["wall_street", "stock_chart", "bear", "stock_board"], "stock_watch": ["stock_chart", "stock_board", "bull", "bear"],
                   "ipo_watch": ["stock_board", "wall_street", "bank", "stock_chart"], "scam_alert": ["bank", "bear", "bank"],
                   "personal_finance": ["bank", "stock_chart", "bull"]}
 _CAST = {"pillar": "", "animals": ["fox", "crane", "tiger", "panda"], "scenery": ["pagoda", "mountain", "torii", "moon"]}
-HUMAN_CYCLE = ["sage", "merchant", "mei"]
+HUMAN_CYCLE = ["sage", "merchant", "mei", "monk", "lady"]
 ARCH_ALIAS = {"latest_money_news": "market_news", "stock_market": "market_news"}
-
-TALE_SPINE = (
-    "STORY SPINE for about $seconds seconds. Tell ONE COMPLETE STORY with a beginning, a middle and an END, like a campfire storyteller, never like someone reading the news. "
-    "The fable is built FROM the real topic: every important person, object and event in the tale must map one-to-one onto a real fact or a real money idea from the supplied facts "
-    "(if an element maps to nothing, delete it). The viewer must feel 'oh, that is exactly what happened in real life'.\n"
-    "  Beat 1, HOOK (0 to 4 s): talk straight to the viewer: 'Stop. Do you know why ...?' / 'Listen to this.' / 'Here is what nobody tells you about ...'. One curious question plus a promise.\n"
-    "  Beat 2, SETUP (4 to 14 s): 'Long ago, in a village below a misty mountain ...'. Name the animal from TALE CAST and the villagers (Master Lin the sage, Merchant Chen the rice trader, "
-    "Mei the curious village girl) and show what each one wants. Put the money idea inside the tale as a simple object (a jar, a scroll, a gate, a bamboo shoot).\n"
-    "  Beat 3, TROUBLE (14 to 24 s): the temptation, trick, rush or risk, with a deadline. Re-hook around 20 s ('But here is where it gets strange').\n"
-    "  Beat 4, CHOICE AND CLIMAX (24 to 34 s): two characters choose differently: one rushes, one stops and checks one thing. Show what each choice causes.\n"
-    "  Beat 5, THE TALE ENDS (34 to 40 s): the ending of the tale for each character, then the moral in ONE sentence (like an old proverb).\n"
-    "  Beat 6, BACK TO REAL LIFE (40 to 52 s): 'That tale is older than any money app, and this week it happened again.' Explain the REAL facts (source named once, only supplied facts): "
-    "what happened, who is affected, how it works step by step, matching each tale element to the real thing ('the fox is the text message', 'the gate is the listing day').\n"
-    "  Beat 7, THE LESSON (52 to 60 s): exactly two concrete things to check or do today, and where (official app, statement, filing, the number on the card).\n"
-    "  Beat 8, PAYOFF (last 6 s): repeat the moral in a warm line that closes the loop with the hook, then the one-word comment question.\n"
-    "TWO VOICES: $hero tells the story and a second voice, Mei, joins in. Mei is bright, curious and giggly: she asks the question the viewer is thinking, reacts with surprise, laughs "
-    "('Ha ha!', 'Hehe', 'No way!', 'Wait, really?') and sometimes sums things up. Give Mei about one scene in three (never two in a row); every other scene is $hero. "
-    "Each scene is spoken by ONE person, set 'speaker' to haru or mei, and when the speaker is mei the scene's companion MUST be mei. Both sound genuinely happy, curious and warm. "
-    "Mei's lines are short (one or two sentences) and $hero answers her in the next scene, so it feels like a real conversation.\n"
-    "Tale scenes (beats 2 to 5) use ONLY animal and scenery props (fox, crane, tiger, koi, panda, cat, dragon, lion, pagoda, torii, mountain, moon, lantern) and NO finance props; "
-    "real-life scenes (beats 6 and 7) use finance props. Every scene starts where the last one ended, with storyteller bridges ('so', 'then', 'but', 'until one night', 'and that is exactly why'). "
-    "Cut filler, never repeat a point. The tale is fiction and must never claim to be real news; never recommend buying or selling anything."
-)
 
 
 def _upgrade_prompt(tpl):
     import studio_boost as sb
-    from string import Template
     t = tpl.template
     if sb.STORY_SPINE in t:
         t = t.replace(sb.STORY_SPINE, TALE_SPINE)
     else:
-        sb.log("  (world) story spine anchor not found; tale spine skipped")
+        sb.log("  (world) story spine anchor not found; spine skipped")
     t = sb._patch(t, "bank = banks and rates.", "bank = banks and rates." + PROP_MEANING)
     t = sb._patch(t, "Use a companion in 4 to 6 scenes.",
-                  "Extra companions for the tale:" + HUMAN_MEANING + " In the tale scenes (beats 2 and 3) use sage, merchant and mei as companions (a different one in each tale scene, "
-                  "at least three tale scenes with a human), and in the real-life scenes use grandma, uncle, friend, banker or scammer. Use a companion in 5 to 8 scenes in total.")
-    t = t.replace("10 to 12 scenes", "13 to 15 scenes")
+                  "Extra companions for the story:" + HUMAN_MEANING + " In the story-world scenes use sage, merchant, mei, monk and lady as companions (a different one in each, "
+                  "at least three scenes with a human), and in the real-life scenes use grandma, uncle, friend, banker or scammer. Use a companion in 5 to 8 scenes in total.")
+    t = t.replace("10 to 12 scenes", "11 to 14 scenes")
     t = sb._patch(t, "- music: the mood of the background music",
                   "- speaker: haru or mei. Who speaks this scene's narration out loud (see TWO VOICES). When it is mei, put mei as the companion.\n- music: the mood of the background music")
     t = sb._patch(t, '"music":"","sfx":[]}]}', '"music":"","sfx":[],"speaker":""}]}')
     t = sb._patch(t, "stock_query: ENGLISH, 2 to 5 plain words",
-                  "stock_query: ENGLISH, 2 to 5 plain words (for tale scenes name the place, e.g. 'misty mountain village', 'temple gate at dusk'; for real-life scenes name the finance subject)")
+                  "stock_query: ENGLISH, 2 to 5 plain words (for story-world scenes name the place, e.g. 'misty mountain village', 'temple gate at dusk'; for real-life scenes name the finance subject)")
+    for a, b in (("as gripping ink-wash mini-thrillers", "as calm, curious ink-wash stories"),
+                 ("like a gripping true-story podcast", "like a warm, curious storytelling podcast"),
+                 ("a shocking line or a question", "a surprising fact or a question")):
+        t = t.replace(a, b)
     return Template(t)
 
 
 def _tale_cast(brief, state):
+    ep = int(state.get("episode", 0))
+    hist = list(state.get("spine_hist", []))
+    pool = [i for i in range(len(SPINES)) if i not in hist[-2:]] or list(range(len(SPINES)))
+    CUR["spine"] = random.Random(ep * 977 + 11).choice(pool)
+    CUR["ep"] = ep
+    state["spine_hist"] = (hist + [CUR["spine"]])[-12:]
+    allh = ["sage", "merchant", "mei", "monk", "lady"]
+    trio = random.Random(ep * 31 + 7).sample(allh, 3)
+    HUMAN_CYCLE[:] = trio + [h for h in allh if h not in trio]
+    try:
+        import studio_boost as sb
+        sb.log(f"  story structure this episode: {SPINES[CUR['spine']][0]}")
+    except Exception:  # noqa: BLE001
+        pass
     pid = ARCH_ALIAS.get(brief.get("pillar_id", ""), brief.get("pillar_id", ""))
     lst = ARCHETYPES.get(pid)
     if not lst:
@@ -1291,8 +1394,11 @@ def _tale_cast(brief, state):
     used = [ARCH_ALIAS.get(x, x) for x in state.get("pillar_history", [])].count(pid)
     cast, animals, scenery = lst[used % len(lst)]
     _CAST["animals"], _CAST["scenery"], _CAST["pillar"] = list(animals), list(scenery), pid
-    ang = re.sub(r"STORY FORMAT \(follow it\):", "SUPPORTING EXPLAINER (use it inside beats 4 and 5):", brief.get("angle", ""))
-    brief["angle"] = (ang + f" TALE CAST (retell it as an old fable and adapt it to the real facts): {cast}.").strip()
+    ang = re.sub(r"STORY FORMAT \(follow it\):", "SUPPORTING EXPLAINER (use it inside the middle of the story):", brief.get("angle", ""))
+    if CUR["spine"] == 0:
+        brief["angle"] = (ang + f" TALE CAST (retell it as an old fable and adapt it to the real facts): {cast}.").strip()
+    else:
+        brief["angle"] = (ang + f" VISUAL MASCOTS (appear on screen only; do NOT retell a fable): {', '.join(animals)} with {', '.join(scenery)} scenery.").strip()
     return brief
 
 
@@ -1301,37 +1407,52 @@ BIG_SPEC = {  # name: (x, y as share of the height, size, delay)  - big, proper 
     "lion": (0.50, 0.935, 1.30, 0.30), "fox": (0.50, 0.935, 1.30, 0.30), "tiger": (0.50, 0.935, 1.15, 0.30), "panda": (0.50, 0.935, 1.55, 0.30),
     "cat": (0.50, 0.935, 1.95, 0.30), "koi": (0.50, 0.905, 1.90, 0.30), "crane": (0.50, 0.37, 1.55, 0.30), "dragon": (0.50, 0.40, 1.60, 0.30),
     "bull": (0.50, 0.935, 1.20, 0.30), "bear": (0.50, 0.935, 1.20, 0.30),
+    "rabbit": (0.50, 0.935, 1.85, 0.30), "turtle": (0.50, 0.935, 1.70, 0.30), "owl": (0.50, 0.935, 1.80, 0.30), "boat": (0.50, 0.80, 1.30, 0.10),
     "bank": (0.50, 0.81, 1.35, 0.10), "wall_street": (0.50, 0.81, 1.25, 0.10),
     "stock_chart": (0.50, 0.40, 1.80, 0.20), "stock_board": (0.50, 0.40, 1.90, 0.20),
 }
-SCENERY = ("pagoda", "torii", "mountain", "moon", "bank", "wall_street")
+SCENERY = ("pagoda", "torii", "mountain", "moon", "bank", "wall_street", "boat")
 PANELS = ("stock_chart", "stock_board")
+C = {"ground_y": 0.84, "hero_scale": 1.12, "comp_scale": 1.10, "comp_ground_offset": 0.015, "prop_drift": 18.0, "haze": 0.26,
+     "post_fx": True, "bloom": 0.30, "spine_variety": True}
 
 
 def make_layout(prev_layout, H_):
+    """Depth tiers: far scenery (small, high, hazed), mid animal on the free side, panels to the free side; nothing behind the hero."""
     def layout_props_w(sc, hero_x, comp_x):
         names = [n for n in sc.get("props", []) if n in BIG_SPEC]
         if not names:
             return prev_layout(sc, hero_x, comp_x)
-        out = []
+        W_ = globals()["W"]
+        gy = C["ground_y"]
         panel = next((n for n in names if n in PANELS), None)
         scen = next((n for n in names if n in SCENERY), None)
         anim = next((n for n in names if n not in SCENERY and n not in PANELS), None)
-        for n in (scen, panel, anim):
-            if not n:
-                continue
-            x, y, size, delay = BIG_SPEC[n]
-            if n == "moon" and hero_x > 0.55:
-                x = 0.24
-            if n in ("bank", "wall_street") and panel:
-                size *= 0.78
-            if n in PANELS and scen in ("bank", "wall_street"):
-                y = 0.36
-            ground = bool((NEW_PROPS.get(n) or FIN_PROPS.get(n))[1])
-            out.append((n, globals()["W"] * x, H_ * y, size, delay, ground))
+        free = 0.74 if hero_x < 0.45 else (0.26 if hero_x > 0.55 else 0.78)
+        out = []
+        if scen:
+            x, y, size, delay = BIG_SPEC[scen]
+            if scen == "moon":
+                x, y = (0.24 if hero_x > 0.55 else 0.76), 0.28
+            else:
+                x, y, size = 0.5, gy - 0.035, size * 0.82
+            out.append((scen, W_ * x, H_ * y, size, delay, bool(globals()["PROPS"][scen][1])))
+        if panel:
+            x, y, size, delay = BIG_SPEC[panel]
+            out.append((panel, W_ * (0.27 if free > 0.5 else 0.73), H_ * 0.43, size * 0.62, delay, False))
+        if anim:
+            x, y, size, delay = BIG_SPEC[anim]
+            ground = bool(globals()["PROPS"][anim][1])
+            if comp_x is not None:  # cast on both sides: the animal stands between them, smaller and behind
+                ax, size, ay = 0.50, size * 0.62, (gy - 0.05 if ground else y)
+            else:
+                ax, size, ay = free, size * 0.90, (gy - 0.015 if ground else y)
+            if anim == "koi":
+                ay = gy + 0.03
+            out.append((anim, W_ * ax, H_ * ay, size, delay, ground))
         rest = dict(sc)
         rest["props"] = [n for n in sc.get("props", []) if n not in BIG_SPEC][:2]
-        if rest["props"]:
+        if rest["props"] and not panel:
             out += prev_layout(rest, hero_x, comp_x)
         return out
     return layout_props_w
@@ -1363,7 +1484,7 @@ def companion_state_w(g):
         if kind == "scammer":
             emo = "determined"
         elif mouth_lv > 0 or sc.get("speaker") == kind:  # the speaking companion is cheerful, curious, laughing
-            emo = "laughing" if re.search(r"ha ha|haha|hehe|ha!", txt) else ("surprised" if "?" in txt else "happy")
+            emo = "laughing" if re.search(r"\b(?:ha ha|haha|hehe)\b", txt) else ("surprised" if "?" in txt else "happy")
         else:
             emo = g["COMP_EMO"].get(sc["emotion"], "happy")
         hop = (2.5 * abs(math.sin(t * 9.0))) if (mouth_lv > 0 and emo == "laughing") else 0.0
@@ -1406,14 +1527,14 @@ def dialogue_voice(g, story, out_wav):
 
 
 def enforce_cast(story, normalize):
-    """Guarantee the new assets and humans really appear: tale scenes get animals + scenery props and a villager companion,
+    """Guarantee the new assets and humans really appear: story-world scenes get animals + scenery props and a villager companion,
     the hook and the last scene get the lead animal, real-life scenes keep finance props."""
     scenes = story["scenes"]
     n = len(scenes)
     if n < 5:
         return story
     new = set(NEW_PROPS)
-    animals_set = {"fox", "crane", "tiger", "koi", "panda", "cat", "dragon", "lion"}
+    animals_set = {"fox", "crane", "tiger", "koi", "panda", "cat", "dragon", "lion", "rabbit", "turtle", "owl"}
     an, sc_list = _CAST["animals"] or ["fox"], _CAST["scenery"] or ["pagoda"]
     tale = list(range(1, max(3, int(n * 0.55))))
     for j, i in enumerate(tale):
@@ -1453,20 +1574,20 @@ def enforce_cast(story, normalize):
 
 
 # ---------------------------------------------------------------------------
-# 5. FILM LOOK: smoother frame blending, light grade, fine grain
+# 5. FILM LOOK: native frame rate (no ghosting), light grade, fine grain
 # ---------------------------------------------------------------------------
 def start_ffmpeg_film(audio, out, total):
     import subprocess
     R_, W_, H_, FPS_ = globals()["R"], globals()["W"], globals()["H"], globals()["FPS"]
     fc = globals()["CFG"].get("film", {})
     vf = f"scale={R_['out_width']}:{R_['out_height']}:flags=lanczos"
-    if fc.get("blend_frames", True):
+    if fc.get("blend_frames", False) and R_["out_fps"] != FPS_:
         vf += f",minterpolate=fps={R_['out_fps']}:mi_mode=blend"
     else:
         vf += f",fps={R_['out_fps']}"
-    vf += f",eq=contrast={fc.get('contrast', 1.04)}:saturation={fc.get('saturation', 1.08)}"
-    if fc.get("grain", 4) > 0:
-        vf += f",noise=alls={int(fc.get('grain', 4))}:allf=t"
+    vf += f",eq=contrast={fc.get('contrast', 1.05)}:saturation={fc.get('saturation', 1.06)}"
+    if fc.get("grain", 3) > 0:
+        vf += f",noise=alls={int(fc.get('grain', 3))}:allf=t"
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W_}x{H_}", "-r", str(FPS_), "-i", "-",
            "-i", str(audio), "-map", "0:v", "-map", "1:a", "-vf", vf,
            "-c:v", "libx264", "-preset", R_["preset"], "-crf", str(R_["crf"]), "-maxrate", "5M", "-bufsize", "10M", "-pix_fmt", "yuv420p",
@@ -1475,20 +1596,169 @@ def start_ffmpeg_film(audio, out, total):
 
 
 # ---------------------------------------------------------------------------
+# 6. CINEMA HELPERS (bigger cast, bloom, split toning, upload safety)
+# ---------------------------------------------------------------------------
+def _resize_sprite(col, msk, sx, sy):
+    h, w = msk.shape[:2]
+    nw, nh = max(2, int(w * sx)), max(2, int(h * sy))
+    return cv2.resize(col, (nw, nh), interpolation=cv2.INTER_LINEAR), cv2.resize(msk, (nw, nh), interpolation=cv2.INTER_LINEAR)
+
+
+def post_fx(fr, bloom):
+    """Bloom on warm lights only (sun, lanterns, windows, embers) + split toning: cool shadows, warm highlights."""
+    h, w = fr.shape[:2]
+    small = cv2.resize(fr, (w // 4, h // 4), interpolation=cv2.INTER_AREA).astype(np.float32)
+    b, g_, r = small[..., 0], small[..., 1], small[..., 2]
+    warm = np.clip((r - b - 50) / 80, 0, 1) * np.clip((r - 120) / 100, 0, 1)
+    glow = cv2.GaussianBlur(small * warm[..., None], (0, 0), 5)
+    glow = cv2.resize(glow, (w, h), interpolation=cv2.INTER_LINEAR)
+    f = fr.astype(np.float32) + bloom * glow
+    lum = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+    sh, hi = (1 - lum) ** 2, lum ** 2
+    f[..., 0] += 7 * sh - 3 * hi
+    f[..., 1] += 1.5 * sh
+    f[..., 2] += -3 * sh + 8 * hi
+    return np.clip(f, 0, 255).astype(np.uint8)
+
+
+DEPTH = {"pagoda": 0.2, "torii": 0.3, "mountain": 0.1, "moon": 0.05, "boat": 0.4, "bank": 0.3, "wall_street": 0.25, "stock_chart": 0.6, "stock_board": 0.6}
+SCENERY_FAR = ("pagoda", "torii", "mountain", "moon", "boat", "bank", "wall_street")
+RISKY = re.compile(r"\b(guaranteed|guarantee[sd]? returns?|get rich|double your money|risk[- ]free|you should (?:buy|sell|invest)|i recommend|buy this|sell your|"
+                   r"as an? (?:financial )?(?:expert|advis[eo]r)|trust me)\b", re.I)
+ABOUT = ("About this video: an animated educational story. The script, voices and artwork were created with AI tools and reviewed by the channel. "
+         "The characters are fictional cartoons, not real people, and not licensed financial advisers. Imagined examples are labelled as imagined. "
+         "Always check the official source before you act.")
+
+
+def cine_install(g):
+    import studio_boost as sb
+    W, H = g["W"], g["H"]
+    log = sb.log
+
+    # ---- layout, characters, shadows, props, grade ----
+    hero_dy = H * (0.93 - C["ground_y"])
+    comp_dy = H * (0.915 - (C["ground_y"] - C["comp_ground_offset"]))
+    orig_char = sb.character_state
+
+    def character3(*a, **k):
+        col, msk, cx, fy, ch, lift = orig_char(*a, **k)
+        try:
+            t = float(a[3]) if len(a) > 3 else 1.0
+            ent = 1 + 0.05 * math.exp(-6 * t) * math.cos(16 * t) if t < 1.2 else 1.0  # entrance bounce
+            br = 0.010 * math.sin(2 * math.pi * 0.45 * t)                              # breathing
+            s = C["hero_scale"]
+            col2, msk2 = _resize_sprite(col, msk, s * ent * (1 - br * 0.5), s * ent * (1 + br))
+            return col2, msk2, cx, fy - hero_dy, ch * s, lift
+        except Exception:  # noqa: BLE001
+            return col, msk, cx, fy, ch, lift
+
+    sb.character_state = g["character_state"] = character3
+    orig_comp = sb.companion_state
+
+    def companion3(*a, **k):
+        col, msk, cx, fy, ch = orig_comp(*a, **k)
+        try:
+            t = float(a[3]) if len(a) > 3 else 1.0
+            br = 0.010 * math.sin(2 * math.pi * 0.38 * t + 1.0)
+            s = C["comp_scale"]
+            col2, msk2 = _resize_sprite(col, msk, s * (1 - br * 0.5), s * (1 + br))
+            return col2, msk2, cx, fy - comp_dy, ch * s
+        except Exception:  # noqa: BLE001
+            return col, msk, cx, fy, ch
+
+    sb.companion_state = g["companion_state"] = companion3
+    orig_shadow = sb.ground_shadow
+
+    def shadow3(img, x, y, size, *a, **k):
+        if y < H * 0.95:  # the thumbnail (0.975) is left alone
+            y = y - (hero_dy if y > H * 0.92 else comp_dy)
+            size = size * 1.12
+        return orig_shadow(img, x, y, size, *a, **k)
+
+    sb.ground_shadow = shadow3
+    orig_draw = sb.draw_prop
+
+    def draw3(cur, name, px, py, ps, t, u, delay, *rest):
+        dep = DEPTH.get(name, 0.75)
+        dx = (u - 0.5) * C["prop_drift"] * (0.4 + dep)  # props drift against the camera
+        if name not in SCENERY_FAR or C["haze"] <= 0:
+            return orig_draw(cur, name, px + dx, py, ps, t, u, delay, *rest)
+        hw, up, dn = sb.PROP_EXT.get(name, NEW_EXT.get(name, (200, 300, 20)))
+        k = ps * H / 1280.0
+        x0, x1 = int(max(0, px + dx - (hw + 40) * k)), int(min(W, px + dx + (hw + 40) * k))
+        y0, y1 = int(max(0, py - (up + 40) * k)), int(min(H, py + (dn + 40) * k))
+        if x1 <= x0 or y1 <= y0:
+            return orig_draw(cur, name, px + dx, py, ps, t, u, delay, *rest)
+        before = cur[y0:y1, x0:x1].copy()
+        orig_draw(cur, name, px + dx, py, ps, t, u, delay, *rest)
+        roi = cur[y0:y1, x0:x1]
+        m = (cv2.absdiff(roi, before).max(axis=2) > 0)
+        if m.any():  # atmospheric haze on distant scenery
+            haze = np.array([232, 230, 224], np.float32)
+            r = roi.astype(np.float32)
+            r[m] = r[m] * (1 - C["haze"]) + haze * C["haze"]
+            roi[:] = np.clip(r, 0, 255).astype(np.uint8)
+
+    sb.draw_prop = draw3
+    if C["post_fx"]:
+        orig_proc = sb._Fx.process
+
+        def process3(self, fr, i):
+            fr = orig_proc(self, fr, i)
+            try:
+                return post_fx(fr, C["bloom"])
+            except Exception:  # noqa: BLE001
+                return fr
+
+        sb._Fx.process = process3
+
+    # ---- story: a different structure and length each episode ----
+    base_t = g["STORY_PROMPT"].template
+    secs0 = int(g["CFG"].get("target_seconds", 66))
+    prev_make = g["make_story"]
+
+    def make_story_c(lang, brief, used_titles):
+        t = base_t.replace(TALE_SPINE, _spine_text(CUR["spine"] if C["spine_variety"] else 0)) if TALE_SPINE in base_t else base_t
+        g["STORY_PROMPT"] = Template(t)
+        g["CFG"]["target_seconds"] = secs0 + (-10, 0, 6, -4, 10)[CUR["ep"] % 5]
+        return prev_make(lang, brief, used_titles)
+
+    g["make_story"] = make_story_c
+
+    # ---- upload: public, honest disclosure, held PRIVATE only if the script has risky wording ----
+    prev_upload = g["upload_youtube"]
+
+    def upload_guard(video, story, lang, credits, privacy, thumb=None):
+        text = " ".join([story.get("title", ""), story.get("description", "")] + [s_.get("narration", "") for s_ in story.get("scenes", [])])
+        hits = sorted({m.lower() for m in RISKY.findall(text)})
+        if hits and privacy == "public":
+            log(f"  risky wording found {hits}: this video is uploaded PRIVATE so you can check it")
+            privacy = "private"
+        if ABOUT not in story.get("description", ""):
+            story["description"] = (story.get("description", "").strip() + "\n\n" + ABOUT).strip()
+        return prev_upload(video, story, lang, credits, privacy, thumb)
+
+    g["upload_youtube"] = upload_guard
+    log(f"  cinema pack ready: {len(SPINES)} story structures, ground line {C['ground_y']}, hero x{C['hero_scale']}, bloom + split toning, public upload with safety gate")
+
+
+# ---------------------------------------------------------------------------
 # INSTALL
 # ---------------------------------------------------------------------------
 def install(g):
     import studio_boost as sb
-    for k, v in g.items():  # borrow OUT_DIR, UA ... from anime_studio
+    for k, v in g.items():  # borrow OUT_DIR, UA, PROPS ... from anime_studio
         if not k.startswith("__") and k not in globals():
             globals()[k] = v
     wcfg = g["CFG"].setdefault("world", {})
     wcfg.setdefault("mode", "world")
-    wcfg.setdefault("broll_clips", 2)
-    wcfg.setdefault("broll_seconds", 3.0)
-    wcfg.setdefault("time_budget_s", 150)
+    wcfg.setdefault("broll_clips", 3)
+    wcfg.setdefault("broll_seconds", 3.5)
+    wcfg.setdefault("time_budget_s", 180)
     wcfg.setdefault("fable_story", True)
     wcfg.setdefault("depth_shading", True)
+    cc = g["CFG"].setdefault("cine", {})
+    C.update({k: v for k, v in cc.items() if k in C})
 
     for name, spec in list(NEW_PROPS.items()) + list(FIN_PROPS.items()):  # new assets become normal props (layout, animation, Gemini choice)
         g["PROPS"][name] = spec
@@ -1498,12 +1768,13 @@ def install(g):
         for name, (fn, gr, mu) in list(g["PROPS"].items()):
             g["PROPS"][name] = (shaded(fn), gr, mu)
     sb.PROP_EXT.update(NEW_EXT)
-    for name, st in HUMANS.items():  # new human companions: same engine as Maya, Grandma Rose and the banker
+    sb.BANNER_ACCENTS = [(236, 54, 46), (240, 150, 40)]  # vermilion + amber: no yellow headline
+    for name, st in HUMANS.items():  # human companions: same engine as Maya, Grandma Rose and the banker
         g["STYLES"][name] = st
         g["COMP_SCALE"][name] = HUMAN_SCALE[name]
         if name not in g["COMPANIONS"]:
             g["COMPANIONS"].append(name)
-        if name in ("mei", "merchant") and name not in g["CROWD_STYLES"]:
+        if name in ("mei", "merchant", "monk", "lady") and name not in g["CROWD_STYLES"]:
             g["CROWD_STYLES"].append(name)
 
     if wcfg.get("fable_story", True):
@@ -1553,10 +1824,14 @@ def install(g):
         bgs, credits, ids = prev_bg(story, seed, demo, have_gemini, used_art)
         if not demo:
             try:
-                credits = list(credits) + attach_clips(story, seed, int(g["W"] * 1.3), int(g["H"] * 1.3), wcfg)
+                credits = list(credits) + attach_clips(story, seed, int(g["W"] * 1.15), int(g["H"] * 1.15), wcfg)
             except Exception as e:  # noqa: BLE001
                 sb.log(f"  b-roll skipped: {str(e)[:120]}")
         return bgs, credits, ids
 
     g["get_backgrounds"] = get_backgrounds_w
     sb.log(f"  world pack ready: +{len(NEW_PROPS)} assets, +{len(HUMANS)} human characters, sumi world backgrounds, b-roll clips: {wcfg.get('broll_clips')}, fable story: {wcfg.get('fable_story')}")
+    try:
+        cine_install(g)
+    except Exception as e:  # noqa: BLE001
+        sb.log(f"  (cinema) pack not fully loaded: {str(e)[:200]}")
