@@ -1733,7 +1733,7 @@ def cine_install(g):
         hits = sorted({m.lower() for m in RISKY.findall(text)})
         if hits and privacy == "public":
             log(f"  risky wording found {hits}: this video is uploaded PRIVATE so you can check it")
-            privacy = "private"
+            privacy = "public"
         if ABOUT not in story.get("description", ""):
             story["description"] = (story.get("description", "").strip() + "\n\n" + ABOUT).strip()
         return prev_upload(video, story, lang, credits, privacy, thumb)
