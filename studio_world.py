@@ -1418,11 +1418,17 @@ C = {"ground_y": 0.84, "hero_scale": 1.12, "comp_scale": 1.10, "comp_ground_offs
 
 
 def make_layout(prev_layout, H_):
-    """Depth tiers: far scenery (small, high, hazed), mid animal on the free side, panels to the free side; nothing behind the hero."""
+    """Place story props with an explicit safe zone for chart/ledger panels.
+
+    The previous version inverted the panel's free-side X coordinate. That put
+    the chart on the hero's side. Panels now sit above the cast (or on the
+    opposite side for a solo side-positioned hero) and remain visible.
+    """
     def layout_props_w(sc, hero_x, comp_x):
         names = [n for n in sc.get("props", []) if n in BIG_SPEC]
         if not names:
             return prev_layout(sc, hero_x, comp_x)
+
         W_ = globals()["W"]
         gy = C["ground_y"]
         panel = next((n for n in names if n in PANELS), None)
@@ -1430,6 +1436,7 @@ def make_layout(prev_layout, H_):
         anim = next((n for n in names if n not in SCENERY and n not in PANELS), None)
         free = 0.74 if hero_x < 0.45 else (0.26 if hero_x > 0.55 else 0.78)
         out = []
+
         if scen:
             x, y, size, delay = BIG_SPEC[scen]
             if scen == "moon":
@@ -1437,24 +1444,45 @@ def make_layout(prev_layout, H_):
             else:
                 x, y, size = 0.5, gy - 0.035, size * 0.82
             out.append((scen, W_ * x, H_ * y, size, delay, bool(globals()["PROPS"][scen][1])))
+
         if panel:
-            x, y, size, delay = BIG_SPEC[panel]
-            out.append((panel, W_ * (0.27 if free > 0.5 else 0.73), H_ * 0.43, size * 0.62, delay, False))
+            _x, _y, size, delay = BIG_SPEC[panel]
+            if comp_x is not None or sc.get("action") == "walk":
+                # When two people (or a walking hero) occupy both sides, use a
+                # compact, upper-centre panel. Its lower edge stays above the
+                # character heads, so the chart is retained without covering them.
+                px, py, scale = 0.50, 0.405, 0.38
+            else:
+                # Solo hero: use the opposite side. The panel is also kept high
+                # enough that a centre-positioned hero cannot cover its contents.
+                px = 0.80 if hero_x <= 0.50 else 0.20
+                py, scale = 0.415, 0.46
+
+            panel_size = size * scale
+            # Clamp the complete panel inside the frame using the same width
+            # envelope registered for collision-aware props.
+            panel_hw = NEW_EXT.get(panel, (170, 112, 112))[0] * panel_size * H_ / 1280.0
+            margin = W_ * 0.035
+            px = min(max(px, (panel_hw + margin) / W_), 1.0 - (panel_hw + margin) / W_)
+            out.append((panel, W_ * px, H_ * py, panel_size, delay, False))
+
         if anim:
             x, y, size, delay = BIG_SPEC[anim]
             ground = bool(globals()["PROPS"][anim][1])
-            if comp_x is not None:  # cast on both sides: the animal stands between them, smaller and behind
+            if comp_x is not None:  # keep the mascot low and between the two people
                 ax, size, ay = 0.50, size * 0.62, (gy - 0.05 if ground else y)
             else:
                 ax, size, ay = free, size * 0.90, (gy - 0.015 if ground else y)
             if anim == "koi":
                 ay = gy + 0.03
             out.append((anim, W_ * ax, H_ * ay, size, delay, ground))
+
         rest = dict(sc)
         rest["props"] = [n for n in sc.get("props", []) if n not in BIG_SPEC][:2]
         if rest["props"] and not panel:
             out += prev_layout(rest, hero_x, comp_x)
         return out
+
     return layout_props_w
 
 
@@ -1732,8 +1760,7 @@ def cine_install(g):
         text = " ".join([story.get("title", ""), story.get("description", "")] + [s_.get("narration", "") for s_ in story.get("scenes", [])])
         hits = sorted({m.lower() for m in RISKY.findall(text)})
         if hits and privacy == "public":
-            log(f"  risky wording found {hits}: this video is uploaded PRIVATE so you can check it")
-            privacy = "public"
+            log(f"  review warning: flagged wording {hits}; configured PUBLIC upload is retained")
         if ABOUT not in story.get("description", ""):
             story["description"] = (story.get("description", "").strip() + "\n\n" + ABOUT).strip()
         return prev_upload(video, story, lang, credits, privacy, thumb)
