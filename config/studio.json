@@ -1,9 +1,7 @@
 {
   "channel_name": "Money Plot Twist",
   "character_name": "Haru",
-  "languages": [
-    "en"
-  ],
+  "languages": ["en"],
   "currency_note": "Audience: adults in the United States. Use US dollars ($) and everyday American situations (rent, paycheck, credit card, student loans, 401(k), car payment, online shopping, text and phone scams).",
   "topics": [
     "the fake bank-fraud text that pressures customers to share a one-time code",
@@ -21,148 +19,8 @@
   ],
   "content_rotation": [
     {
-      "id": "ipo_watch",
-      "label": "IPO watch",
-      "keywords": [
-        "IPO",
-        "IPOs",
-        "initial public offering",
-        "go public",
-        "goes public",
-        "files to go public",
-        "public listing",
-        "stock listing",
-        "listing debut",
-        "debut",
-        "share offering",
-        "prospectus",
-        "underwriter",
-        "lock-up",
-        "lockup",
-        "SEC filing",
-        "new listing",
-        "direct listing",
-        "S-1",
-        "priced its",
-        "price range",
-        "SPAC"
-      ],
-      "fallback_topics": [
-        "how to read an IPO prospectus before a company lists",
-        "what a lock-up period can mean after a public listing",
-        "why IPO first-day trading can be volatile",
-        "how share count and use of proceeds shape an IPO story",
-        "what the quiet period is and why companies go silent before an IPO",
-        "direct listing versus a traditional IPO in plain words",
-        "why an IPO price range can change before the first trade",
-        "what an underwriter actually does in an IPO",
-        "why dual-class shares matter when a company goes public",
-        "how a SPAC differs from a regular IPO"
-      ]
-    },
-    {
-      "id": "market_news",
-      "label": "Market news",
-      "keywords": [
-        "stocks",
-        "stock market",
-        "Wall Street",
-        "S&P 500",
-        "Nasdaq",
-        "Dow",
-        "Treasury yield",
-        "bond yield",
-        "Federal Reserve",
-        "the Fed",
-        "rate cut",
-        "rate hike",
-        "interest rate",
-        "inflation",
-        "jobs report",
-        "CPI",
-        "oil prices",
-        "futures",
-        "rally",
-        "selloff",
-        "sell-off",
-        "correction",
-        "volatility",
-        "earnings season",
-        "recession",
-        "tariff"
-      ],
-      "fallback_topics": [
-        "why a broad market index can rise while many individual shares fall",
-        "how to read an earnings season without reacting to one number",
-        "what volatility means when market prices move sharply",
-        "how bond yields and stock prices can pull in opposite directions",
-        "what a market correction means and what it does not",
-        "what 'priced in' means when the market ignores big news",
-        "how a Federal Reserve rate decision reaches borrowers and savers",
-        "what market breadth tells you that a headline index does not"
-      ]
-    },
-    {
-      "id": "stock_watch",
-      "label": "Stock watch",
-      "keywords": [
-        "shares",
-        "stock",
-        "earnings",
-        "quarterly results",
-        "revenue",
-        "guidance",
-        "outlook",
-        "dividend",
-        "buyback",
-        "stock split",
-        "upgrade",
-        "downgrade",
-        "profit",
-        "forecast",
-        "shareholders",
-        "market cap",
-        "surges",
-        "plunges",
-        "jumps",
-        "tumbles"
-      ],
-      "fallback_topics": [
-        "how to read an earnings headline without reacting to one number",
-        "diversification and why one company is not a complete investment plan",
-        "why a stock split changes the share price but not the value of the company",
-        "what buybacks and dividends tell you and what they do not",
-        "what market capitalization really measures",
-        "why a stock can fall after good news",
-        "how to find the risk factors in a company's annual report",
-        "why chasing a trending stock is a behaviour trap"
-      ]
-    },
-    {
-      "id": "scam_alert",
-      "label": "Scam alert",
-      "keywords": [
-        "scam",
-        "scams",
-        "fraud",
-        "phishing",
-        "identity theft",
-        "fake",
-        "account takeover",
-        "impersonation",
-        "spoof",
-        "stolen",
-        "robocall",
-        "fraudster",
-        "cybercrime",
-        "ransomware",
-        "one-time code",
-        "consumer alert",
-        "FTC",
-        "deceptive",
-        "imposter",
-        "romance scam"
-      ],
+      "id": "scam_alert", "label": "Scam alert",
+      "keywords": ["scam", "scams", "fraud", "phishing", "identity theft", "fake", "account takeover", "impersonation", "spoof", "stolen", "robocall", "fraudster", "cybercrime", "ransomware", "one-time code", "consumer alert", "FTC", "deceptive", "imposter", "romance scam"],
       "fallback_topics": [
         "the fake bank-fraud text that pressures customers to share a one-time code",
         "AI voice-clone emergency calls and the family verification step that can stop the scam",
@@ -175,32 +33,36 @@
       ]
     },
     {
-      "id": "ipo_watch",
-      "label": "IPO watch",
-      "keywords": [
-        "IPO",
-        "IPOs",
-        "initial public offering",
-        "go public",
-        "goes public",
-        "files to go public",
-        "public listing",
-        "stock listing",
-        "listing debut",
-        "debut",
-        "share offering",
-        "prospectus",
-        "underwriter",
-        "lock-up",
-        "lockup",
-        "SEC filing",
-        "new listing",
-        "direct listing",
-        "S-1",
-        "priced its",
-        "price range",
-        "SPAC"
-      ],
+      "id": "market_news", "label": "Market news",
+      "keywords": ["stocks", "stock market", "Wall Street", "S&P 500", "Nasdaq", "Dow", "Treasury yield", "bond yield", "Federal Reserve", "the Fed", "rate cut", "rate hike", "interest rate", "inflation", "jobs report", "CPI", "oil prices", "futures", "rally", "selloff", "sell-off", "correction", "volatility", "earnings season", "recession", "tariff"],
+      "fallback_topics": [
+        "why a broad market index can rise while many individual shares fall",
+        "how to read an earnings season without reacting to one number",
+        "what volatility means when market prices move sharply",
+        "how bond yields and stock prices can pull in opposite directions",
+        "what a market correction means and what it does not",
+        "what 'priced in' means when the market ignores big news",
+        "how a Federal Reserve rate decision reaches borrowers and savers",
+        "what market breadth tells you that a headline index does not"
+      ]
+    },
+    {
+      "id": "personal_finance", "label": "Personal finance",
+      "keywords": ["personal finance", "credit card", "minimum payment", "student loan", "mortgage", "rent", "paycheck", "budget", "saving", "savings", "retirement", "401(k)", "401k", "IRA", "subscription", "household debt", "consumer spending", "bank account", "interest rate", "fees", "insurance", "credit score", "emergency fund", "Social Security"],
+      "fallback_topics": [
+        "the credit-card minimum-payment trap and how interest keeps a balance alive",
+        "subscription renewals and the annual cost hidden behind monthly charges",
+        "how to build a realistic cash buffer from a paycheck",
+        "the hidden fees that can reduce a retirement account over time",
+        "what credit utilization is and why it moves your score",
+        "why a 401(k) employer match is worth understanding",
+        "APR versus APY in plain words",
+        "how to size an emergency fund without a spreadsheet"
+      ]
+    },
+    {
+      "id": "ipo_watch", "label": "IPO watch",
+      "keywords": ["IPO", "IPOs", "initial public offering", "go public", "goes public", "files to go public", "public listing", "stock listing", "listing debut", "debut", "share offering", "prospectus", "underwriter", "lock-up", "lockup", "SEC filing", "new listing", "direct listing", "S-1", "priced its", "price range", "SPAC"],
       "fallback_topics": [
         "how to read an IPO prospectus before a company lists",
         "what a lock-up period can mean after a public listing",
@@ -215,112 +77,8 @@
       ]
     },
     {
-      "id": "market_news",
-      "label": "Market news",
-      "keywords": [
-        "stocks",
-        "stock market",
-        "Wall Street",
-        "S&P 500",
-        "Nasdaq",
-        "Dow",
-        "Treasury yield",
-        "bond yield",
-        "Federal Reserve",
-        "the Fed",
-        "rate cut",
-        "rate hike",
-        "interest rate",
-        "inflation",
-        "jobs report",
-        "CPI",
-        "oil prices",
-        "futures",
-        "rally",
-        "selloff",
-        "sell-off",
-        "correction",
-        "volatility",
-        "earnings season",
-        "recession",
-        "tariff"
-      ],
-      "fallback_topics": [
-        "why a broad market index can rise while many individual shares fall",
-        "how to read an earnings season without reacting to one number",
-        "what volatility means when market prices move sharply",
-        "how bond yields and stock prices can pull in opposite directions",
-        "what a market correction means and what it does not",
-        "what 'priced in' means when the market ignores big news",
-        "how a Federal Reserve rate decision reaches borrowers and savers",
-        "what market breadth tells you that a headline index does not"
-      ]
-    },
-    {
-      "id": "personal_finance",
-      "label": "Personal finance",
-      "keywords": [
-        "personal finance",
-        "credit card",
-        "minimum payment",
-        "student loan",
-        "mortgage",
-        "rent",
-        "paycheck",
-        "budget",
-        "saving",
-        "savings",
-        "retirement",
-        "401(k)",
-        "401k",
-        "IRA",
-        "subscription",
-        "household debt",
-        "consumer spending",
-        "bank account",
-        "interest rate",
-        "fees",
-        "insurance",
-        "credit score",
-        "emergency fund",
-        "Social Security"
-      ],
-      "fallback_topics": [
-        "the credit-card minimum-payment trap and how interest keeps a balance alive",
-        "subscription renewals and the annual cost hidden behind monthly charges",
-        "how to build a realistic cash buffer from a paycheck",
-        "the hidden fees that can reduce a retirement account over time",
-        "what credit utilization is and why it moves your score",
-        "why a 401(k) employer match is worth understanding",
-        "APR versus APY in plain words",
-        "how to size an emergency fund without a spreadsheet"
-      ]
-    },
-    {
-      "id": "stock_watch",
-      "label": "Stock watch",
-      "keywords": [
-        "shares",
-        "stock",
-        "earnings",
-        "quarterly results",
-        "revenue",
-        "guidance",
-        "outlook",
-        "dividend",
-        "buyback",
-        "stock split",
-        "upgrade",
-        "downgrade",
-        "profit",
-        "forecast",
-        "shareholders",
-        "market cap",
-        "surges",
-        "plunges",
-        "jumps",
-        "tumbles"
-      ],
+      "id": "stock_watch", "label": "Stock watch",
+      "keywords": ["shares", "stock", "earnings", "quarterly results", "revenue", "guidance", "outlook", "dividend", "buyback", "stock split", "upgrade", "downgrade", "profit", "forecast", "shareholders", "market cap", "surges", "plunges", "jumps", "tumbles"],
       "fallback_topics": [
         "how to read an earnings headline without reacting to one number",
         "diversification and why one company is not a complete investment plan",
@@ -335,40 +93,15 @@
   ],
   "target_seconds": 66,
   "max_seconds": 85,
-  "words_per_second": {
-    "en": 2.4,
-    "hi": 2.2
-  },
+  "words_per_second": {"en": 2.4, "hi": 2.2},
   "lead_seconds": 0.4,
   "tail_seconds": 0.8,
   "review_pass": true,
-  "render": {
-    "width": 720,
-    "height": 1280,
-    "fps": 16,
-    "out_width": 1080,
-    "out_height": 1920,
-    "out_fps": 24,
-    "crf": 22,
-    "preset": "veryfast"
-  },
+  "render": {"width": 720, "height": 1280, "fps": 24, "out_width": 1080, "out_height": 1920, "out_fps": 24, "crf": 22, "preset": "veryfast"},
   "models": {
-    "text": [
-      "gemini-3.7-flash",
-      "gemini-3.6-flash",
-      "gemini-3.8-flash",
-      "gemini-3.5-flash-lite"
-    ],
-    "image": [
-      "gemini-nano-banana-2.1",
-      "gemini-3.1-flash-image",
-      "gemini-3.1-flash-lite-image"
-    ],
-    "tts": [
-      "gemini-3.8-flash-tts",
-      "gemini-3.8-flash-lite-tts",
-      "gemini-3.1-flash-tts-preview"
-    ]
+    "text": ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"],
+    "image": ["gemini-nano-banana-2.1", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image"],
+    "tts": ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview"]
   },
   "retry_attempts": 3,
   "retry_base_seconds": 4,
@@ -384,64 +117,35 @@
   "offline_tts_voice": "en-us",
   "offline_tts_rate": 150,
   "offline_tts_amplitude": 145,
-  "audio": {
-    "voice_loudnorm": true,
-    "voice_lufs": -15.0,
-    "voice_true_peak_db": -2.0,
-    "fallback_voice_peak": 0.86
-  },
-  "voices": {
-    "en": "Achird",
-    "hi": "Kore",
-    "guest": "Leda"
-  },
+  "audio": {"voice_loudnorm": true, "voice_lufs": -15.0, "voice_true_peak_db": -2.0, "fallback_voice_peak": 0.86},
+  "voices": {"en": "Achird", "hi": "Kore", "guest": "Leda"},
   "tts_style": {
-    "en": "Speak like a captivating, very happy campfire storyteller: a warm, expressive young man of about 25 with a big smiling voice, curious energy, natural breaths and real emotion. Laugh naturally when something is funny. Open the hook with curiosity and excitement, slow down for the old tale, build real excitement at the twist, then be clear, friendly and confident for the facts and the lesson. Never robotic, never a news announcer. Leave a short pause between paragraphs:",
-    "hi": "Read this in Hindi like a gripping true-story podcast host: warm, intriguing and friendly, with clear pauses between paragraphs:",
+    "en": "Speak like a warm, curious young storyteller with a friendly smiling voice, natural breaths and real emotion. Laugh naturally when something is funny. Calm and clear for the facts, never dramatic or alarming, never robotic, never a news announcer. Leave a short pause between paragraphs:",
+    "hi": "Read this in Hindi like a warm, curious storyteller: friendly, with clear pauses between paragraphs:",
     "dialogue": "Perform this as a joyful, funny, heartwarming conversation. Haru is a warm, upbeat storyteller who sounds delighted and curious and laughs easily. Mei is a bright, curious young woman who gasps, giggles and laughs out loud naturally, and asks the questions the listener is thinking. Both are genuinely happy and expressive, with real laughter and surprise, never robotic. Leave short pauses between lines:"
   },
   "style_prompt": "Cinematic ink-wash (sumi-e) illustration blended with soft watercolor on rice paper, delicate brush lines, moody atmospheric light, muted palette with warm gold and one small vermilion accent, hand-painted look, modern American finance-related setting, relevant financial objects, no people, no faces. Layered depth: detailed foreground and middle ground, hazy financial-district or home-office background, flat open ground area across the lower third.",
   "max_ai_images": 10,
-  "image_sources": {
-    "art": true,
-    "pexels": true,
-    "pixabay": true,
-    "unsplash": false,
-    "openverse": true,
-    "commons": true,
-    "met": false,
-    "aic": false,
-    "cleveland": false,
-    "pollinations": false
-  },
+  "image_sources": {"art": true, "pexels": true, "pixabay": true, "unsplash": false, "openverse": true, "commons": true, "met": false, "aic": false, "cleveland": false, "pollinations": false},
   "boost": {
     "art_for_all_scenes": true,
     "parallax": true,
     "parallax_px": 16,
     "grade": true,
-    "flash": true,
-    "speed_lines": true,
-    "progress_bar": true,
+    "flash": false,
+    "speed_lines": false,
+    "progress_bar": false,
     "seal": true,
     "transition_seconds": 1.1,
-    "transitions": [
-      "bleed",
-      "wipe_lr",
-      "circle",
-      "wipe_up",
-      "bleed",
-      "wipe_rl",
-      "diag",
-      "wipe_down"
-    ],
+    "transitions": ["bleed", "wipe_lr", "circle", "wipe_up", "bleed", "wipe_rl", "diag", "wipe_down"],
     "rehook": true,
     "rehook_second": 20,
-    "rehook_text": "PLOT TWIST",
+    "rehook_text": "THE TWIST",
     "title_banner": true,
     "illustrated_mode": false,
     "related_first": false,
-    "subject_painting": true,
-    "painting_max_images": 13,
+    "subject_painting": false,
+    "painting_max_images": 0,
     "painting_time_budget_s": 600
   },
   "drama": {
@@ -449,79 +153,29 @@
     "pop_words": false,
     "thumb_speech_bubble": false,
     "joy_effects": true,
-    "max_fear_scenes": 3,
-    "min_happy_scenes": 4,
-    "tension_effects": true,
+    "max_fear_scenes": 2,
+    "min_happy_scenes": 5,
+    "tension_effects": false,
     "thumbnail": true,
     "dynamic_tags": true,
     "captions_srt": true
   },
-  "music": {
-    "enabled": true,
-    "volume": 0.065,
-    "duck": 0.78,
-    "sfx": true,
-    "sfx_volume": 0.03,
-    "sfx_duck": 0.8,
-    "transition_sfx_scale": 0.25,
-    "ending_sfx_scale": 0.3,
-    "mix_headroom": 0.95
-  },
+  "music": {"enabled": true, "volume": 0.065, "duck": 0.78, "sfx": true, "sfx_volume": 0.03, "sfx_duck": 0.8, "transition_sfx_scale": 0.25, "ending_sfx_scale": 0.3, "mix_headroom": 0.95},
   "youtube": {
     "privacy": "public",
     "category_id": "27",
     "made_for_kids": false,
-    "contains_synthetic_media": false,
-    "extra_tags": [
-      "Shorts",
-      "personal finance",
-      "money tips",
-      "scam alert",
-      "fraud awareness",
-      "financial literacy",
-      "finance news",
-      "money news",
-      "consumer protection",
-      "scam prevention",
-      "stock market education",
-      "IPO news",
-      "investing basics",
-      "youtube shorts finance",
-      "money plot twist",
-      "protect your money",
-      "financial awareness",
-      "money mistakes",
-      "finance explained",
-      "usa finance"
-    ],
+    "contains_synthetic_media": true,
+    "extra_tags": ["Shorts", "personal finance", "money tips", "financial literacy", "finance explained", "money plot twist"],
     "hashtags": [],
     "playlists": {
-      "enabled": true,
-      "privacy": "public",
-      "newest_first": true,
-      "create_missing": true,
-      "rename_to_exact": true,
+      "enabled": true, "privacy": "public", "newest_first": true, "create_missing": true, "rename_to_exact": true,
       "by_pillar": {
-        "scam_alert": {
-          "title": "Scam Alerts",
-          "id": ""
-        },
-        "ipo_watch": {
-          "title": "IPO Watch",
-          "id": ""
-        },
-        "market_news": {
-          "title": "Market News",
-          "id": ""
-        },
-        "stock_watch": {
-          "title": "Stock Watch",
-          "id": ""
-        },
-        "personal_finance": {
-          "title": "Everyday Money",
-          "id": ""
-        }
+        "scam_alert": {"title": "Scam Alerts", "id": ""},
+        "ipo_watch": {"title": "IPO Watch", "id": ""},
+        "market_news": {"title": "Market News", "id": ""},
+        "stock_watch": {"title": "Stock Watch", "id": ""},
+        "personal_finance": {"title": "Everyday Money", "id": ""}
       }
     }
   },
@@ -531,185 +185,59 @@
     "max_headlines": 140,
     "use_gemini_search_fallback": false,
     "feeds": [
-      [
-        "FTC Consumer Protection",
-        "https://www.ftc.gov/feeds/press-release-consumer-protection.xml"
-      ],
-      [
-        "CNBC Personal Finance",
-        "https://www.cnbc.com/id/21324812/device/rss/rss.html"
-      ],
-      [
-        "CNBC Finance",
-        "https://www.cnbc.com/id/10000664/device/rss/rss.html"
-      ],
-      [
-        "MarketWatch",
-        "https://feeds.content.dowjones.io/public/rss/mw_topstories"
-      ],
-      [
-        "CFPB",
-        "https://www.consumerfinance.gov/about-us/newsroom/feed/"
-      ],
-      [
-        "SEC",
-        "https://www.sec.gov/news/pressreleases.rss"
-      ],
-      [
-        "Krebs on Security",
-        "https://krebsonsecurity.com/feed/"
-      ],
-      [
-        "BBC Business",
-        "https://feeds.bbci.co.uk/news/business/rss.xml"
-      ],
-      [
-        "NPR Business",
-        "https://feeds.npr.org/1006/rss.xml"
-      ],
-      [
-        "CNBC Investing",
-        "https://www.cnbc.com/id/15839069/device/rss/rss.html"
-      ],
-      [
-        "CNBC Earnings",
-        "https://www.cnbc.com/id/15839135/device/rss/rss.html"
-      ],
-      [
-        "CNBC Top News",
-        "https://www.cnbc.com/id/100003114/device/rss/rss.html"
-      ],
-      [
-        "MarketWatch Market Pulse",
-        "https://feeds.content.dowjones.io/public/rss/mw_marketpulse"
-      ],
-      [
-        "Federal Reserve",
-        "https://www.federalreserve.gov/feeds/press_all.xml"
-      ],
-      [
-        "Yahoo Finance",
-        "https://finance.yahoo.com/news/rssindex"
-      ],
-      [
-        "FTC Consumer Alerts",
-        "https://consumer.ftc.gov/blog/gd-rss.xml"
-      ],
-      [
-        "Google News IPO",
-        "https://news.google.com/rss/search?q=IPO%20OR%20%22files%20for%20IPO%22%20OR%20%22initial%20public%20offering%22%20OR%20%22prices%20IPO%22%20when%3A7d&hl=en-US&gl=US&ceid=US:en"
-      ],
-      [
-        "Google News Markets",
-        "https://news.google.com/rss/search?q=%22stock%20market%22%20OR%20%22Wall%20Street%22%20OR%20%22S%26P%20500%22%20OR%20Nasdaq%20when%3A2d&hl=en-US&gl=US&ceid=US:en"
-      ],
-      [
-        "Google News Stocks",
-        "https://news.google.com/rss/search?q=earnings%20OR%20%22shares%20jump%22%20OR%20%22shares%20fall%22%20OR%20%22stock%20split%22%20OR%20dividend%20when%3A2d&hl=en-US&gl=US&ceid=US:en"
-      ],
-      [
-        "Google News Scams",
-        "https://news.google.com/rss/search?q=scam%20alert%20OR%20fraud%20warning%20OR%20%22FTC%20warns%22%20when%3A7d&hl=en-US&gl=US&ceid=US:en"
-      ]
+      ["FTC Consumer Protection", "https://www.ftc.gov/feeds/press-release-consumer-protection.xml"],
+      ["CNBC Personal Finance", "https://www.cnbc.com/id/21324812/device/rss/rss.html"],
+      ["CNBC Finance", "https://www.cnbc.com/id/10000664/device/rss/rss.html"],
+      ["MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"],
+      ["CFPB", "https://www.consumerfinance.gov/about-us/newsroom/feed/"],
+      ["SEC", "https://www.sec.gov/news/pressreleases.rss"],
+      ["Krebs on Security", "https://krebsonsecurity.com/feed/"],
+      ["BBC Business", "https://feeds.bbci.co.uk/news/business/rss.xml"],
+      ["NPR Business", "https://feeds.npr.org/1006/rss.xml"],
+      ["CNBC Investing", "https://www.cnbc.com/id/15839069/device/rss/rss.html"],
+      ["CNBC Earnings", "https://www.cnbc.com/id/15839135/device/rss/rss.html"],
+      ["CNBC Top News", "https://www.cnbc.com/id/100003114/device/rss/rss.html"],
+      ["MarketWatch Market Pulse", "https://feeds.content.dowjones.io/public/rss/mw_marketpulse"],
+      ["Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml"],
+      ["Yahoo Finance", "https://finance.yahoo.com/news/rssindex"],
+      ["FTC Consumer Alerts", "https://consumer.ftc.gov/blog/gd-rss.xml"],
+      ["Google News IPO", "https://news.google.com/rss/search?q=IPO%20OR%20%22files%20for%20IPO%22%20OR%20%22initial%20public%20offering%22%20OR%20%22prices%20IPO%22%20when%3A7d&hl=en-US&gl=US&ceid=US:en"],
+      ["Google News Markets", "https://news.google.com/rss/search?q=%22stock%20market%22%20OR%20%22Wall%20Street%22%20OR%20%22S%26P%20500%22%20OR%20Nasdaq%20when%3A2d&hl=en-US&gl=US&ceid=US:en"],
+      ["Google News Stocks", "https://news.google.com/rss/search?q=earnings%20OR%20%22shares%20jump%22%20OR%20%22shares%20fall%22%20OR%20%22stock%20split%22%20OR%20dividend%20when%3A2d&hl=en-US&gl=US&ceid=US:en"],
+      ["Google News Scams", "https://news.google.com/rss/search?q=scam%20alert%20OR%20fraud%20warning%20OR%20%22FTC%20warns%22%20when%3A7d&hl=en-US&gl=US&ceid=US:en"]
     ],
-    "max_age_days_by_pillar": {
-      "scam_alert": 14,
-      "ipo_watch": 10,
-      "market_news": 3,
-      "stock_watch": 4,
-      "personal_finance": 7
-    },
+    "max_age_days_by_pillar": {"scam_alert": 14, "ipo_watch": 10, "market_news": 3, "stock_watch": 4, "personal_finance": 7},
     "feed_tags": {
-      "CNBC Investing": [
-        "market_news",
-        "stock_watch"
-      ],
-      "CNBC Earnings": [
-        "stock_watch"
-      ],
-      "CNBC Finance": [
-        "market_news"
-      ],
+      "CNBC Investing": ["market_news", "stock_watch"],
+      "CNBC Earnings": ["stock_watch"],
+      "CNBC Finance": ["market_news"],
       "CNBC Top News": [],
-      "MarketWatch": [
-        "market_news",
-        "stock_watch"
-      ],
-      "MarketWatch Market Pulse": [
-        "market_news",
-        "stock_watch"
-      ],
-      "Federal Reserve": [
-        "market_news"
-      ],
-      "Yahoo Finance": [
-        "market_news",
-        "stock_watch"
-      ],
-      "CNBC Personal Finance": [
-        "personal_finance"
-      ],
-      "CFPB": [
-        "personal_finance",
-        "scam_alert"
-      ],
-      "FTC Consumer Protection": [
-        "scam_alert"
-      ],
-      "FTC Consumer Alerts": [
-        "scam_alert"
-      ],
-      "Krebs on Security": [
-        "scam_alert"
-      ],
-      "SEC": [
-        "ipo_watch",
-        "stock_watch"
-      ],
-      "Google News IPO": [
-        "ipo_watch"
-      ],
-      "Google News Markets": [
-        "market_news"
-      ],
-      "Google News Stocks": [
-        "stock_watch"
-      ],
-      "Google News Scams": [
-        "scam_alert"
-      ]
+      "MarketWatch": ["market_news", "stock_watch"],
+      "MarketWatch Market Pulse": ["market_news", "stock_watch"],
+      "Federal Reserve": ["market_news"],
+      "Yahoo Finance": ["market_news", "stock_watch"],
+      "CNBC Personal Finance": ["personal_finance"],
+      "CFPB": ["personal_finance", "scam_alert"],
+      "FTC Consumer Protection": ["scam_alert"],
+      "FTC Consumer Alerts": ["scam_alert"],
+      "Krebs on Security": ["scam_alert"],
+      "SEC": ["ipo_watch", "stock_watch"],
+      "Google News IPO": ["ipo_watch"],
+      "Google News Markets": ["market_news"],
+      "Google News Stocks": ["stock_watch"],
+      "Google News Scams": ["scam_alert"]
     }
   },
   "use_gemini_images": false,
   "art_time_budget_s": 240,
   "discover_additional_models": false,
   "retry_jitter_seconds": 2,
-  "voice_candidates": {
-    "en": [
-      "Puck",
-      "Iapetus",
-      "Zubenelgenubi",
-      "Charon"
-    ]
-  },
+  "voice_candidates": {"en": ["Puck", "Iapetus", "Zubenelgenubi", "Charon"]},
   "illustrated_max_images": 10,
   "illustrated_time_budget_s": 480,
   "illustration_style": "Modern editorial vector cartoon illustration, bold flat shapes with subtle paper-grain texture, exaggerated expressive faces with big noses and small eyes, clean thick outlines, warm cinematic sunset gradient lighting, saturated colors, dramatic close-up portrait",
   "character_sheet": "Main character Haru: a friendly 25-year-old man with messy black hair, big expressive eyes, warm skin tone, indigo hoodie and a small red scarf. Recurring people: Maya, a young woman with a long dark braid and a yellow jacket; Mr. Park, a middle-aged shopkeeper with a mustache and a flat cap; Grandma Rose, a kind elderly woman with white hair in a bun and round glasses; the banker, a man in glasses with a red tie; the scammer, a sly figure in a dark hood and sunglasses.",
-  "world": {
-    "mode": "mix",
-    "fable_story": true,
-    "premium_prompt": true,
-    "broll_clips": 2,
-    "broll_seconds": 3.0,
-    "time_budget_s": 150,
-    "mix_every": 2
-  },
-  "film": {
-    "enabled": true,
-    "blend_frames": true,
-    "contrast": 1.04,
-    "saturation": 1.08,
-    "grain": 4
-  }
+  "world": {"mode": "world", "fable_story": true, "premium_prompt": true, "broll_clips": 3, "broll_seconds": 3.5, "time_budget_s": 180, "mix_every": 2},
+  "film": {"enabled": true, "blend_frames": false, "contrast": 1.05, "saturation": 1.06, "grain": 3},
+  "cine": {"ground_y": 0.84, "hero_scale": 1.12, "comp_scale": 1.10, "comp_ground_offset": 0.015, "prop_drift": 18.0, "haze": 0.26, "post_fx": true, "bloom": 0.30, "spine_variety": true}
 }
