@@ -3778,6 +3778,8 @@ import studio_boost
 studio_boost.install(globals())
 import studio_fix
 studio_fix.install(globals())
+import studio_upgrade
+studio_upgrade.install(globals())
 
 if __name__ == "__main__":
     main()
