@@ -9,7 +9,7 @@ studio_upgrade.py  -  add-on for Money Plot Twist. Put it next to anime_studio.p
  2. CAST         : new hero / friend / mascot every episode (face, hair, clothes, colours, voices).
  3. ACTING       : humans AND animals share one puppet rig: walk, jump, point, cheer, think, wave, blink, talk.
  4. BOARD        : candlestick chart or key-fact card in its own zone ABOVE the characters (no overlap).
- 5. VILLAGE      : animated Japanese / Chinese village background.
+ 5. SETS         : detailed animated backgrounds picked from each scene (village, market, bank, tea room, harbour, alley, festival).
 
 Preview without any API key:   python studio_upgrade.py   (writes upgrade_preview.png)
 """
@@ -29,7 +29,7 @@ INK = (34, 30, 32)
 W, H = 720, 1280
 
 # screen zones (share of height): headline/caption < 0.31 | board 0.325-0.50 | characters 0.525-0.85
-BOARD_TOP, BOARD_BOT, CAST_TOP, FEET = 0.325, 0.500, 0.525, 0.848
+BOARD_TOP, BOARD_BOT, CAST_TOP, FEET = 0.320, 0.490, 0.505, 0.878
 
 SPECIES = ["rabbit", "fox", "panda", "cat", "tiger", "bear", "monkey"]
 FUR = {"rabbit": (240, 240, 244), "fox": (40, 118, 232), "panda": (244, 244, 244), "cat": (175, 205, 235),
@@ -89,39 +89,135 @@ def other_character(name):
     return ch
 
 
-# ------------------------------------------------------------------ puppet rig
+# ------------------------------------------------------------------ puppet rig (HD: smooth shapes, cel shading, rim light)
+SS = 2  # supersampling
+
+
+def _tone(col, k):
+    if k < 1:  # shadows lean cool
+        return (int(min(255, col[0] * (k + .07))), int(col[1] * k), int(col[2] * k))
+    return tuple(int(c + (255 - c) * (k - 1)) for c in col)
+
+
+def _spline(pts, n=7):
+    """Closed Catmull-Rom curve through the control points."""
+    P = np.array(pts, np.float32)
+    t = np.linspace(0, 1, n, endpoint=False, dtype=np.float32)[:, None]
+    out = []
+    for i in range(len(P)):
+        a, b, c, d = P[i - 1], P[i], P[(i + 1) % len(P)], P[(i + 2) % len(P)]
+        out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return np.vstack(out)
+
+
 class _Pen:
     def __init__(self, s, w, h):
         self.s = s
         self.c = np.zeros((h, w, 3), np.uint8)
         self.a = np.zeros((h, w), np.uint8)
-        self.ox, self.oy = w / 2, h - 6 * s
+        self.ox, self.oy = w / 2, h - 8 * s
+        self.tilt = None  # (cos, sin, cx, cy) for the head
 
-    def pt(self, x, y):
-        return (int(round(self.ox + x * self.s)), int(round(self.oy + y * self.s)))
+    def pts(self, P):
+        P = np.array(P, np.float32)
+        if self.tilt:
+            c, sn, cx, cy = self.tilt
+            d = P - (cx, cy)
+            P = np.stack([d[:, 0] * c - d[:, 1] * sn + cx, d[:, 0] * sn + d[:, 1] * c + cy], 1)
+        return np.round(P * self.s + (self.ox, self.oy)).astype(np.int32)
 
-    def poly(self, pts, col, ol=3.0):
-        p = np.array([self.pt(x, y) for x, y in pts], np.int32)
-        for img, c in ((self.c, col), (self.a, 255)):
-            cv2.fillPoly(img, [p], c, cv2.LINE_AA)
+    def part(self, P, col, shade=True, ol=1.0, smooth=True, pattern=None):
+        """One filled shape with shadow side, light rim, optional fabric pattern and coloured line art."""
+        p = self.pts(_spline(P) if smooth else P)
+        x, y, w, h = cv2.boundingRect(p)
+        pad = 6
+        x0, y0 = max(0, x - pad), max(0, y - pad)
+        x1, y1 = min(self.c.shape[1], x + w + pad), min(self.c.shape[0], y + h + pad)
+        if x1 <= x0 or y1 <= y0:
+            return
+        m = np.zeros((y1 - y0, x1 - x0), np.uint8)
+        cv2.fillPoly(m, [p - (x0, y0)], 255, cv2.LINE_AA)
+        fill = np.empty((y1 - y0, x1 - x0, 3), np.float32)
+        fill[:] = col
+        if shade:
+            g = np.linspace(1.08, 0.90, y1 - y0, dtype=np.float32)[:, None, None]
+            fill *= g
+            d = max(3, int(min(w, h) * 0.16))
+            lit = np.zeros_like(m)
+            lit[:-d, :-d] = m[d:, d:]
+            sh = cv2.GaussianBlur(cv2.subtract(m, lit), (0, 0), 1.2).astype(np.float32)[..., None] / 255.0
+            fill = fill * (1 - sh) + np.array(_tone(col, .72), np.float32) * sh
+            e = max(2, d // 3)
+            back = np.zeros_like(m)
+            back[e:, e:] = m[:-e, :-e]
+            rim = cv2.subtract(m, back).astype(np.float32)[..., None] / 255.0
+            fill = fill * (1 - rim * .8) + np.array(_tone(col, 1.35), np.float32) * rim * .8
+        if pattern:
+            kind, pc = pattern
+            layer = np.clip(fill, 0, 255).astype(np.uint8)
+            step = max(10, int(34 * self.s))
+            for j, yy in enumerate(range(step // 2, y1 - y0, step)):
+                for xx in range((j % 2) * step // 2, x1 - x0, step):
+                    r = max(2, int(5 * self.s))
+                    if kind == "flower":
+                        for k in range(5):
+                            an = k * 2 * math.pi / 5
+                            cv2.circle(layer, (int(xx + r * math.cos(an)), int(yy + r * math.sin(an))), max(1, int(r * .6)), pc, -1, cv2.LINE_AA)
+                        cv2.circle(layer, (xx, yy), max(1, r // 3), (90, 200, 250), -1, cv2.LINE_AA)
+                    elif kind == "wave":
+                        for rr in (r * 2, r):
+                            cv2.ellipse(layer, (xx, yy), (rr, rr), 0, 180, 360, pc, max(1, int(1.4 * self.s)), cv2.LINE_AA)
+                    else:
+                        cv2.line(layer, (xx - r, yy - r), (xx + r, yy + r), pc, max(1, int(1.6 * self.s)), cv2.LINE_AA)
+                        cv2.line(layer, (xx - r, yy + r), (xx + r, yy - r), pc, max(1, int(1.6 * self.s)), cv2.LINE_AA)
+            fill = layer.astype(np.float32)
+        al = m.astype(np.float32)[..., None] / 255.0
+        roi = self.c[y0:y1, x0:x1]
+        roi[:] = np.clip(roi * (1 - al) + fill * al, 0, 255).astype(np.uint8)
+        np.maximum(self.a[y0:y1, x0:x1], m, out=self.a[y0:y1, x0:x1])
         if ol:
-            th = max(1, int(round(ol * self.s)))
-            cv2.polylines(self.c, [p], True, INK, th, cv2.LINE_AA)
+            th = max(1, int(round(2.3 * ol * self.s)))
+            line = _tone(col, .34)
+            cv2.polylines(self.c, [p], True, line, th, cv2.LINE_AA)
             cv2.polylines(self.a, [p], True, 255, th, cv2.LINE_AA)
 
-    def ell(self, x, y, rx, ry, col, ol=3.0, ang=0):
-        pts = cv2.ellipse2Poly((int(x * 10), int(y * 10)), (max(1, int(rx * 10)), max(1, int(ry * 10))), int(ang), 0, 360, 8)
-        self.poly([(px / 10, py / 10) for px, py in pts], col, ol)
+    def ell(self, x, y, rx, ry, col, shade=False, ol=0.0, ang=0):
+        a = math.radians(ang)
+        t = np.linspace(0, 2 * math.pi, 28, endpoint=False)
+        ex, ey = rx * np.cos(t), ry * np.sin(t)
+        P = np.stack([x + ex * math.cos(a) - ey * math.sin(a), y + ex * math.sin(a) + ey * math.cos(a)], 1)
+        self.part(P, col, shade, ol, smooth=False)
 
-    def line(self, pts, col, th, outline=False):
-        p = np.array([self.pt(x, y) for x, y in pts], np.int32)
-        if outline:
-            t2 = max(1, int(round((th + 6) * self.s)))
-            cv2.polylines(self.c, [p], False, INK, t2, cv2.LINE_AA)
-            cv2.polylines(self.a, [p], False, 255, t2, cv2.LINE_AA)
+    def glow(self, x, y, rx, ry, col, strength):
+        """Soft blush / light, painted only on the character."""
+        (cx, cy) = self.pts([(x, y)])[0]
+        rx, ry = int(rx * self.s), int(ry * self.s)
+        x0, y0, x1, y1 = max(0, cx - rx), max(0, cy - ry), min(self.c.shape[1], cx + rx), min(self.c.shape[0], cy + ry)
+        if x1 <= x0 or y1 <= y0:
+            return
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        al = np.clip(1 - ((xx - cx) / rx) ** 2 - ((yy - cy) / ry) ** 2, 0, 1)[..., None] * strength
+        roi = self.c[y0:y1, x0:x1]
+        roi[:] = np.clip(roi * (1 - al) + np.array(col, np.float32) * al, 0, 255).astype(np.uint8)
+
+    def stroke(self, P, col, th):
+        p = self.pts(P)
         t = max(1, int(round(th * self.s)))
         cv2.polylines(self.c, [p], False, col, t, cv2.LINE_AA)
         cv2.polylines(self.a, [p], False, 255, t, cv2.LINE_AA)
+
+    def limb(self, joints, widths, col, ol=1.0, pattern=None):
+        """Tapered, smooth arm / leg / tail."""
+        J = np.array(joints, np.float32)
+        if len(J) == 3:  # curve through the middle joint
+            q = 2 * J[1] - (J[0] + J[2]) / 2
+            t = np.linspace(0, 1, 12)[:, None]
+            J = (1 - t) ** 2 * J[0] + 2 * (1 - t) * t * q + t ** 2 * J[2]
+        w = np.interp(np.linspace(0, 1, len(J)), np.linspace(0, 1, len(widths)), widths) / 2
+        d = np.gradient(J, axis=0)
+        n = np.stack([-d[:, 1], d[:, 0]], 1) / (np.linalg.norm(d, axis=1)[:, None] + 1e-6)
+        P = np.vstack([J + n * w[:, None], (J - n * w[:, None])[::-1]])
+        self.part(P, col, True, ol, smooth=False, pattern=pattern)
 
 
 HAPPY = {"happy", "laughing", "excited", "proud", "wink", "smirk"}
@@ -130,179 +226,407 @@ SAD = {"sad", "crying", "worried"}
 MAD = {"angry", "determined", "serious", "evil", "suspicious"}
 
 
+def _ease(u):
+    u = min(max(u, 0.0), 1.0)
+    return 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2  # small overshoot
+
+
 def _arms(gesture, t, walking):
-    """Hand positions (left, right) relative to the shoulders."""
+    """Hand targets (left, right) relative to the shoulders, eased in from rest."""
     wag = math.sin(t * 7)
-    rest_l, rest_r = (-28 - 3 * math.sin(t * 2), 92), (28 + 3 * math.sin(t * 2), 92)
+    rest = ((-24 - 3 * math.sin(t * 2), 90), (24 + 3 * math.sin(t * 2), 90))
     if walking:
-        return (-26 + 30 * wag, 86), (26 + 30 * wag, 86)
-    return {
-        "cheer": ((-58, -82 - 12 * abs(wag)), (58, -82 - 12 * abs(wag))),
-        "wave": (rest_l, (66 + 18 * wag, -52)),
-        "point": (rest_l, (86 + 4 * wag, -46)),
-        "think": ((-10, 70), (-20, -4 + 3 * wag)),
-        "open": ((-78, 30 + 7 * wag), (78, 30 - 7 * wag)),
-        "stop": (rest_l, (62, -14 + 3 * wag)),
-        "cheek": ((-4, -20), (4, -20)),
-        "facepalm": (rest_l, (-34, -50)),
-    }.get(gesture, ((rest_l[0] - 10, 82 + 6 * wag), (rest_r[0] + 14, 66 - 12 * wag)))
+        return (-22 + 28 * math.sin(t * 8), 84), (22 + 28 * math.sin(t * 8), 84)
+    goal = {
+        "cheer": ((-52, -86 - 10 * abs(wag)), (52, -86 - 10 * abs(wag))),
+        "wave": (rest[0], (60 + 16 * wag, -48)),
+        "point": (rest[0], (74 + 4 * math.sin(t * 5), -40)),
+        "think": ((12, 62), (-30, -6 + 3 * wag)),
+        "open": ((-72, 30 + 7 * wag), (72, 30 - 7 * wag)),
+        "stop": (rest[0], (52, -8 + 3 * wag)),
+        "cheek": ((2, -24), (-2, -24)),
+        "facepalm": (rest[0], (-38, -52)),
+    }.get(gesture, ((-34, 80 + 6 * wag), (40, 58 - 14 * math.sin(t * 3.2))))
+    k = _ease((t - 0.15) / 0.55)
+    return tuple((r[0] + (g[0] - r[0]) * k, r[1] + (g[1] - r[1]) * k) for r, g in zip(rest, goal))
+
+
+def _hand(p, x, y, side, skin, mode, paw):
+    if paw:
+        p.ell(x, y, 15, 14, skin, True, 1)
+        for dx in (-5, 3):
+            p.stroke([(x + dx, y + 5), (x + dx + 1, y + 13)], _tone(skin, .4), 1.8)
+        return
+    if mode in ("open", "wave", "stop", "cheer"):
+        for i, an in enumerate((-124, -102, -80, -58)):
+            a = math.radians(an)
+            p.limb([(x + 5 * math.cos(a), y + 5 * math.sin(a)), (x + 22 * math.cos(a), y + 22 * math.sin(a))], [8, 6], skin, .7)
+        p.limb([(x - side * 6, y), (x - side * 19, y - 8)], [9, 6], skin, .7)
+    elif mode == "point":
+        p.limb([(x, y - 4), (x + 25, y - 16)], [9, 6], skin, .8)
+    p.ell(x, y, 11, 12, skin, True, .8)
+    if mode not in ("open", "wave", "stop", "cheer"):
+        for k in (-4, 2):
+            p.stroke([(x + k, y + 3), (x + k + 1, y + 10)], _tone(skin, .5), 1.3)
+
+
+def _eye(p, ex, ey, side, size, emotion, closed, look, iris, skin, female):
+    w, h = 15 * size, 13.5 * size
+    if emotion in WIDE:
+        h *= 1.25
+    if emotion in ("deadpan", "suspicious", "smirk"):
+        h *= .62
+    if emotion in ("angry", "determined", "serious", "evil"):
+        h *= .80
+    lash = (38, 24, 40)
+    if closed > .75 or emotion == "laughing":
+        sign = -1 if emotion in HAPPY else 1
+        p.stroke([(ex - w, ey + 2), (ex - w * .5, ey + 2 + sign * 6), (ex, ey + 2 + sign * 8), (ex + w * .5, ey + 2 + sign * 6), (ex + w, ey + 2)], lash, 4.2)
+        return
+    h *= 1 - closed
+    white = [(ex - w, ey), (ex - w * .6, ey - h * .85), (ex + w * .25, ey - h), (ex + w, ey - h * .25),
+             (ex + w * .7, ey + h * .7), (ex - w * .1, ey + h), (ex - w * .75, ey + h * .6)]
+    p.part(white, (250, 248, 250), False, 0)
+    ix, iy = ex + look, ey + 1
+    r = 9.2 * size * (.72 if emotion in ("shocked", "panic") else 1)
+    ry = min(r * 1.2, h * .98)
+    p.ell(ix, iy, r, ry, _tone(iris, .55))
+    p.ell(ix, iy + ry * .25, r * .80, ry * .68, iris)
+    p.ell(ix, iy + ry * .55, r * .55, ry * .30, _tone(iris, 1.45))
+    p.ell(ix, iy, r * .40, ry * .42, (24, 16, 26))
+    p.ell(ix + r * .35, iy - ry * .40, r * .34, ry * .28, (255, 255, 255))
+    p.ell(ix - r * .40, iy + ry * .35, r * .15, ry * .13, (255, 255, 255))
+    p.stroke([(ex - w - 1, ey + 1), (ex - w * .6, ey - h * .9), (ex + w * .2, ey - h - 1), (ex + w + 1, ey - h * .25)], lash, 4.4)
+    if female:
+        p.stroke([(ex + side * w * .95, ey - h * .35), (ex + side * (w + 7), ey - h * .8)], lash, 2.6)
+    p.stroke([(ex - w * .35, ey + h + 1), (ex + w * .45, ey + h)], _tone(skin, .45), 1.4)
+    p.stroke([(ex - w * .6, ey - h - 6), (ex + w * .5, ey - h - 7)], _tone(skin, .72), 1.2)  # lid crease
 
 
 def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, walking=False, height=420, flip=False):
     """One actor. Returns (bgr, alpha) with the feet at the bottom centre."""
-    s = height / 390.0
-    p = _Pen(s, int(300 * s) + 8, int(height + 12 * s))
+    s = height / 392.0 * SS
+    W0, H0 = int(340 * s) + 8, int(398 * s)
+    p = _Pen(s, W0, H0)
     kind, skin, c1, c2 = ch["kind"], ch["skin"], ch["c1"], ch["c2"]
     animal = kind != "human"
-    bob = 3.0 * math.sin(t * 2.6) + (5 * abs(math.sin(t * 8)) if walking or emotion in ("laughing", "excited") else 0)
-    breathe = 1 + 0.012 * math.sin(t * 2.6)
+    female = ch.get("female", False)
+    breathe = math.sin(t * 2.4)
+    bob = 2.2 * breathe + (6 * abs(math.sin(t * 8)) if walking or emotion in ("laughing", "excited") else 0)
+    droop = 9 if emotion in ("sad", "crying", "worried") else 0
+    shake = 2.5 * math.sin(t * 38) if emotion in ("scared", "panic") else 0
     swing = 20 * math.sin(t * 8) if walking else 0
-    hx = 3 * math.sin(t * 1.3) + (4 * math.sin(t * 14) if emotion in ("scared", "panic") else 0)
-    hy = -238 - bob
-    # tail and back hair
+    sy = -182 - bob - 1.5 * breathe + droop  # shoulder line
+    hx = 2.5 * math.sin(t * 1.2) + shake
+    hy = -244 - bob + droop
+    tilt = {"thinking": 9, "suspicious": -7, "sad": 8, "worried": 6, "happy": -5, "excited": -4, "wink": -9,
+            "smirk": 7, "proud": -6, "surprised": -3}.get(emotion, 0) + 2.2 * math.sin(t * 1.5) + (3 * math.sin(t * 6) if mouth else 0)
+    ta = math.radians(tilt)
+    head_tf = (math.cos(ta), math.sin(ta), hx, hy + 50)
+    hc = ch["hair_col"]
+    rx, ry = 56 * ch["face"][0], 55 * ch["face"][1]
+
+    # ---- behind the body: tail and long hair
     if kind in ("fox", "cat", "tiger", "monkey"):
-        wg = 22 * math.sin(t * 3)
-        p.line([(-30, -90), (-82, -95 + wg * 0.4), (-98, -140 + wg)], skin, 30 if kind == "fox" else 14, True)
+        wg = 20 * math.sin(t * 2.8)
+        tail = [(-28, -92), (-104, -74 + wg * .3), (-100 - wg * .4, -156 + wg)]
+        p.limb(tail, [22, 46, 8] if kind == "fox" else [18, 17, 13], skin)
+        if kind == "fox":
+            p.ell(tail[2][0] + 4, tail[2][1] + 13, 11, 17, (240, 244, 248), True, .6, 20)
+        if kind == "tiger":
+            for dx, dy in ((-62, -82), (-84, -94), (-95, -116)):
+                p.stroke([(dx - 5, dy - 9), (dx + 6, dy + 8)], (40, 30, 34), 5)
     if not animal and ch["hair"] in ("long", "braid", "ponytail"):
-        sway = 6 * math.sin(t * 2)
+        p.tilt = head_tf
+        sw = 6 * math.sin(t * 1.9)
         if ch["hair"] == "long":
-            p.poly([(hx - 62, hy), (hx + 62, hy), (hx + 70 + sway, hy + 112), (hx - 70 + sway, hy + 112)], ch["hair_col"])
+            p.part([(hx - 56, hy - 30), (hx + 56, hy - 30), (hx + 70, hy + 45), (hx + 66 + sw, hy + 112), (hx + 38 + sw, hy + 94),
+                    (hx + 14 + sw, hy + 118), (hx - 20 + sw, hy + 96), (hx - 48 + sw, hy + 116), (hx - 70 + sw, hy + 82), (hx - 68, hy + 20)], hc)
+            for dx in (-46, -20, 16, 44):
+                p.stroke([(hx + dx, hy + 30), (hx + dx * 1.15 + sw * .6, hy + 92)], _tone(hc, 1.3), 1.6)
         else:
-            p.line([(hx + 40, hy - 20), (hx + 78 + sway, hy + 30), (hx + 68 + sway * 2, hy + 100)], ch["hair_col"], 26, True)
-    # legs and feet
-    leg = skin if animal and ch["outfit"] in ("happi", "vest") else (52, 46, 58)
-    for side, sw in ((-1, swing), (1, -swing)):
-        fx, lift = side * 24 + sw, max(0, -side * swing) * 0.4
-        p.line([(side * 22, -92), (fx, -18 - lift)], leg, 23, True)
-        p.ell(fx + side * 6, -10 - lift, 22, 11, skin if animal else (50, 64, 96))
-    # body and outfit
-    sy = -185 * breathe - bob
+            path = [(hx + 34, hy - 30), (hx + 92 + sw, hy + 8), (hx + 68 + sw * 2, hy + 104)]
+            p.limb(path, [34, 34, 8], hc)
+            if ch["hair"] == "braid":
+                for i in range(1, 6):
+                    u = i / 6
+                    q = [(1 - u) ** 2 * path[0][k] + 2 * (1 - u) * u * (2 * path[1][k] - (path[0][k] + path[2][k]) / 2) + u * u * path[2][k] for k in (0, 1)]
+                    p.stroke([(q[0] - 14, q[1] - 6), (q[0], q[1] + 5), (q[0] + 13, q[1] - 6)], _tone(hc, .45), 2.6)
+        p.tilt = None
+
+    # ---- legs and shoes
     long_robe = ch["outfit"] in ("kimono", "hanfu")
-    hem, hw = (-48, 66) if long_robe else (-82, 52)
-    p.poly([(-42, sy), (42, sy), (hw, hem), (-hw, hem)], c1)
-    p.poly([(14, sy), (42, sy), (hw, hem), (24, hem)], tuple(int(v * 0.8) for v in c1), 0)
-    if ch["outfit"] == "kimono":
-        p.line([(-26, sy), (16, sy + 50)], c2, 11)
-        p.line([(26, sy), (-2, sy + 28)], c2, 11)
-        p.poly([(-49, -124), (49, -124), (53, -100), (-53, -100)], c2)
-    elif ch["outfit"] == "hanfu":
-        p.line([(-28, sy + 2), (10, sy + 34), (34, sy + 78)], (230, 238, 244), 12)
-        p.line([(-50, -122), (50, -122)], c2, 14)
-        p.line([(6, -116), (12 + 4 * math.sin(t * 2), -66)], c2, 9)
+    leg = skin if animal and ch["outfit"] in ("happi", "vest") else _tone(c2, .5)
+    for side, sw in ((-1, swing), (1, -swing)):
+        lift = max(0, -side * swing) * .45
+        fx = side * 24 + sw
+        p.limb([(side * 21, -100), (side * 22 + sw * .5, -56 - lift), (fx, -18 - lift)], [31, 25, 19], leg)
+        if animal:
+            p.part([(fx - 17, -3 - lift), (fx - 16, -17 - lift), (fx, -23 - lift), (fx + 19 + side * 5, -13 - lift), (fx + 18 + side * 5, -2 - lift)], skin)
+            for dx in (3, 11):
+                p.stroke([(fx + side * dx, -12 - lift), (fx + side * (dx + 2), -3 - lift)], _tone(skin, .4), 1.8)
+        else:
+            p.part([(fx - 14, -22 - lift), (fx + 8, -23 - lift), (fx + side * 4 + 19, -12 - lift), (fx + side * 4 + 19, -4 - lift), (fx - 15, -3 - lift)], (48, 60, 98))
+            p.stroke([(fx - 14, -5 - lift), (fx + side * 4 + 19, -5 - lift)], (190, 212, 232), 3)
+
+    # ---- torso and outfit
+    flare = 3 * math.sin(t * 2.4) + swing * .25
+    hem = -46 if long_robe else -82
+    hw = 66 if long_robe else 52
+    body = [(-20, sy - 8), (20, sy - 8), (43, sy + 6), (34, sy + 56), (38, -116), (hw + flare, hem), (hw * .4, hem + 5), (0, hem + 1),
+            (-hw * .5, hem + 6), (-hw + flare, hem), (-38, -116), (-34, sy + 56), (-43, sy + 6)]
+    pat = {"kimono": ("flower", _tone(c1, 1.55)), "hanfu": ("wave", _tone(c1, 1.45)), "happi": ("cross", _tone(c1, 1.4))}.get(ch["outfit"])
+    p.part(body, c1, True, 1.1, pattern=pat)
+    for fx in (-22, 8, 30):  # fabric folds
+        p.stroke([(fx * .5, -104), (fx + flare * .4, (hem - 104) / 2), (fx * 1.35 + flare, hem - 8)], _tone(c1, .62), 2.2)
+    V = [(-22, sy - 6), (22, sy - 6), (2, sy + 34)]
+    if ch["outfit"] in ("kimono", "hanfu"):
+        p.part(V, (232, 240, 246), False, .7, smooth=False)
+        p.limb([(-25, sy - 6), (-4, sy + 30), (26, sy + 62)], [15, 13, 12], c2, .8)
+        p.limb([(25, sy - 6), (12, sy + 17), (1, sy + 34)], [14, 12, 10], c2, .8)
+        p.part([(-40, -130), (40, -130), (42, -104), (-42, -104)], c2, True, 1, pattern=("cross", _tone(c2, 1.5)))
+        p.stroke([(-41, -117), (41, -117)], (90, 200, 245), 3.4)
+        p.part([(-4, -121), (10, -125), (13, -111), (-1, -108)], (70, 180, 235), True, .7)
+        sw = 4 * math.sin(t * 2.1)
+        p.limb([(2, -110), (-2 + sw, -86), (2 + sw * 1.6, -62)], [10, 11, 12], _tone(c2, .85), .7)
+        p.limb([(10, -110), (19 + sw, -88), (17 + sw * 1.6, -68)], [10, 10, 11], c2, .7)
+        p.stroke([(-hw + 6 + flare, hem - 9), (0, hem - 6), (hw - 6 + flare, hem - 9)], c2, 6)
     elif ch["outfit"] == "happi":
-        for x in (-19, 19):
-            p.line([(x, sy + 2), (x * 1.2, hem - 3)], (232, 238, 244), 13)
-        p.ell(30, -140, 9, 9, c2, 2)
+        p.part(V, (232, 238, 244), False, .7, smooth=False)
+        for x in (-1, 1):
+            p.limb([(x * 22, sy - 5), (x * 17, -130), (x * 23, hem - 3)], [14, 14, 15], (228, 236, 244), .8)
+            for yy in (-140, -118, -98):
+                p.ell(x * 19, yy, 3, 6, c2)
+        p.ell(31, sy + 34, 10, 10, (230, 238, 244), False, 1)
+        p.ell(31, sy + 34, 5, 5, c2)
+        p.limb([(-40, -112), (40, -112)], [13, 13], c2, .8)
     elif ch["outfit"] == "vest":
-        p.poly([(-20, sy), (20, sy), (12, hem), (-12, hem)], (225, 236, 244), 2)
-        for y in (-158, -134, -110):
-            p.ell(0, y, 4, 4, c2, 1.5)
+        p.part([(-19, sy - 7), (19, sy - 7), (13, -110), (15, hem - 2), (-15, hem - 2), (-13, -110)], (228, 238, 246), True, .8)
+        for x in (-1, 1):
+            p.part([(x * 19, sy - 7), (x * 4, sy + 46), (x * 24, sy + 30)], _tone(c1, 1.2), False, .9, smooth=False)
+            p.part([(x * 21, -110), (x * 37, -110), (x * 36, -96), (x * 22, -96)], _tone(c1, .85), False, .8, smooth=False)
+        p.part([(-6, sy - 4), (6, sy - 4), (8, sy + 40), (0, sy + 52), (-8, sy + 40)], c2, True, .8, smooth=False)
+        for yy in (-118, -98):
+            p.ell(0, yy, 4, 4, (80, 190, 240), True, .7)
     else:
-        p.line([(-51, -112), (51, -112)], c2, 12)
-        p.line([(0, sy), (0, sy + 36)], c2, 7)
+        p.part(V, (226, 236, 244), False, .7, smooth=False)
+        p.limb([(-43, -112), (43, -112)], [14, 14], c2, .9)
+        p.ell(0, -112, 8, 8, (80, 190, 240), True, .8)
+        p.limb([(32, sy + 4), (-34, -112)], [8, 8], (50, 82, 128), .8)
+        p.part([(-48, -112), (-24, -114), (-22, -88), (-46, -86)], (60, 100, 150), True, .9)
+
+    # ---- neck
+    p.limb([(hx * .4, sy - 4), (hx, hy + 40)], [28, 24], _tone(skin, .84), 0)
     if ch["acc"] == "scarf":
-        p.line([(-32, sy + 4), (32, sy + 4)], c2, 18, True)
-        p.line([(18, sy + 8), (32 + 7 * math.sin(t * 3), sy + 60)], c2, 14, True)
-    # arms
+        p.limb([(-28, sy - 6), (0, sy + 8), (28, sy - 6)], [18, 22, 18], c2)
+        p.limb([(18, sy + 6), (30 + 5 * math.sin(t * 3), sy + 36), (28 + 9 * math.sin(t * 3), sy + 68)], [17, 16, 14], c2)
+
+    # ---- arms, sleeves, hands
     hands = _arms(gesture, t, walking)
+    front = []
     for side, (dx, dy) in zip((-1, 1), hands):
-        sh = (side * 40, sy + 12)
-        hand = (sh[0] + dx, sh[1] + dy)
-        elbow = ((sh[0] + hand[0]) / 2 + side * 18, (sh[1] + hand[1]) / 2 + 12)
-        p.line([sh, elbow, hand], c1, 25, True)
-        p.ell(hand[0], hand[1], 13, 13, skin)
-        if gesture == "point" and side == 1:
-            p.line([hand, (hand[0] + 16, hand[1] - 15)], skin, 7, True)
-    # head
-    fw, fh = ch["face"]
-    rx, ry = 56 * fw, 54 * fh
-    perk = 7 * math.sin(t * 3.4) - (16 if emotion in SAD else 0)
+        sh = (side * 37, sy + 14)
+        hand = (sh[0] + dx + shake, sh[1] + dy)
+        elbow = ((sh[0] + hand[0]) / 2 + side * 19, (sh[1] + hand[1]) / 2 + 13)
+        front.append((side, sh, elbow, hand))
+    mode_of = lambda side: gesture if (side == 1 or gesture in ("cheer", "open")) else "rest"
+
+    def arm(side, sh, elbow, hand):
+        wrist = (hand[0] * .86 + elbow[0] * .14, hand[1] * .86 + elbow[1] * .14)
+        wide = {"kimono": 40, "hanfu": 46, "happi": 32}.get(ch["outfit"], 20)
+        p.limb([sh, elbow, wrist], [27, 25, wide], c1, 1.0, pat)
+        if wide > 20:  # trimmed sleeve cuff
+            p.limb([(wrist[0] * .72 + elbow[0] * .28, wrist[1] * .72 + elbow[1] * .28), wrist], [wide * .86, wide], c2, .7)
+        _hand(p, hand[0], hand[1], side, skin, mode_of(side), animal)
+
+    for a in front:
+        if a[3][1] > sy + 6:  # low hands are drawn before the head
+            arm(*a)
+
+    # ---- head
+    p.tilt = head_tf
+    perk = 6 * math.sin(t * 3.1) - (18 if emotion in SAD else 0) + (10 if emotion in WIDE else 0)
     if kind == "rabbit":
         for side in (-1, 1):
-            tip = hx + side * 30 + (side * 24 if emotion in SAD else perk * side)
-            p.line([(hx + side * 22, hy - 30), (tip, hy - 116 - perk)], skin, 24, True)
-            p.line([(hx + side * 23, hy - 50), (tip, hy - 108 - perk)], (180, 172, 238), 9)
+            tip = (hx + side * (34 + (26 if emotion in SAD else 0)) + perk * side * .4, hy - 108 - perk * .4)
+            p.limb([(hx + side * 22, hy - 34), (hx + side * 34, hy - 78), tip], [28, 34, 16], skin)
+            p.limb([(hx + side * 25, hy - 48), (hx + side * 34, hy - 78), (tip[0] - side * 1, tip[1] + 14)], [9, 16, 6], (178, 170, 240), 0)
     elif kind in ("fox", "cat", "tiger"):
         for side in (-1, 1):
-            p.poly([(hx + side * 16, hy - 40), (hx + side * (50 + perk * 0.4), hy - 92 - perk * 0.5), (hx + side * 56, hy - 18)], skin)
+            p.part([(hx + side * 12, hy - 40), (hx + side * 44, hy - 84 - perk * .4), (hx + side * (54 + perk * .3), hy - 94 - perk * .4),
+                    (hx + side * 58, hy - 56), (hx + side * 55, hy - 14)], skin)
+            p.part([(hx + side * 26, hy - 42), (hx + side * 49, hy - 78 - perk * .35), (hx + side * 49, hy - 32)], (180, 176, 238), True, .5)
     elif kind in ("panda", "bear", "monkey"):
-        ear = (34, 30, 34) if kind == "panda" else skin
+        ear = (40, 34, 42) if kind == "panda" else skin
         for side in (-1, 1):
-            p.ell(hx + side * 47, hy - (4 if kind == "monkey" else 42), 21, 21, ear)
-    p.ell(hx, hy, rx, ry, skin)
+            yy = hy - (2 if kind == "monkey" else 42)
+            p.ell(hx + side * 49, yy, 23, 23, ear, True, 1)
+            p.ell(hx + side * 49, yy + 2, 12, 12, (158, 188, 236) if kind != "panda" else (74, 66, 76))
+    if animal:  # fluffy cheeks
+        head = [(hx, hy - ry), (hx + rx * .72, hy - ry * .76), (hx + rx, hy - 8), (hx + rx * 1.02, hy + 14), (hx + rx * 1.17, hy + 28),
+                (hx + rx * .86, hy + 31), (hx + rx * .80, hy + 45), (hx + rx * .42, hy + ry * .96), (hx, hy + ry), (hx - rx * .42, hy + ry * .96),
+                (hx - rx * .80, hy + 45), (hx - rx * .86, hy + 31), (hx - rx * 1.17, hy + 28), (hx - rx * 1.02, hy + 14), (hx - rx, hy - 8), (hx - rx * .72, hy - ry * .76)]
+    else:
+        jaw = .50 if female else .60
+        head = [(hx, hy - ry), (hx + rx * .76, hy - ry * .72), (hx + rx, hy - 2), (hx + rx * .92, hy + ry * .42), (hx + rx * jaw, hy + ry * .83),
+                (hx, hy + ry * 1.04), (hx - rx * jaw, hy + ry * .83), (hx - rx * .92, hy + ry * .42), (hx - rx, hy - 2), (hx - rx * .76, hy - ry * .72)]
+        for side in (-1, 1):
+            p.ell(hx + side * rx * .99, hy + 8, 11, 15, skin, True, 1)
+            p.stroke([(hx + side * (rx + 1), hy + 2), (hx + side * (rx + 4), hy + 10), (hx + side * rx, hy + 15)], _tone(skin, .6), 1.6)
+            if female:
+                p.ell(hx + side * (rx + 2), hy + 24, 4, 5, (80, 200, 250), True, .7)
+    p.part(head, skin, True, 1.1)
+    light = (236, 243, 248)
     if kind in ("fox", "cat", "tiger", "bear", "rabbit"):
-        p.ell(hx, hy + 24, 31, 22, (232, 240, 246), 0)
+        p.part([(hx - 38, hy + 24), (hx - 13, hy + 9), (hx, hy + 16), (hx + 13, hy + 9), (hx + 38, hy + 24), (hx + 22, hy + 46), (hx, hy + 52), (hx - 22, hy + 46)],
+               light if kind != "bear" else _tone(skin, 1.45), False, 0)
     if kind == "monkey":
-        p.ell(hx, hy + 8, 40, 36, (160, 200, 240), 0)
+        p.part([(hx, hy - 24), (hx + 22, hy - 30), (hx + 42, hy - 4), (hx + 38, hy + 36), (hx, hy + 52), (hx - 38, hy + 36), (hx - 42, hy - 4), (hx - 22, hy - 30)], (168, 204, 242), False, .5)
     if kind == "panda":
         for side in (-1, 1):
-            p.ell(hx + side * 22, hy - 2, 17, 20, (40, 36, 42), 0, side * -20)
+            p.ell(hx + side * 24, hy + 1, 19, 23, (44, 38, 46), True, 0, side * -22)
     if kind == "tiger":
-        for dx in (-18, 0, 18):
-            p.line([(hx + dx, hy - 52), (hx + dx * 0.8, hy - 34)], INK, 7)
+        for dx, ln in ((-17, 17), (0, 24), (17, 17)):
+            p.part([(hx + dx - 5, hy - ry + 3), (hx + dx + 5, hy - ry + 3), (hx + dx * .8, hy - ry + ln)], (38, 30, 36), False, 0, smooth=False)
+        for side in (-1, 1):
+            for yy in (6, 20):
+                p.part([(hx + side * rx, hy + yy - 5), (hx + side * (rx - 20), hy + yy), (hx + side * rx, hy + yy + 4)], (38, 30, 36), False, 0, smooth=False)
+    # face
+    es = ch["eye"] * (1.04 if female else 1.0)
+    cyc = (t + (ch.get("c1", (0,))[0] % 7) * .37) % 3.4
+    closed = 1.0 if blink else max(0.0, 1 - abs(cyc - 3.25) / .12)
+    look = 2.6 * math.sin(t * .8) + (3 if emotion in ("suspicious", "smirk") else 0)
+    iris = {"rabbit": (80, 60, 190), "cat": (60, 170, 110), "fox": (30, 140, 200), "tiger": (40, 160, 190)}.get(kind) or \
+        [(60, 90, 140), (150, 100, 50), (80, 130, 70), (110, 60, 120)][sum(c1) % 4]
+    for side in (-1, 1):
+        ex, ey = hx + side * 25, hy + 1
+        _eye(p, ex, ey, side, es, emotion, 1.0 if (emotion == "wink" and side == -1) else closed, look, iris, (60, 50, 66) if kind == "panda" else skin, female)
+        inner, outer = ex - side * 13, ex + side * 15
+        lift = -7 if emotion in WIDE else (-4 if emotion in HAPPY else 0)
+        di = -9 if emotion in SAD | {"scared", "panic"} else (8 if emotion in {"angry", "determined", "serious", "evil"} else 0)
+        if emotion in ("thinking", "suspicious", "smirk") and side == 1:
+            lift -= 7
+        by = ey - 27 + lift
+        bc = _tone(hc if not animal else skin, .55)
+        p.part([(inner, by + di - 2), ((inner + outer) / 2, by - 6 + di * .3), (outer, by - 1), ((inner + outer) / 2, by - 1 + di * .3), (inner, by + di + 3)], bc, False, 0)
+        if emotion in HAPPY | {"neutral", "surprised"} or female:
+            p.glow(hx + side * 37, hy + 24, 17, 9, (130, 120, 245), .55 if emotion in HAPPY else .32)
+    if animal:
+        p.part([(hx - 8, hy + 17), (hx, hy + 14), (hx + 8, hy + 17), (hx, hy + 25)], (96, 82, 205) if kind in ("rabbit", "cat") else (40, 34, 46), True, .6)
+        p.ell(hx - 2, hy + 17, 2.5, 1.6, (235, 235, 245))
+        if kind in ("rabbit", "cat", "fox", "tiger"):
+            tw = 2 * math.sin(t * 5)
+            for side in (-1, 1):
+                for dy in (-4, 4):
+                    p.stroke([(hx + side * 26, hy + 29 + dy * .6), (hx + side * 68, hy + 24 + dy * 2 + tw)], _tone(skin, .5), 1.3)
+    else:
+        p.stroke([(hx + 1, hy + 15), (hx + 5, hy + 22), (hx, hy + 24)], _tone(skin, .62), 2.2)
+    my = hy + 36
+    dark, tongue, lip = (50, 36, 110), (110, 110, 232), _tone(skin, .45)
+    if mouth > 0:
+        op = (4, 8, 12, 9, 14)[(int(t * 11) + mouth) % 5]
+        wd = 14 if op < 10 else 11
+        p.part([(hx - wd, my - 3), (hx, my - 5), (hx + wd, my - 3), (hx + wd * .55, my + op), (hx, my + op + 2), (hx - wd * .55, my + op)], dark, False, .7)
+        if op > 7:
+            p.ell(hx, my + op - 2, wd * .55, 3.5, tongue)
+    elif emotion in ("shocked", "gasp", "panic", "surprised", "scared"):
+        p.ell(hx, my + 4, 9, 13 if emotion != "surprised" else 9, dark, False, .7)
+        p.ell(hx, my + 11, 5, 3, tongue)
+    elif emotion in ("happy", "laughing", "excited", "wink", "proud"):
+        d = 17 if emotion in ("laughing", "excited") else 12
+        p.part([(hx - 19, my - 6), (hx - 7, my - 3), (hx + 7, my - 3), (hx + 19, my - 6), (hx + 12, my + d - 5), (hx, my + d), (hx - 12, my + d - 5)], dark, False, .8)
+        p.part([(hx - 14, my - 3), (hx + 14, my - 3), (hx + 11, my + 1), (hx - 11, my + 1)], (248, 248, 252), False, 0, smooth=False)
+        p.ell(hx, my + d - 4, 8, 3.5, tongue)
+    elif emotion in SAD:
+        p.stroke([(hx - 13, my + 5), (hx - 6, my), (hx, my - 1), (hx + 6, my), (hx + 13, my + 5)], lip, 3)
+    elif emotion == "smirk":
+        p.stroke([(hx - 11, my + 2), (hx + 2, my + 2), (hx + 13, my - 6)], lip, 3)
+    elif emotion in ("angry", "determined"):
+        p.stroke([(hx - 11, my + 3), (hx, my - 1), (hx + 11, my + 3)], lip, 3.4)
+    else:
+        p.stroke([(hx - 10, my), (hx - 3, my + 3), (hx + 4, my + 3), (hx + 10, my - 1)], lip, 2.8)
+    # hair on top: many pointed locks, light band, strands
     if not animal:
-        hc, h = ch["hair_col"], ch["hair"]
-        cap = [(hx + rx * 1.04 * math.cos(a), hy + ry * 1.08 * math.sin(a)) for a in np.linspace(math.pi, 2 * math.pi, 18)]
-        fringe = {"spiky": [(34, -16), (20, -34), (6, -12), (-10, -34), (-26, -14), (-40, -32)],
-                  "bowl": [(48, -12), (-48, -12)], "side": [(40, -8), (6, -30), (-48, -24)]}.get(h, [(36, -22), (0, -34), (-36, -22)])
-        p.poly(cap + [(hx + x, hy + y) for x, y in fringe], hc)
+        h = ch["hair"]
+        sw = 1.6 * math.sin(t * 2.2)
+        top = [(hx - rx - 7, hy + 8), (hx - rx - 8, hy - 30), (hx - rx * .66, hy - ry - 7), (hx, hy - ry - 15), (hx + rx * .66, hy - ry - 7), (hx + rx + 8, hy - 30), (hx + rx + 7, hy + 8)]
+        fr = {"spiky": [(48, -24), (44, -3), (27, -28), (14, -5), (2, -32), (-15, -8), (-24, -33), (-42, -5), (-47, -26)],
+              "bowl": [(50, -10), (36, -20), (22, -15), (8, -21), (-8, -15), (-22, -21), (-36, -14), (-50, -10)],
+              "side": [(48, -2), (40, -30), (14, -36), (-8, -20), (-30, -8), (-52, 0)],
+              "topknot": [(50, -12), (32, -38), (6, -44), (0, -36), (-6, -44), (-32, -38), (-50, -12)],
+              "short": [(48, -14), (34, -32), (20, -24), (6, -36), (-12, -26), (-28, -35), (-48, -14)]}.get(
+                  h, [(50, 4), (38, -26), (24, -10), (10, -32), (-2, -12), (-16, -34), (-28, -13), (-42, -28), (-51, 4)])
         if h == "spiky":
-            for i in range(5):
-                x = hx - 40 + i * 20
-                p.poly([(x - 14, hy - 46), (x + 4, hy - 82 + abs(i - 2) * 6), (x + 16, hy - 46)], hc, 0)
+            for i in range(6):
+                x = hx - 48 + i * 19
+                p.part([(x - 8, hy - ry + 4), (x + 8 + sw, hy - ry - 30 + abs(i - 2.5) * 6), (x + 22, hy - ry + 8), (x + 6, hy - ry + 8)], hc, True, .8, smooth=False)
+        p.part(top + [(hx + x + sw, hy + y) for x, y in fr], hc, True, 1.1)
+        if h in ("long", "bob", "braid", "ponytail", "buns"):
+            for side in (-1, 1):
+                long = hy + (78 if h in ("long", "braid") else 50)
+                p.part([(hx + side * (rx - 10), hy - 30), (hx + side * (rx + 9), hy - 8), (hx + side * (rx + 8 + (8 if h == "bob" else 0)), long - 22),
+                        (hx + side * (rx - 1) + sw, long), (hx + side * (rx - 9), long - 26), (hx + side * (rx - 14), hy - 2)], hc)
         if h == "topknot":
-            p.ell(hx, hy - 68, 20, 17, hc)
+            p.ell(hx, hy - ry - 25, 21, 18, hc, True, 1)
+            p.limb([(hx - 16, hy - ry - 11), (hx + 16, hy - ry - 11)], [9, 9], c2, .8)
+            p.stroke([(hx - 34, hy - ry - 30), (hx + 34, hy - ry - 14)], (80, 190, 240), 4)
         if h == "buns":
             for side in (-1, 1):
-                p.ell(hx + side * 44, hy - 46, 23, 23, hc)
-        if h == "bob":
-            for side in (-1, 1):
-                p.ell(hx + side * 52, hy + 14, 15, 38, hc)
-    if ch["acc"] == "hat" and not animal:
-        p.poly([(hx - 80, hy - 36), (hx, hy - 90), (hx + 80, hy - 36)], (110, 176, 214))
-    # face
-    closed = blink or (emotion == "laughing")
-    ey, es = hy - 2, ch["eye"]
-    for side in (-1, 1):
-        ex = hx + side * 22
-        if closed or (emotion == "wink" and side == -1):
-            p.line([(ex - 10, ey + 2), (ex, ey - 6), (ex + 10, ey + 2)], INK, 4.5)
-        else:
-            big = 1.3 if emotion in WIDE else 1.0
-            p.ell(ex, ey, 10 * es * big, 12 * es * big, (252, 252, 252), 2.4)
-            look = math.sin(t * 0.9) * 2.5
-            p.ell(ex + look, ey + 1, 6 * es, 7.5 * es, (40, 40, 70), 0)
-            p.ell(ex + look + 2, ey - 3, 2.4, 2.4, (255, 255, 255), 0)
-        tilt = 8 if emotion in SAD | WIDE else (-8 if emotion in MAD else 0)
-        lift = -8 if emotion in WIDE | HAPPY else 0
-        p.line([(ex - 12 * side, ey - 21 - tilt + lift), (ex + 12 * side, ey - 21 + tilt * 0.4 + lift)], INK, 4)
-        if emotion in HAPPY:
-            p.ell(hx + side * 36, hy + 18, 10, 5, (150, 140, 240), 0)
-    if animal:
-        p.ell(hx, hy + 14, 8, 6, (90, 80, 200) if kind in ("rabbit", "cat") else INK, 0)
-    else:
-        p.line([(hx, hy + 9), (hx + 4, hy + 15)], INK, 2.5)
-    my = hy + 30
-    if mouth > 0:
-        p.ell(hx, my, 9 + mouth, 3 + 4 * min(mouth, 3), (60, 50, 150))
-    elif emotion in WIDE:
-        p.ell(hx, my + 2, 9, 12, (60, 50, 150))
-    elif emotion in HAPPY:
-        p.poly([(hx - 16, my - 4), (hx + 16, my - 4), (hx + 8, my + 9), (hx - 8, my + 9)], (70, 60, 170))
-    elif emotion in SAD:
-        p.line([(hx - 12, my + 5), (hx, my - 2), (hx + 12, my + 5)], INK, 3.5)
-    else:
-        p.line([(hx - 11, my), (hx, my + 3), (hx + 11, my - 1)], INK, 3.5)
+                bx = hx + side * 45
+                p.ell(bx, hy - ry + 2, 23, 23, hc, True, 1)
+                p.stroke([(bx - 11, hy - ry - 2), (bx, hy - ry - 11), (bx + 11, hy - ry - 2), (bx, hy - ry + 7)], _tone(hc, 1.4), 2)
+                p.ell(bx + side * 8, hy - ry + 20, 6, 6, (120, 100, 240), True, .8)
+        for x0, x1 in ((-36, -18), (-10, 2), (16, 28)):  # shine band
+            p.part([(hx + x0, hy - ry + 6), (hx + (x0 + x1) / 2, hy - ry - 1), (hx + x1, hy - ry + 4), (hx + (x0 + x1) / 2, hy - ry + 6)], _tone(hc, 1.5), False, 0)
+        for x0, x1, y1 in ((-30, -44, -18), (-6, -14, -24), (14, 12, -28), (32, 46, -16)):
+            p.stroke([(hx + x0 * .3, hy - ry - 8), (hx + x0, hy - ry + 10), (hx + x1 + sw, hy + y1)], _tone(hc, .55), 1.5)
+        if female:
+            fx0, fy0 = hx + rx * .68, hy - ry + 12
+            for k in range(5):
+                an = k * 2 * math.pi / 5 + .3
+                p.ell(fx0 + 8 * math.cos(an), fy0 + 8 * math.sin(an), 7, 7, (190, 160, 250), True, .6)
+            p.ell(fx0, fy0, 4.5, 4.5, (80, 200, 250), False, .6)
     if ch["acc"] == "glasses":
         for side in (-1, 1):
-            cv2.circle(p.c, p.pt(hx + side * 22, ey), int(17 * s), INK, max(1, int(3 * s)), cv2.LINE_AA)
-        p.line([(hx - 5, ey), (hx + 5, ey)], INK, 3)
+            ring = [(hx + side * 25 + 20 * math.cos(a), hy + 2 + 18 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 26)]
+            p.stroke(ring, (50, 70, 110), 2.8)
+            p.stroke([(hx + side * 33, hy - 11), (hx + side * 40, hy - 4)], (255, 255, 255), 2)
+        p.stroke([(hx - 5, hy), (hx, hy - 3), (hx + 5, hy)], (50, 70, 110), 2.8)
+    if ch["acc"] == "hat" and not animal:
+        p.part([(hx - 92, hy - 34), (hx - 40, hy - 66), (hx, hy - 98), (hx + 40, hy - 66), (hx + 92, hy - 34), (hx + 46, hy - 40), (hx, hy - 43), (hx - 46, hy - 40)], (100, 172, 214))
+        for dx in (-64, -34, -10, 14, 38, 64):
+            p.stroke([(hx, hy - 95), (hx + dx, hy - 41)], (60, 112, 158), 1.6)
+        p.stroke([(hx - rx + 6, hy - 36), (hx - 30, hy + 30), (hx, hy + ry + 6)], (50, 50, 150), 2)
+    # emotion effects
+    if emotion in ("scared", "panic", "worried", "shocked"):
+        dy = (t * 26) % 20
+        p.part([(hx + rx - 6, hy - 40 + dy), (hx + rx + 2, hy - 26 + dy), (hx + rx - 6, hy - 18 + dy), (hx + rx - 14, hy - 26 + dy)], (245, 214, 150), True, .7)
     if emotion == "crying":
         for side in (-1, 1):
-            p.ell(hx + side * 26, hy + 20 + (t * 50) % 24, 4, 6, (240, 214, 150), 1)
+            p.limb([(hx + side * 30, hy + 14), (hx + side * 36, hy + 34), (hx + side * 33, hy + 52)], [4, 7, 9], (245, 214, 150), 0)
+            p.ell(hx + side * 34, hy + 50 + (t * 40) % 22, 4, 6, (245, 214, 150), False, .6)
+    if emotion == "angry":
+        ax, ay = hx + rx * .62, hy - ry * .55
+        for dx, dy2 in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            p.stroke([(ax + dx * 3, ay + dy2 * 12), (ax + dx * 4, ay + dy2 * 4), (ax + dx * 12, ay + dy2 * 3)], (50, 40, 220), 3.4)
+    p.tilt = None
+    if emotion in ("excited", "proud"):
+        for k, (x, y) in enumerate(((-96, -300), (98, -312), (112, -220), (-112, -228))):
+            r = 11 * max(0, math.sin(t * 5 + k * 1.7))
+            if r > 2:
+                p.part([(x, y - r), (x + r * .25, y - r * .25), (x + r, y), (x + r * .25, y + r * .25), (x, y + r), (x - r * .25, y + r * .25), (x - r, y), (x - r * .25, y - r * .25)],
+                       (90, 215, 255), False, .5, smooth=False)
+    for a in front:
+        if a[3][1] <= sy + 6:  # raised hands go in front of the face
+            arm(*a)
+
+    out = (W0 // SS, H0 // SS)
+    a = cv2.resize(p.a, out, interpolation=cv2.INTER_AREA)
+    pre = cv2.resize((p.c.astype(np.float32) * (p.a[..., None] / 255.0)).astype(np.float32), out, interpolation=cv2.INTER_AREA)
+    c = np.clip(pre / (np.maximum(a, 1)[..., None] / 255.0), 0, 255).astype(np.uint8)
     if flip:
-        return p.c[:, ::-1].copy(), p.a[:, ::-1].copy()
-    return p.c, p.a
+        return c[:, ::-1].copy(), a[:, ::-1].copy()
+    return c, a
 
 
 class Sprite(np.ndarray):
@@ -312,6 +636,14 @@ class Sprite(np.ndarray):
 def paste(img, col, a, cx, fy):
     """Alpha blend with the feet at (cx, fy)."""
     h, w = a.shape
+    if h > 250:  # soft contact shadow under the actors
+        sw, sh = int(h * .23), int(h * .045)
+        bx0, by0 = max(0, int(cx) - sw), max(0, int(fy) - sh)
+        bx1, by1 = min(img.shape[1], int(cx) + sw), min(img.shape[0], int(fy) + sh)
+        if bx1 > bx0 and by1 > by0:
+            yy, xx = np.mgrid[by0:by1, bx0:bx1].astype(np.float32)
+            sa = np.clip(1 - ((xx - cx) / sw) ** 2 - ((yy - fy) / sh) ** 2, 0, 1)[..., None] * .5
+            img[by0:by1, bx0:bx1] = (img[by0:by1, bx0:bx1] * (1 - sa)).astype(np.uint8)
     x, y = int(cx - w / 2), int(fy - h + 4)
     x0, y0, x1, y1 = max(0, x), max(0, y), min(img.shape[1], x + w), min(img.shape[0], y + h)
     if x1 <= x0 or y1 <= y0:
@@ -470,97 +802,443 @@ def build_boards(story, raw, facts):
             sc["companion"] = "none"
         if i == n - 1:
             sc["board"] = None
+    rotate = ["village", "market", "festival", "tea_room", "harbour", "bank_hall"]
+    last, run = None, 0
+    for i, sc in enumerate(story["scenes"]):
+        kind = pick_set(sc)
+        run = run + 1 if kind == last else 1
+        last = kind
+        if run > 2:  # never the same place three scenes in a row
+            kind = next(k for k in rotate[i % len(rotate):] + rotate if k != last)
+            last, run = kind, 1
+        sc["set"] = kind
     return story
 
 
-# ------------------------------------------------------------------ village
+# ------------------------------------------------------------------ story-based painted sets
+SETS = {
+    "night_alley": r"\b(scam|fraud|phishing|fake|steal|stolen|hack|password|code|impersonat)",
+    "bank_hall": r"\b(bank|loan|mortgage|credit|interest|rate|fed|federal|debt|apr)",
+    "tea_room": r"\b(budget|sav\w+|retire\w*|401|paycheck|rent|subscription|fees?|household|family)",
+    "harbour": r"\b(oil|trade|tariff|ship\w*|export|import|supply|global|china)",
+    "festival": r"\b(ipo|listing|debut|public offering|launch|first day|record)",
+    "market": r"\b(price|shop\w*|store|retail|food|inflation|sales|company|earnings|revenue)",
+}
+
+
+def pick_set(sc):
+    blob = " ".join([sc.get("narration", ""), sc.get("caption", ""), sc.get("stock_query", "")]).lower()
+    scores = {k: len(re.findall(v, blob)) for k, v in SETS.items()}
+    best = max(scores, key=scores.get)
+    return best if scores[best] else "village"
+
+
 class VillageScene:
+    """Painted background chosen from what the scene says: village, market, bank hall, tea room, harbour, night alley, festival."""
+
     def __init__(self, sc, seed, w, h):
         self.w, self.h = w, h
         self.style = CAST.get("style", "japanese")
-        self.night = sc.get("music") in ("tense", "mystery")
-        rng = random.Random(CAST.get("episode", 0) * 37 + seed % 3)
-        cn = self.style == "chinese"
-        top, hor = ((74, 46, 36), (110, 100, 170)) if self.night else (((235, 196, 140), (190, 224, 250)) if not cn else ((220, 205, 160), (170, 210, 250)))
-        f = np.clip(np.linspace(0, 1, h) / 0.6, 0, 1)[:, None, None]
-        img = (np.array(top, np.float32) * (1 - f) + np.array(hor, np.float32) * f) * np.ones((1, w, 1), np.float32)
-        img = np.ascontiguousarray(img.astype(np.uint8))
-        cv2.circle(img, (int(w * rng.uniform(.2, .8)), int(h * .30)), int(w * .075),
-                   (215, 235, 245) if self.night else (120, 200, 255), -1, cv2.LINE_AA)
-        for base, col in ((0.50, (176, 160, 150)), (0.55, (130, 128, 108))):
-            pts = [(0, h)] + [(int(w * i / 9), int(h * (base - rng.uniform(0, .13 if i % 2 else .03)))) for i in range(10)] + [(w, h)]
-            cv2.fillPoly(img, [np.array(pts, np.int32)], col, cv2.LINE_AA)
-        u = w / 936.0
-        cv2.rectangle(img, (0, int(h * .60)), (w, h), (108, 150, 128), -1)
-        self._pagoda(img, w * rng.choice([.2, .8]), h * .615, u * 1.0)
-        self.lanterns, self.smoke = [], []
-        for y, sc_, xs in ((.645, .72, (.06, .29, .50, .72, .95)), (.715, 1.0, (.04, .29, .74, .97)), (.80, 1.28, (.0, 1.0))):
-            for x in xs:
-                self._house(img, w * (x + rng.uniform(-.02, .02)), h * y, u * sc_, rng)
-        road = np.array([(w * .43, h * .63), (w * .57, h * .63), (w * .97, h), (w * .03, h)], np.int32)
-        cv2.fillPoly(img, [road], (150, 180, 198), cv2.LINE_AA)
-        for k in range(14):
-            y = h * (.645 + .355 * (k / 14) ** 1.3)
-            half = w * (.07 + .40 * (y / h - .63) / .37)
-            for j in range(-3, 4):
-                cx = int(w / 2 + j * half / 3.5 + rng.uniform(-8, 8) * u)
-                cv2.ellipse(img, (cx, int(y)), (max(3, int(half / 9)), max(2, int(half / 26))), 0, 0, 360, (128, 156, 172), -1, cv2.LINE_AA)
-        for x in (.14, .87):  # blossom (japanese) or willow-green (chinese) trees
-            bx, by = int(w * x), int(h * .755)
-            cv2.line(img, (bx, by), (bx, int(by - 110 * u)), (44, 62, 90), int(13 * u), cv2.LINE_AA)
-            for _i in range(55):
-                col = rng.choice([(96, 160, 90), (80, 140, 70)] if cn else [(200, 180, 250), (180, 160, 240), (220, 205, 252)])
-                cv2.circle(img, (int(bx + rng.gauss(0, 34) * u), int(by - 145 * u + rng.gauss(0, 24) * u)), int(rng.uniform(9, 17) * u), col, -1, cv2.LINE_AA)
-        if self.night:
-            img = cv2.convertScaleAbs(img, alpha=0.72, beta=4)
-        self.base = img
-        self.petals = [(rng.random() * w, rng.random() * h, rng.random() * 6) for _ in range(26)]
-        self.walkers = [(rng.random(), sp, make_character(rng, rng.random() < .5)) for sp in (.035, -.028, .022)]
+        self.cn = self.style == "chinese"
+        self.kind = sc.get("set") or pick_set(sc)
+        self.night = self.kind == "night_alley" or sc.get("music") == "tense"
+        self.rng = random.Random(CAST.get("episode", 0) * 37 + sum(map(ord, self.kind)))
+        self.u = w / 936.0
+        self.lanterns, self.smoke, self.water, self.walkers = [], [], None, []
+        self.base = np.zeros((h, w, 3), np.uint8)
+        getattr(self, "_" + self.kind)()
+        self._finish()
+        self.dust = [(self.rng.random() * w, self.rng.random() * h, self.rng.random() * 6) for _ in range(30)]
         self._wc = {}
 
-    def _roof(self, img, x, y, half, rise, col):
-        cn = self.style == "chinese"
-        up = rise * (0.55 if cn else 0.25)
-        pts = [(x - half * 1.18, y - up), (x - half * .85, y + 3), (x + half * .85, y + 3), (x + half * 1.18, y - up),
-               (x + half * .55, y - rise * .72), (x + half * .42, y - rise), (x - half * .42, y - rise), (x - half * .55, y - rise * .72)]
-        p = np.array(pts, np.int32)
-        cv2.fillPoly(img, [p], col, cv2.LINE_AA)
-        cv2.polylines(img, [p], True, INK, 2, cv2.LINE_AA)
-        for i in range(-5, 6):
-            cv2.line(img, (int(x + half * .075 * i), int(y - rise + 4)), (int(x + half * .16 * i), int(y)), tuple(int(c * .7) for c in col), 2, cv2.LINE_AA)
+    # ---- brushes (coordinates are shares of width / height)
+    def P(self, x, y):
+        return (int(x * self.w), int(y * self.h))
 
-    def _house(self, img, x, y, k, rng):
-        cn = self.style == "chinese"
-        half, hh = 82 * k, 92 * k
-        wall = rng.choice([(215, 232, 240), (200, 222, 236), (228, 236, 240)] if cn else [(150, 196, 222), (205, 228, 238), (120, 165, 200)])
-        wood = (50, 52, 160) if cn else (48, 72, 108)
-        roof = rng.choice([(78, 66, 60), (92, 96, 70), (60, 60, 68)])
-        P = lambda dx, dy: (int(x + dx * half), int(y - dy * hh))
-        cv2.rectangle(img, P(-.9, 1), P(.9, 0), wall, -1)
-        for dx in (-.9, -.3, .3, .9):
-            cv2.line(img, P(dx, 1), P(dx, 0), wood, max(2, int(6 * k)))
-        cv2.rectangle(img, P(-.2, .62), P(.2, 0), (40, 45, 60), -1)
-        for dx in (-.6, .6):
-            cv2.rectangle(img, P(dx - .2, .7), P(dx + .2, .32), (110, 205, 250), -1)
-            for g in (-.07, .07):
-                cv2.line(img, P(dx + g, .7), P(dx + g, .32), wood, 2)
-            cv2.line(img, P(dx - .2, .51), P(dx + .2, .51), wood, 2)
-        for i in range(4):  # noren curtain over the door
-            cv2.rectangle(img, P(-.2 + i * .1, .66), P(-.11 + i * .1, .46), (50, 55, 190) if cn else (125, 70, 45), -1)
-        self._roof(img, x, y - hh, half, 56 * k, roof)
-        cv2.rectangle(img, P(-.55, 1.92), P(.55, 1.55), wall, -1)
-        cv2.rectangle(img, P(-.15, 1.83), P(.15, 1.62), (110, 205, 250), -1)
-        self._roof(img, x, y - hh * 1.9, half * .66, 42 * k, roof)
-        self.lanterns.append((x + .42 * half, y - hh * .96, 13 * k, rng.random() * 6))
-        if rng.random() < .4:
-            self.smoke.append((x - .4 * half, y - hh * 2.0, rng.random()))
+    def vgrad(self, y0, y1, top, bot):
+        a, b = int(y0 * self.h), int(y1 * self.h)
+        f = np.linspace(0, 1, b - a, dtype=np.float32)[:, None, None]
+        self.base[a:b] = (np.array(top, np.float32) * (1 - f) + np.array(bot, np.float32) * f).astype(np.uint8)
 
-    def _pagoda(self, img, x, y, u):
+    def poly(self, pts, col, line=True, th=2):
+        p = np.array([self.P(*q) for q in pts], np.int32)
+        cv2.fillPoly(self.base, [p], col, cv2.LINE_AA)
+        if line:
+            cv2.polylines(self.base, [p], True, _tone(col, .45), max(1, int(th * self.u)), cv2.LINE_AA)
+
+    def rect(self, x0, y0, x1, y1, col, line=True):
+        self.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], col, line)
+
+    def seg(self, a, b, col, th):
+        cv2.line(self.base, self.P(*a), self.P(*b), col, max(1, int(th * self.u)), cv2.LINE_AA)
+
+    def dot(self, x, y, r, col):
+        cv2.circle(self.base, self.P(x, y), max(1, int(r * self.u)), col, -1, cv2.LINE_AA)
+
+    def light(self, x, y, r, col, a):
+        cx, cy = self.P(x, y)
+        r = int(r * self.w)
+        x0, y0, x1, y1 = max(0, cx - r), max(0, cy - r), min(self.w, cx + r), min(self.h, cy + r)
+        if x1 <= x0 or y1 <= y0:
+            return
+        yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        al = np.clip(1 - ((xx - cx) ** 2 + (yy - cy) ** 2) / (r * r), 0, 1)[..., None] ** 2 * a
+        roi = self.base[y0:y1, x0:x1]
+        roi[:] = np.clip(roi + np.array(col, np.float32) * al, 0, 255).astype(np.uint8)
+
+    def grain(self, x0, y0, x1, y1, col, n):
+        for _ in range(n):
+            x, y = self.rng.uniform(x0, x1), self.rng.uniform(y0, y1)
+            self.seg((x, y), (x + self.rng.uniform(.008, .03), y + self.rng.uniform(-.001, .001)), _tone(col, self.rng.choice([.82, 1.12])), 1.4)
+
+    def roof(self, cx, y, half, rise, col):
+        cn = self.cn
+        up = rise * (.42 if cn else .2)
+        out = [(cx - half * 1.2, y - up), (cx - half, y + rise * .06), (cx - half * .5, y + rise * .13), (cx, y + rise * .15),
+               (cx + half * .5, y + rise * .13), (cx + half, y + rise * .06), (cx + half * 1.2, y - up),
+               (cx + half * .74, y - rise * .48), (cx + half * .5, y - rise), (cx - half * .5, y - rise), (cx - half * .74, y - rise * .48)]
+        self.poly(out, col, True, 2.5)
+        rows, cols = 6, 17
+        for r in range(rows):
+            f = (r + .5) / rows
+            yy = y - rise + rise * 1.05 * f
+            hw = half * (.5 + .48 * f)
+            for i in range(cols):
+                x = cx - hw + 2 * hw * (i + .5 * (r % 2)) / cols
+                c = self.P(x, yy)
+                ax = (max(2, int(hw * self.w / cols)), max(2, int(rise * self.h / rows * .5)))
+                cv2.ellipse(self.base, c, ax, 0, 0, 180, _tone(col, .6), max(1, int(1.6 * self.u)), cv2.LINE_AA)
+                cv2.ellipse(self.base, (c[0], c[1] - 2), ax, 0, 20, 90, _tone(col, 1.25), 1, cv2.LINE_AA)
+        self.seg((cx - half * .52, y - rise), (cx + half * .52, y - rise), _tone(col, .5), 9)
+        for s in (-1, 1):
+            self.dot(cx + s * half * .53, y - rise - .002, 7, _tone(col, .7))
+
+    def window(self, x0, y0, x1, y1, wood, lit=(150, 215, 250)):
+        self.rect(x0 - .006, y0 - .004, x1 + .006, y1 + .004, wood)
+        self.rect(x0, y0, x1, y1, lit, False)
+        self.light((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * .9, (30, 80, 110), .5 if self.night else .2)
+        for i in range(1, 4):
+            x = x0 + (x1 - x0) * i / 4
+            self.seg((x, y0), (x, y1), wood, 2.2)
+        for f in (.34, .67):
+            y = y0 + (y1 - y0) * f
+            self.seg((x0, y), (x1, y), wood, 2.2)
+
+    def lantern(self, x, y, r):
+        self.lanterns.append((x * self.w, y * self.h, r * self.u, self.rng.random() * 6))
+
+    def house(self, cx, y, k):
+        wd, ht = .12 * k, .085 * k
+        wall = self.rng.choice([(206, 228, 240), (188, 214, 232), (220, 232, 236), (150, 192, 220)])
+        wood = (48, 48, 150) if self.cn else (46, 70, 108)
+        roof = self.rng.choice([(82, 70, 64), (96, 102, 78), (66, 60, 72), (60, 66, 110)])
+        self.rect(cx - wd, y - ht, cx + wd, y, wall)
+        self.grain(cx - wd, y - ht, cx + wd, y, wall, 30)
+        for f in (-1, -.36, .36, 1):
+            self.rect(cx + f * wd - .006 * k, y - ht, cx + f * wd + .006 * k, y, wood, False)
+        self.rect(cx - wd, y - ht * .2, cx + wd, y - ht * .14, wood, False)
+        self.rect(cx - wd * .3, y - ht * .72, cx + wd * .3, y, (44, 52, 72))
+        cloth = self.rng.choice([(60, 55, 185), (130, 72, 44), (80, 110, 60)])
         for i in range(4):
-            half, yy = (74 - i * 12) * u, y - i * 62 * u
-            cv2.rectangle(img, (int(x - half * .6), int(yy - 44 * u)), (int(x + half * .6), int(yy)), (170, 196, 225), -1)
-            self._roof(img, x, yy - 40 * u, half, 30 * u, (70, 70, 165) if self.style == "chinese" else (90, 76, 68))
-        cv2.line(img, (int(x), int(y - 270 * u)), (int(x), int(y - 310 * u)), INK, max(2, int(4 * u)))
+            x = cx - wd * .3 + i * wd * .15
+            self.poly([(x, y - ht * .74), (x + wd * .14, y - ht * .74), (x + wd * .135, y - ht * .46), (x + wd * .07, y - ht * .43), (x + .002, y - ht * .46)], cloth)
+        for f in (-.68, .68):
+            self.window(cx + wd * f - wd * .2, y - ht * .7, cx + wd * f + wd * .2, y - ht * .3, wood)
+        self.roof(cx, y - ht, wd * 1.02, ht * .55, roof)
+        self.rect(cx - wd * .62, y - ht * 1.95, cx + wd * .62, y - ht * 1.53, wall)
+        for f in (-.3, .3):
+            self.window(cx + wd * f - wd * .17, y - ht * 1.85, cx + wd * f + wd * .17, y - ht * 1.62, wood)
+        self.roof(cx, y - ht * 1.94, wd * .72, ht * .42, roof)
+        for f in (-.45, .45):
+            self.lantern(cx + wd * f, y - ht * .93, 12 * k)
+
+    def sky(self, night=False):
+        if night:
+            self.vgrad(0, .66, (62, 32, 22), (128, 90, 82))
+            for _ in range(130):
+                self.dot(self.rng.random(), self.rng.uniform(0, .4), self.rng.uniform(.8, 2.2), (235, 235, 245))
+            self.light(.76, .24, .34, (80, 90, 100), .9)
+            self.dot(.76, .24, 50, (222, 240, 248))
+            for dx, dy, r in ((-14, -6, 12), (12, 10, 9), (6, -18, 7)):
+                self.dot(.76 + dx / 936, .24 + dy / 1664, r, (196, 220, 232))
+        else:
+            self.vgrad(0, .66, (226, 176, 118) if not self.cn else (214, 188, 140), (182, 218, 252))
+            self.light(.7, .34, .55, (20, 80, 130), .8)
+            self.dot(.7, .34, 46, (190, 236, 255))
+        soft = self.base.copy()
+        for _ in range(9):
+            cx, cy = self.rng.random(), self.rng.uniform(.12, .42)
+            for _i in range(14):
+                cv2.ellipse(soft, self.P(cx + self.rng.gauss(0, .07), cy + self.rng.gauss(0, .008)), (int(self.rng.uniform(30, 90) * self.u), int(self.rng.uniform(8, 22) * self.u)),
+                            0, 0, 360, (150, 112, 108) if night else (238, 242, 252), -1, cv2.LINE_AA)
+        soft = cv2.GaussianBlur(soft, (0, 0), 7 * self.u)
+        cv2.addWeighted(soft, .6, self.base, .4, 0, self.base)
+
+    def mountains(self, night=False):
+        for i, (base, col) in enumerate(((.50, (188, 164, 150)), (.545, (150, 138, 112)), (.59, (112, 124, 90)))):
+            if night:
+                col = _tone(col, .5)
+            pts = [(0, .75)]
+            x, ph = -.05, self.rng.random() * 9
+            while x <= 1.07:
+                pts.append((x, base - abs(math.sin(x * (5 + i * 2) + ph)) * (.11 - i * .025) - self.rng.uniform(0, .012)))
+                x += .03
+            self.poly(pts + [(1.05, .75)], col, False)
+            for q in pts[1:-1]:
+                for _ in range(3 + i * 3):
+                    px, py = q[0] + self.rng.uniform(-.02, .02), q[1] + self.rng.uniform(.012, .08)
+                    self.poly([(px - .007, py), (px, py - .016), (px + .007, py)], _tone(col, self.rng.uniform(.74, .9)), False)
+            mist = self.base.copy()
+            cv2.rectangle(mist, self.P(0, base - .015), self.P(1, base + .02), _tone(col, 1.5), -1)
+            mist = cv2.GaussianBlur(mist, (0, 0), 24 * self.u)
+            cv2.addWeighted(mist, .4, self.base, .6, 0, self.base)
+
+    def pagoda(self, cx, y, k):
+        for i in range(5):
+            half = (.10 - i * .013) * k
+            yy = y - i * .048 * k
+            self.rect(cx - half * .6, yy - .034 * k, cx + half * .6, yy, (168, 196, 226))
+            self.window(cx - half * .2, yy - .027 * k, cx + half * .2, yy - .006 * k, (50, 50, 140))
+            self.roof(cx, yy - .03 * k, half, .022 * k, (62, 66, 150) if self.cn else (86, 74, 68))
+        self.seg((cx, y - .26 * k), (cx, y - .30 * k), (60, 150, 210), 6)
+        for j in range(4):
+            self.dot(cx, y - (.265 + j * .009) * k, 7 - j, (80, 185, 240))
+
+    def tree(self, x, y, k, blossom=True):
+        trunk = (52, 68, 98)
+        self.poly([(x - .022 * k, y), (x - .008 * k, y - .07 * k), (x - .016 * k, y - .13 * k), (x + .004 * k, y - .12 * k), (x + .012 * k, y - .06 * k), (x + .026 * k, y)], trunk)
+        for dx, dy in ((-.07, -.17), (.06, -.18), (0, -.21)):
+            self.seg((x, y - .09 * k), (x + dx * k, y + dy * k), trunk, 9 * k)
+        cols = [(178, 150, 232), (198, 176, 248), (220, 205, 253), (240, 232, 255)] if blossom else [(48, 96, 56), (66, 124, 72), (88, 150, 90), (112, 174, 116)]
+        for i, col in enumerate(cols):
+            for _ in range(150 - i * 25):
+                px = x + self.rng.gauss(-.008 * i, .048) * k
+                py = y - (.185 + .011 * i) * k + self.rng.gauss(0, .024) * k
+                cv2.ellipse(self.base, self.P(px, py), (max(2, int(self.rng.uniform(5, 11) * self.u * k)), max(2, int(self.rng.uniform(3, 7) * self.u * k))),
+                            self.rng.uniform(0, 180), 0, 360, col, -1, cv2.LINE_AA)
+
+    def paving(self, y0, col, cols=9):
+        """Stone floor in perspective."""
+        self.vgrad(y0, 1.0, _tone(col, .86), col)
+        y, step = y0, .006
+        row = 0
+        while y < 1.0:
+            sc = .25 + (y - y0) / (1 - y0) * 1.1
+            wd = 1.0 / cols * sc * 1.5
+            x = -.1 + (row % 2) * wd / 2 + self.rng.uniform(-.01, .01)
+            while x < 1.1:
+                shade = self.rng.uniform(.9, 1.1)
+                g = .0018
+                self.poly([(x + g, y + g), (x + wd * .5, y), (x + wd - g, y + g), (x + wd - g, y + step - g), (x + wd * .5, y + step), (x + g, y + step - g)],
+                          _tone(col, shade), True, 1)
+                x += wd
+            y += step
+            step *= 1.17
+            row += 1
+
+    def townsfolk(self, y, size, n=3):
+        for i in range(n):
+            self.walkers.append((self.rng.random(), self.rng.choice([-1, 1]) * self.rng.uniform(.018, .034),
+                                 make_character(self.rng, self.rng.random() < .5), y + .008 * i, size))
+
+    # ---- sets
+    def _village(self):
+        self.sky()
+        self.mountains()
+        self.pagoda(self.rng.choice([.2, .8]), .63, 1.0)
+        self.paving(.64, (146, 176, 196))
+        for x in (.12, .38, .64, .9):
+            self.house(x + self.rng.uniform(-.02, .02), .665, .72)
+        self.house(.03, .76, 1.22)
+        self.house(.98, .76, 1.22)
+        self.tree(.22, .755, .95, not self.cn)
+        self.tree(.80, .752, .85, True)
+        self.townsfolk(.69, .062)
+
+    def stall(self, cx, y, k, cloth):
+        wd = .15 * k
+        for f in (-1, 1):
+            self.rect(cx + f * wd - .006, y - .14 * k, cx + f * wd + .006, y, (50, 78, 116))
+        for i in range(8):
+            x = cx - wd * 1.15 + i * wd * 2.3 / 8
+            col = cloth if i % 2 == 0 else (222, 236, 244)
+            d = wd * 2.3 / 8
+            self.poly([(cx - wd * .85 + i * wd * 1.7 / 8, y - .175 * k), (cx - wd * .85 + (i + 1) * wd * 1.7 / 8, y - .175 * k),
+                       (x + d, y - .128 * k), (x + d * .5, y - .116 * k), (x, y - .128 * k)], col)
+        self.rect(cx - wd, y - .05 * k, cx + wd, y, (76, 116, 160))
+        self.grain(cx - wd, y - .05 * k, cx + wd, y, (76, 116, 160), 40)
+        for j, col in enumerate(((50, 120, 235), (60, 70, 200), (70, 170, 100), (80, 195, 240))):
+            bx = cx - wd * .75 + j * wd * .5
+            for r in range(3):
+                for i in range(4 - r):
+                    self.dot(bx - .018 * k + i * .012 * k + r * .006 * k, y - (.058 + r * .008) * k, 7 * k, col)
+                    self.dot(bx - .020 * k + i * .012 * k + r * .006 * k, y - (.060 + r * .008) * k, 2 * k, _tone(col, 1.5))
+            self.poly([(bx - .03 * k, y - .052 * k), (bx + .03 * k, y - .052 * k), (bx + .022 * k, y - .03 * k), (bx - .022 * k, y - .03 * k)], (80, 140, 190))
+        self.lantern(cx - wd * .8, y - .11 * k, 13 * k)
+        self.lantern(cx + wd * .8, y - .11 * k, 13 * k)
+
+    def _market(self):
+        self.sky()
+        self.mountains()
+        self.paving(.64, (140, 170, 192))
+        for x in (.1, .37, .63, .9):
+            self.house(x, .655, .76)
+        self.stall(.14, .752, 1.05, (55, 60, 190))
+        self.stall(.86, .752, 1.05, (140, 100, 40))
+        self.stall(.5, .69, .62, (70, 130, 70))
+        self.townsfolk(.715, .07, 4)
+
+    def _night_alley(self):
+        self.sky(True)
+        self.mountains(True)
+        self.paving(.64, (110, 100, 100))
+        for x, k, y in ((.33, .68, .655), (.67, .68, .655), (.08, 1.0, .72), (.92, 1.0, .72), (-.03, 1.35, .80), (1.03, 1.35, .80)):
+            self.house(x, y, k)
+        for x in (.3, .5, .7):
+            self.light(x, .82 + .03 * (x == .5), .13, (30, 90, 160), .55)
+
+    def _festival(self):
+        self.sky()
+        self.mountains()
+        self.pagoda(.5, .625, .9)
+        self.paving(.64, (150, 178, 200))
+        for i in range(8):
+            y = .63 + i * .007
+            self.rect(.30 - i * .012, y, .70 + i * .012, y + .007, (176, 196, 210))
+        red = (48, 56, 200)
+        for f in (.26, .74):
+            self.rect(f - .022, .43, f + .022, .735, red)
+            self.seg((f - .009, .44), (f - .009, .73), _tone(red, 1.3), 4)
+            self.rect(f - .032, .72, f + .032, .74, (60, 60, 70))
+        self.rect(.2, .47, .8, .488, red)
+        self.poly([(.13, .405), (.3, .422), (.5, .427), (.7, .422), (.87, .405), (.83, .448), (.17, .448)], (58, 48, 62))
+        self.rect(.47, .448, .53, .47, (70, 180, 236))
+        for y0, sag in ((.40, .05), (.485, .035)):
+            pts = [(x, y0 + sag * math.sin(math.pi * x)) for x in np.linspace(0, 1, 11)]
+            for a, b in zip(pts, pts[1:]):
+                self.seg(a, b, (50, 50, 60), 2.5)
+            for x, y in pts[1:-1]:
+                self.lantern(x, y, 14)
+        for x in (.05, .95):
+            self.tree(x, .76, 1.15, True)
+        self.stall(.09, .73, .8, (140, 100, 40))
+        self.stall(.91, .73, .8, (55, 60, 190))
+        self.townsfolk(.70, .064, 4)
+
+    def _harbour(self):
+        self.sky()
+        self.mountains()
+        for x in (.1, .26, .76, .92):
+            self.house(x, .628, .46)
+        self.pagoda(.6, .628, .55)
+        self.vgrad(.628, .80, (188, 160, 120), (130, 98, 62))
+        self.water = (.64, .755)
+        for cx, y, k in ((.3, .685, 1.0), (.72, .66, .65)):
+            self.seg((cx, y), (cx, y - .20 * k), (46, 66, 100), 8 * k)
+            sail = [(cx + .008, y - .19 * k), (cx + .12 * k, y - .12 * k), (cx + .14 * k, y - .04 * k), (cx + .01, y - .035 * k)]
+            self.poly(sail, (190, 222, 240))
+            for f in (.16, .13, .10, .07):
+                self.seg((cx + .008, y - f * k), (cx + .13 * k, y - (f - .045) * k), (120, 160, 190), 2)
+            self.poly([(cx - .14 * k, y - .025 * k), (cx + .17 * k, y - .03 * k), (cx + .11 * k, y + .025 * k), (cx - .09 * k, y + .025 * k)], (52, 78, 120))
+            self.seg((cx - .13 * k, y - .012 * k), (cx + .15 * k, y - .016 * k), (80, 185, 235), 4)
+            self.light(cx, y + .045 * k, .12 * k, (30, 50, 70), .4)
+        self.rect(0, .762, 1, 1, (84, 122, 164))
+        x = 0.0
+        while x < 1:
+            col = _tone((84, 122, 164), self.rng.uniform(.88, 1.12))
+            self.poly([(.5 + (x - .5) * .7, .762), (.5 + (x + .07 - .5) * .7, .762), (.5 + (x + .07 - .5) * 1.7, 1), (.5 + (x - .5) * 1.7, 1)], col)
+            x += .07
+        self.grain(0, .77, 1, .99, (84, 122, 164), 220)
+        for x in (.02, .2, .8, .98):
+            self.rect(x - .014, .715, x + .014, .775, (56, 84, 122))
+            self.dot(x, .715, 14, (90, 130, 172))
+
+    def _interior(self, wall, wood, floor):
+        self.vgrad(0, .66, _tone(wall, .8), wall)
+        self.grain(0, .1, 1, .65, wall, 260)
+        self.vgrad(.66, 1.0, _tone(floor, .75), floor)
+        for x in np.linspace(-.6, 1.6, 17):
+            self.seg((.5 + (x - .5) * .45, .66), (.5 + (x - .5) * 1.9, 1.0), _tone(floor, .66), 3)
+        self.grain(0, .67, 1, .99, floor, 300)
+        for y in (.05, .275):
+            self.rect(0, y, 1, y + .022, wood)
+            self.grain(0, y, 1, y + .02, wood, 50)
+        for x in (.0, .25, .75, 1.0):
+            self.rect(x - .022, 0, x + .022, .662, wood)
+            self.seg((x - .008, 0), (x - .008, .66), _tone(wood, 1.25), 3)
+        self.rect(0, .648, 1, .668, _tone(wood, .8))
+
+    def _bank_hall(self):
+        wood = (44, 66, 108) if not self.cn else (40, 44, 130)
+        self._interior((172, 204, 224), wood, (78, 118, 164))
+        for f in (.13, .87):
+            self.window(f - .085, .09, f + .085, .25, wood, (235, 226, 196))
+            self.light(f, .27, .26, (40, 80, 100), .5)
+        for x0 in (.035, .785):  # ledger shelves
+            self.rect(x0, .33, x0 + .18, .63, (38, 54, 86))
+            for r in range(5):
+                y = .385 + r * .058
+                x = x0 + .008
+                while x < x0 + .165:
+                    bw = self.rng.uniform(.010, .02)
+                    col = self.rng.choice([(60, 60, 170), (130, 88, 50), (80, 120, 70), (170, 205, 225), (70, 140, 200)])
+                    top = y - self.rng.uniform(.032, .044)
+                    self.rect(x, top, x + bw, y, col)
+                    self.seg((x + .002, top + .009), (x + bw - .002, top + .009), (90, 200, 240), 2)
+                    x += bw + .003
+                self.rect(x0, y, x0 + .18, y + .008, (60, 92, 138))
+        self.rect(.27, .545, .73, .66, (58, 90, 140))
+        self.rect(.255, .532, .745, .552, (88, 132, 188))
+        for i in range(4):
+            self.rect(.29 + i * .111, .568, .378 + i * .111, .645, (46, 72, 116))
+            self.dot(.334 + i * .111, .606, 12, (80, 185, 232))
+        for x in np.linspace(.31, .69, 12):
+            self.seg((x, .45), (x, .53), (70, 150, 200), 4)
+        self.rect(.30, .443, .70, .456, (70, 150, 200))
+        for x in (.34, .66):
+            for j in range(6):
+                cv2.ellipse(self.base, self.P(x, .528 - j * .006), (int(22 * self.u), int(8 * self.u)), 0, 0, 360, (70, 190, 245), -1, cv2.LINE_AA)
+                cv2.ellipse(self.base, self.P(x, .528 - j * .006), (int(22 * self.u), int(8 * self.u)), 0, 0, 360, (30, 100, 160), 1, cv2.LINE_AA)
+        for x in (.33, .67):
+            self.lantern(x, .325, 22)
+
+    def _tea_room(self):
+        wood = (52, 82, 120) if not self.cn else (40, 48, 124)
+        self._interior((188, 214, 228), wood, (104, 172, 180) if not self.cn else (76, 116, 168))
+        self.vgrad(.31, .645, (232, 204, 156), (196, 232, 246))  # garden through the open doors
+        keep = self.base[int(.31 * self.h):int(.645 * self.h), int(.273 * self.w):int(.727 * self.w)].copy()
+        self._interior((188, 214, 228), wood, (104, 172, 180) if not self.cn else (76, 116, 168))
+        self.base[int(.31 * self.h):int(.645 * self.h), int(.273 * self.w):int(.727 * self.w)] = keep
+        for base, col in ((.56, (168, 160, 132)), (.59, (112, 148, 104))):
+            self.poly([(.273, .645), (.273, base)] + [(x, base - abs(math.sin(x * 11)) * .045) for x in np.linspace(.29, .71, 14)] + [(.727, base), (.727, .645)], col, False)
+        self.rect(.273, .60, .727, .645, (98, 150, 116), False)
+        self.pagoda(.58, .585, .42)
+        self.tree(.34, .64, .9, True)
+        for _ in range(26):
+            self.dot(self.rng.uniform(.3, .7), self.rng.uniform(.62, .642), self.rng.uniform(5, 14), (126, 140, 146))
+        for x0 in (.04, .80):  # paper screens
+            self.window(x0, .31, x0 + .16, .62, wood, (210, 234, 244))
+        self.rect(.855, .34, .905, .55, (220, 238, 246))
+        for i, y in enumerate(np.linspace(.37, .51, 6)):
+            self.seg((.868 + .012 * (i % 2), y), (.892 - .008 * (i % 3), y + .012), (40, 36, 46), 5)
+        self.rect(.855, .332, .905, .342, (46, 60, 150))
+        for x in (.27, .73):
+            self.rect(x - .012, .30, x + .012, .655, wood)
+        self.lantern(.30, .31, 24)
+        self.lantern(.70, .31, 24)
+
+    def _finish(self):
+        img = self.base
+        sharp = img[int(.66 * self.h):].copy()
+        blur = cv2.GaussianBlur(img, (0, 0), 1.6 * self.u)  # depth of field: far things soft
+        img[:] = blur
+        a, b = int(.62 * self.h), int(.66 * self.h)
+        img[b:] = sharp
+        noise = np.random.default_rng(5).normal(0, 3.2, (self.h // 2, self.w // 2)).astype(np.float32)
+        noise = cv2.resize(noise, (self.w, self.h))[..., None]
+        yy, xx = np.mgrid[0:self.h, 0:self.w].astype(np.float32)
+        vig = 1 - .26 * np.clip(((xx / self.w - .5) * 1.7) ** 2 + ((yy / self.h - .55) * 1.4) ** 2 - .15, 0, 1)
+        self.base = np.clip(img.astype(np.float32) * vig[..., None] + noise, 0, 255).astype(np.uint8)
 
     def still(self):
         return self.base.copy()
@@ -571,32 +1249,51 @@ class VillageScene:
         vw, vh = min(W_ * s, self.w), min(H_ * s, self.h)
         cx = vw / 2 + (0.5 + (fx - 0.5) * 0.6) * (self.w - vw) + 2 * math.sin(t)
         cy = vh / 2 + (0.5 + (fy - 0.5) * 0.4) * (self.h - vh)
-        k = W_ / vw
-        M = np.array([[k, 0, W_ / 2 - k * cx], [0, H_ / vh, H_ / 2 - H_ / vh * cy]], np.float32)
+        kx, ky = W_ / vw, H_ / vh
+        M = np.array([[kx, 0, W_ / 2 - kx * cx], [0, ky, H_ / 2 - ky * cy]], np.float32)
         out = cv2.warpAffine(self.base, M, (W_, H_), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        pt = lambda x, y: (int(M[0, 0] * x + M[0, 2]), int(M[1, 1] * y + M[1, 2]))
-        for x, y, ph in self.smoke:
-            for i in range(4):
-                q = (t * .25 + i / 4 + ph) % 1
-                cv2.circle(out, pt(x + 20 * q + 8 * math.sin(q * 7), y - 90 * q), int(3 + 7 * q), (228, 228, 232), -1, cv2.LINE_AA)
+        pt = lambda x, y: (int(kx * x + M[0, 2]), int(ky * y + M[1, 2]))
+        over = out.copy()
+        if self.water:
+            y0, y1 = self.water
+            for j in range(70):
+                x = (j * 137 + t * (20 + j % 5 * 6)) % self.w
+                y = self.h * (y0 + (y1 - y0) * ((j * 0.618) % 1))
+                cv2.line(over, pt(x, y), pt(x + 16 + 12 * math.sin(t * 2 + j), y), (250, 240, 220), 2, cv2.LINE_AA)
         for x, y, r, ph in self.lanterns:
-            a = math.sin(t * 2 + ph) * .3
-            top, c = pt(x, y), pt(x + math.sin(a) * r * 2.2, y + math.cos(a) * r * 2.2)
-            cv2.line(out, top, c, INK, 1, cv2.LINE_AA)
-            cv2.ellipse(out, c, (max(2, int(r * .75 * k)), max(3, int(r * k))), 0, 0, 360, (45, 70, 225), -1, cv2.LINE_AA)
-            cv2.ellipse(out, c, (max(1, int(r * .3 * k)), max(3, int(r * k))), 0, 0, 360, (50, 160, 250), 1, cv2.LINE_AA)
-        for i, (x0, sp, ch) in enumerate(self.walkers):
+            a = math.sin(t * 1.8 + ph) * .22
+            top, c = pt(x, y), pt(x + math.sin(a) * r * 2.3, y + math.cos(a) * r * 2.3)
+            R = max(3, int(r * kx))
+            cv2.line(over, top, c, (40, 40, 48), 2, cv2.LINE_AA)
+            cv2.circle(over, c, int(R * 2.1), (90, 170, 250), -1, cv2.LINE_AA)
+        glow = cv2.GaussianBlur(over, (0, 0), 8)
+        cv2.addWeighted(glow, .28 if not self.night else .45, out, .72 if not self.night else .55, 0, out)
+        for x, y, r, ph in self.lanterns:
+            a = math.sin(t * 1.8 + ph) * .22
+            top, c = pt(x, y), pt(x + math.sin(a) * r * 2.3, y + math.cos(a) * r * 2.3)
+            R = max(3, int(r * kx))
+            cv2.line(out, top, c, (40, 40, 48), 1, cv2.LINE_AA)
+            cv2.ellipse(out, c, (int(R * .86), R), 0, 0, 360, (46, 62, 214), -1, cv2.LINE_AA)
+            cv2.ellipse(out, (c[0] - R // 5, c[1]), (int(R * .48), int(R * .82)), 0, 0, 360, (66, 112, 245), -1, cv2.LINE_AA)
+            cv2.ellipse(out, c, (int(R * .42), R), 0, 0, 360, (36, 44, 160), 1, cv2.LINE_AA)
+            for dy in (-R, R):
+                cv2.rectangle(out, (c[0] - R // 2, c[1] + dy - 2), (c[0] + R // 2, c[1] + dy + 2), (60, 150, 215), -1)
+            cv2.line(out, (c[0], c[1] + R), (c[0] + int(3 * math.sin(t * 3 + ph)), c[1] + int(R * 1.8)), (70, 180, 240), 2, cv2.LINE_AA)
+        for i, (x0, sp, ch, y, size) in enumerate(self.walkers):
             key = (i, int(t * 8) % 8)
             if key not in self._wc:
-                self._wc[key] = puppet(ch, "happy", "none", key[1] * math.pi / 32 * 4, walking=True, height=self.h * .066, flip=sp < 0)
+                col, al = puppet(ch, "happy", "none", key[1] * math.pi / 32, walking=True, height=self.h * size, flip=sp < 0)
+                self._wc[key] = (cv2.addWeighted(col, .84, np.full_like(col, (200, 200, 210)), .16, 0), al)
             col, al = self._wc[key]
-            xx = ((x0 + sp * t) % 1.2 - .1) * self.w
-            px, py = pt(xx, self.h * (.66 + .012 * i))
+            px, py = pt(((x0 + sp * t) % 1.2 - .1) * self.w, self.h * y)
             paste(out, col, al, px, py)
-        for x, y, ph in self.petals:
-            q = pt((x + 30 * t + 25 * math.sin(t + ph)) % self.w, (y + 45 * t) % self.h)
-            cv2.ellipse(out, q, (6, 3), int(ph * 60 + t * 90) % 360, 0, 360,
-                        (80, 160, 110) if self.style == "chinese" else (205, 185, 250), -1, cv2.LINE_AA)
+        indoor = self.kind in ("bank_hall", "tea_room")
+        for j, (x, y, ph) in enumerate(self.dust):
+            q = pt((x + (8 if indoor else 30) * t + 20 * math.sin(t + ph)) % self.w, (y + (-10 if indoor or self.night else 42) * t) % self.h)
+            if indoor or self.night:
+                cv2.circle(out, q, 2, (170, 230, 255), -1, cv2.LINE_AA)
+            elif self.kind != "harbour":
+                cv2.ellipse(out, q, (6, 3), int(ph * 60 + t * 90) % 360, 0, 360, (96, 170, 120) if self.cn and j % 2 else (206, 188, 250), -1, cv2.LINE_AA)
         return out
 
 
@@ -672,7 +1369,7 @@ def install(g):
         text = article_text(brief.get("sources"))
         if text:
             brief["facts"] = list(brief.get("facts", [])) + ["SOURCE ARTICLE (use its facts, never copy its sentences): " + text]
-        log(f"  article text read: {len(text)} characters; village: {CAST['style']}; mascot: {CAST['mascot']['kind']}")
+        log(f"  article text read: {len(text)} characters; style: {CAST['style']}; mascot: {CAST['mascot']['kind']}")
         run["facts"] = " ".join([brief.get("topic", "")] + [str(f) for f in brief.get("facts", [])])
         return brief
 
@@ -734,6 +1431,7 @@ def install(g):
     sb.character_state = character_state
     sb.companion_state = companion_state
     sb._COMP_MOUTH = True
+    sb.ground_shadow = lambda *a, **k: None  # paste() draws the shadow exactly under the feet
 
     def make_thumbnail(story, bgs, thumb_path, seed):
         sc = dict(story["scenes"][0], position="left", action="none", emotion="surprised", gesture="point")
@@ -756,32 +1454,50 @@ def install(g):
 _SCENES: dict = {}
 
 
-def preview(path="upgrade_preview.png"):
-    """Three sample frames with no API keys."""
+def preview(path="upgrade_preview.png", video="upgrade_preview.mp4"):
+    """Sample frames (all sets) and a short clip, with no API keys."""
+    import subprocess
+
     class Cam:
         @staticmethod
         def camera_params(move, u):
-            return 1.0, 0.5, 0.5, 0.0, u, 1.0
+            return 1.0 + .12 * (1 - u), 0.5, 0.5, 0.0, u, 1.0
 
-    frames = []
-    cases = [(1, {"emotion": "surprised", "gesture": "point", "position": "left", "companion": "none",
-                  "board": {"type": "candles", "trend": "down", "title": "How the price moved"}}),
-             (2, {"emotion": "happy", "gesture": "wave", "position": "left", "companion": "mei",
-                  "board": {"type": "facts", "title": "Sample fact card", "lines": ["Sample line one", "Sample line two"]}}),
-             (5, {"emotion": "excited", "gesture": "cheer", "position": "right", "companion": "none", "board": None})]
-    for ep, sc in cases:
+    cases = [(1, "market", "surprised", "point", "none", {"type": "candles", "trend": "down", "title": "How the price moved"}),
+             (2, "tea_room", "happy", "wave", "mei", {"type": "facts", "title": "Sample fact card", "lines": ["Sample line one", "Sample line two"]}),
+             (3, "bank_hall", "thinking", "think", "none", None), (4, "night_alley", "scared", "stop", "mei", None),
+             (5, "festival", "excited", "cheer", "none", None), (6, "harbour", "proud", "open", "mei", None),
+             (7, "village", "laughing", "open", "none", None), (8, "village", "sad", "facepalm", "mei", None)]
+    frames, scenes = [], []
+    for ep, kind, emo, gest, comp, board in cases:
         new_cast(ep)
-        img = VillageScene(sc, ep, int(W * 1.3), int(H * 1.3)).frame("zoom_in", 0.5, 2.6, 0, W, H, Cam)
-        draw_board(img, sc, 3.0)
+        sc = {"set": kind, "emotion": emo, "gesture": gest, "position": "left" if ep % 2 else "right", "companion": comp, "board": board}
+        bg = VillageScene(sc, ep, int(W * 1.3), int(H * 1.3))
+        scenes.append((ep, sc, bg))
+
+    def shot(ep, sc, bg, t, talk):
+        new_cast(ep)
+        img = bg.frame("zoom_in", min(1, t / 3), t, 0, W, H, Cam)
+        draw_board(img, sc, t + .4)
         if sc["companion"] == "none":
-            draw_mascot(img, sc, 2.6)
+            draw_mascot(img, sc, t)
         else:
-            c, a, cx, fy, _h = companion_state(sc, 0, 1, 2.6, False, 0)
+            c, a, cx, fy, _h = companion_state(sc, 0, 1, t, False, 0)
             paste(img, c, a, cx, fy)
-        c, a, cx, fy, _h, _l = character_state(sc, 0, 1, 2.6, 2, False)
+        c, a, cx, fy, _h, _l = character_state(sc, 0, 1, t, talk, False)
         paste(img, c, a, cx, fy)
-        frames.append(img)
-    cv2.imwrite(path, np.hstack(frames))
+        return img
+
+    for ep, sc, bg in scenes:
+        frames.append(shot(ep, sc, bg, 1.6, 0))
+    cv2.imwrite(path, np.vstack([np.hstack(frames[:4]), np.hstack(frames[4:])]))
+    proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "24", "-i", "-",
+                             "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", video], stdin=subprocess.PIPE)
+    for ep, sc, bg in scenes[:5]:
+        for k in range(60):
+            proc.stdin.write(shot(ep, sc, bg, k / 24, 2 if 20 < k < 52 else 0).tobytes())
+    proc.stdin.close()
+    proc.wait()
 
 
 if __name__ == "__main__":
