@@ -231,24 +231,27 @@ def _ease(u):
     return 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2  # small overshoot
 
 
-def _arms(gesture, t, walking):
+def _arms(gesture, t, walking, gt=None, prev="none"):
     """Hand targets (left, right) relative to the shoulders, eased in from rest."""
     wag = math.sin(t * 7)
     rest = ((-24 - 3 * math.sin(t * 2), 90), (24 + 3 * math.sin(t * 2), 90))
     if walking:
         return (-22 + 28 * math.sin(t * 8), 84), (22 + 28 * math.sin(t * 8), 84)
-    goal = {
+    goals = {
         "cheer": ((-52, -86 - 10 * abs(wag)), (52, -86 - 10 * abs(wag))),
         "wave": (rest[0], (60 + 16 * wag, -48)),
-        "point": (rest[0], (74 + 4 * math.sin(t * 5), -40)),
+        "point": (rest[0], (58 + 3 * math.sin(t * 5), -78)),
         "think": ((12, 62), (-30, -6 + 3 * wag)),
         "open": ((-72, 30 + 7 * wag), (72, 30 - 7 * wag)),
         "stop": (rest[0], (52, -8 + 3 * wag)),
         "cheek": ((2, -24), (-2, -24)),
         "facepalm": (rest[0], (-38, -52)),
-    }.get(gesture, ((-34, 80 + 6 * wag), (40, 58 - 14 * math.sin(t * 3.2))))
-    k = _ease((t - 0.15) / 0.55)
-    return tuple((r[0] + (g[0] - r[0]) * k, r[1] + (g[1] - r[1]) * k) for r, g in zip(rest, goal))
+        "none": rest,
+    }
+    talk = ((-34, 80 + 6 * wag), (40, 58 - 14 * math.sin(t * 3.2)))
+    goal, start = goals.get(gesture, talk), goals.get(prev, talk)
+    k = _ease(((t - 0.15) if gt is None else gt) / 0.55)
+    return tuple((r[0] + (g[0] - r[0]) * k, r[1] + (g[1] - r[1]) * k) for r, g in zip(start, goal))
 
 
 def _hand(p, x, y, side, skin, mode, paw):
@@ -303,9 +306,35 @@ def _eye(p, ex, ey, side, size, emotion, closed, look, iris, skin, female):
     p.stroke([(ex - w * .6, ey - h - 6), (ex + w * .5, ey - h - 7)], _tone(skin, .72), 1.2)  # lid crease
 
 
-def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, walking=False, height=420, flip=False):
+def _prop(p, kind, x, y, t):
+    """Item in the hand that fits the topic."""
+    if kind == "phone":
+        p.part([(x - 15, y - 36), (x + 13, y - 40), (x + 18, y + 8), (x - 10, y + 12)], (60, 48, 46), True, 1, smooth=False)
+        p.part([(x - 10, y - 31), (x + 9, y - 34), (x + 13, y + 1), (x - 6, y + 4)], (240, 205, 140), False, 0, smooth=False)
+        if int(t * 3) % 2:
+            p.ell(x + 16, y - 40, 7, 7, (50, 50, 235), True, .7)
+    elif kind == "coins":
+        p.part([(x - 20, y - 4), (x - 8, y - 22), (x + 8, y - 22), (x + 20, y - 4), (x + 16, y + 16), (x - 16, y + 16)], (70, 120, 170), True, 1)
+        p.limb([(x - 11, y - 20), (x + 11, y - 20)], [6, 6], (50, 55, 190), .7)
+        for dx, dy in ((-7, -29), (6, -32), (1, -24)):
+            p.ell(x + dx, y + dy, 8, 8, (60, 195, 245), True, .8)
+    elif kind == "scroll":
+        p.part([(x - 20, y - 38), (x + 20, y - 38), (x + 20, y + 10), (x - 20, y + 10)], (215, 236, 246), True, .9, smooth=False)
+        for yy in (-40, 12):
+            p.limb([(x - 25, y + yy), (x + 25, y + yy)], [9, 9], (50, 80, 135), .8)
+        for k in range(4):
+            p.stroke([(x - 13, y - 28 + k * 9), (x + 13 - (k % 2) * 9, y - 28 + k * 9)], (70, 60, 70), 2)
+    elif kind == "ledger":
+        p.part([(x - 24, y - 32), (x + 20, y - 36), (x + 24, y + 12), (x - 20, y + 16)], (55, 60, 160), True, 1, smooth=False)
+        p.part([(x - 8, y - 24), (x + 9, y - 26), (x + 11, y - 10), (x - 6, y - 8)], (225, 238, 246), False, .6, smooth=False)
+
+
+def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, walking=False, height=420, flip=False,
+           gaze=(0.0, 0.0), nod=0.0, hold=None, gt=None, prev="none"):
     """One actor. Returns (bgr, alpha) with the feet at the bottom centre."""
     s = height / 392.0 * SS
+    gx = -gaze[0] if flip else gaze[0]
+    gy = gaze[1]
     W0, H0 = int(340 * s) + 8, int(398 * s)
     p = _Pen(s, W0, H0)
     kind, skin, c1, c2 = ch["kind"], ch["skin"], ch["c1"], ch["c2"]
@@ -318,7 +347,7 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
     swing = 20 * math.sin(t * 8) if walking else 0
     sy = -182 - bob - 1.5 * breathe + droop  # shoulder line
     hx = 2.5 * math.sin(t * 1.2) + shake
-    hy = -244 - bob + droop
+    hy = -244 - bob + droop + nod
     tilt = {"thinking": 9, "suspicious": -7, "sad": 8, "worried": 6, "happy": -5, "excited": -4, "wink": -9,
             "smirk": 7, "proud": -6, "surprised": -3}.get(emotion, 0) + 2.2 * math.sin(t * 1.5) + (3 * math.sin(t * 6) if mouth else 0)
     ta = math.radians(tilt)
@@ -422,7 +451,9 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
         p.limb([(18, sy + 6), (30 + 5 * math.sin(t * 3), sy + 36), (28 + 9 * math.sin(t * 3), sy + 68)], [17, 16, 14], c2)
 
     # ---- arms, sleeves, hands
-    hands = _arms(gesture, t, walking)
+    hands = list(_arms(gesture, t, walking, gt, prev))
+    if hold and not walking and gesture not in ("cheer", "open", "cheek"):
+        hands[0] = (-20, 44 + 3 * math.sin(t * 2.2))
     front = []
     for side, (dx, dy) in zip((-1, 1), hands):
         sh = (side * 37, sy + 14)
@@ -442,6 +473,11 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
     for a in front:
         if a[3][1] > sy + 6:  # low hands are drawn before the head
             arm(*a)
+
+    if hold and not walking and gesture not in ("cheer", "open", "cheek"):
+        side, sh, elbow, hand = front[0]
+        _prop(p, hold, hand[0], hand[1], t)
+        _hand(p, hand[0] - 2, hand[1] + 6, side, skin, "rest", animal)
 
     # ---- head
     p.tilt = head_tf
@@ -492,14 +528,16 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
             for yy in (6, 20):
                 p.part([(hx + side * rx, hy + yy - 5), (hx + side * (rx - 20), hy + yy), (hx + side * rx, hy + yy + 4)], (38, 30, 36), False, 0, smooth=False)
     # face
+    hx += gx * 7
+    hy += gy * 4
     es = ch["eye"] * (1.04 if female else 1.0)
     cyc = (t + (ch.get("c1", (0,))[0] % 7) * .37) % 3.4
     closed = 1.0 if blink else max(0.0, 1 - abs(cyc - 3.25) / .12)
-    look = 2.6 * math.sin(t * .8) + (3 if emotion in ("suspicious", "smirk") else 0)
+    look = gx * 4.5 + 1.0 * math.sin(t * .8) + (3 if emotion in ("suspicious", "smirk") else 0)
     iris = {"rabbit": (80, 60, 190), "cat": (60, 170, 110), "fox": (30, 140, 200), "tiger": (40, 160, 190)}.get(kind) or \
         [(60, 90, 140), (150, 100, 50), (80, 130, 70), (110, 60, 120)][sum(c1) % 4]
     for side in (-1, 1):
-        ex, ey = hx + side * 25, hy + 1
+        ex, ey = hx + side * 25, hy + 1 + gy * 1.5
         _eye(p, ex, ey, side, es, emotion, 1.0 if (emotion == "wink" and side == -1) else closed, look, iris, (60, 50, 66) if kind == "panda" else skin, female)
         inner, outer = ex - side * 13, ex + side * 15
         lift = -7 if emotion in WIDE else (-4 if emotion in HAPPY else 0)
@@ -524,7 +562,7 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
     my = hy + 36
     dark, tongue, lip = (50, 36, 110), (110, 110, 232), _tone(skin, .45)
     if mouth > 0:
-        op = (4, 8, 12, 9, 14)[(int(t * 11) + mouth) % 5]
+        op = min(15, 3 + mouth * 3.4) + 1.5 * math.sin(t * 23)
         wd = 14 if op < 10 else 11
         p.part([(hx - wd, my - 3), (hx, my - 5), (hx + wd, my - 3), (hx + wd * .55, my + op), (hx, my + op + 2), (hx - wd * .55, my + op)], dark, False, .7)
         if op > 7:
@@ -545,6 +583,8 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
         p.stroke([(hx - 11, my + 3), (hx, my - 1), (hx + 11, my + 3)], lip, 3.4)
     else:
         p.stroke([(hx - 10, my), (hx - 3, my + 3), (hx + 4, my + 3), (hx + 10, my - 1)], lip, 2.8)
+    hx -= gx * 7
+    hy -= gy * 4
     # hair on top: many pointed locks, light band, strands
     if not animal:
         h = ch["hair"]
@@ -669,10 +709,66 @@ def _walk_x(sc, x, t):
     return start + (x - start) * k * k * (3 - 2 * k), True
 
 
-def _actor(sc, ch, x, t, mouth, blink, emotion, gesture, flip, scale=1.0):
+BAD = r"\b(scam|fraud|lost|loses?|loss|fell|falls?|drop\w*|sank|crash\w*|debt|warn\w*|risk|danger|layoffs?|stolen|penalt\w+)\b"
+GOOD = r"\b(rose|rises?|gain\w*|record|jump\w*|surg\w+|profit|save[ds]?|safe|protect\w*|win\w*)\b"
+
+
+def direct(sc, role, t, talking):
+    """Emotion, gesture, gaze, nod and hand item for one actor at time t."""
+    text = (sc.get("narration") or "").lower()
+    emo = sc.get("emotion", "neutral")
+    bad, good = bool(re.search(BAD, text)), bool(re.search(GOOD, text))
+    if bad and not good and emo in HAPPY:
+        emo = "serious"  # never smile over bad news
+    elif good and not bad and emo in SAD:
+        emo = "happy"
+    left = sc.get("position") != "right"
+    hero_side = -1 if left else 1
+    me = hero_side if role == "hero" else -hero_side
+    toward = -me  # the other actor, and the middle of the board
+    speaker = "hero" if sc.get("speaker", "haru") == "haru" else "other"
+    speaking = (role == speaker) or sc.get("companion", "none") == "none" and role == "hero"
+    board = sc.get("board")
+    cyc = t % 4.2
+    gaze, nod, hold = (0.0, 0.0), 0.0, None
+    gt, prev = None, "none"
+    if speaking:
+        main = sc.get("gesture", "none")
+        if main in ("none", ""):
+            main = "facepalm" if emo == "sad" else "stop" if bad else "open"
+        if emo not in SAD | WIDE and main == "cheer" and bad:
+            main = "stop"
+        second = "point" if board else "think" if "?" in text else "stop" if bad else "open"
+        gesture = main
+        if t > 2.2 and second != main:
+            gesture, gt, prev = second, t - 2.2, main
+        if gesture == "point":
+            gaze = (toward * .9, -1.0) if cyc < 1.8 else (0.0, 0.0)  # look at the board, then at the viewer
+        elif gesture == "think":
+            gaze = (-toward * .6, -.8)
+        elif 2.8 < cyc < 3.6:
+            gaze = (toward * .8, 0.0)
+        hold = {"night_alley": "phone", "bank_hall": "coins", "festival": "scroll", "tea_room": "ledger"}.get(sc.get("set")) if role == "hero" else None
+    else:  # listener: watches the speaker, reacts a moment later, nods
+        gaze = (toward * 1.0, -.6 if board and cyc < 1.2 else 0.0)
+        if t < 0.7:
+            emo, gesture = "neutral", "none"
+        else:
+            emo = {"shocked": "surprised", "serious": "worried", "proud": "happy", "angry": "worried", "laughing": "laughing"}.get(emo, emo)
+            gesture = "cheek" if emo in WIDE else "think" if emo in SAD | MAD else "none"
+            gt = t - 0.7
+            if talking:
+                gesture, gt = "open", None
+        if 1.6 < cyc < 2.4 and emo not in WIDE:
+            nod = 6 * abs(math.sin((cyc - 1.6) * math.pi / .4))
+    return {"emotion": emo, "gesture": gesture, "gaze": gaze, "nod": nod, "hold": hold, "gt": gt, "prev": prev}
+
+
+def _actor(sc, ch, x, t, mouth, blink, act, flip, scale=1.0):
+    emotion = act["emotion"]
     xx, walking = _walk_x(sc, x, t)
     full = (FEET - CAST_TOP) * H
-    col, a = puppet(ch, emotion, gesture, t, mouth, blink, walking, full * scale, flip)
+    col, a = puppet(ch, mouth=mouth, blink=blink, t=t, walking=walking, height=full * scale, flip=flip, **act)
     jump = 0.0
     if sc.get("action") == "jump":
         jump = max(0.0, math.sin(t * 4.0)) * min(H * 0.022, full * (1 - scale) + H * 0.012)
@@ -681,27 +777,32 @@ def _actor(sc, ch, x, t, mouth, blink, emotion, gesture, flip, scale=1.0):
 
 def character_state(sc, k, nf, t, mouth, blink):
     hx, _ = slots(sc)
-    col, a, cx, fy, lift = _actor(sc, CAST["hero"], hx, t, int(mouth), blink, sc.get("emotion", "neutral"),
-                                  sc.get("gesture", "none"), hx > 0.5, 0.94)
+    act = direct(sc, "hero", t, mouth > 0)
+    col, a, cx, fy, lift = _actor(sc, CAST["hero"], hx, t, int(mouth), blink, act, hx > 0.5, 0.94)
     return col.view(Sprite), a, cx, fy, a.shape[0], lift
 
 
 def companion_state(sc, k, nf, t, blink, mouth_lv=0):
     _, ox = slots(sc)
-    emo = sc.get("emotion", "neutral")
-    emo = {"shocked": "surprised", "proud": "happy", "angry": "worried"}.get(emo, emo)
-    gest = "open" if mouth_lv else ("think" if sc.get("gesture") == "point" else "wave" if emo in HAPPY else "none")
-    col, a, cx, fy, _ = _actor(sc, other_character(sc.get("companion", "mei")), ox, t + 0.7, int(mouth_lv), blink,
-                               emo, gest, ox > 0.5, 0.88)
+    act = direct(sc, "other", t, mouth_lv > 0)
+    col, a, cx, fy, _ = _actor(sc, other_character(sc.get("companion", "mei")), ox, t + 0.0, int(mouth_lv), blink, act, ox > 0.5, 0.88)
     return col.view(Sprite), a, cx, fy, a.shape[0]
 
 
+HABIT = {"rabbit": "cheek", "panda": "think", "bear": "cheer", "cat": "wave", "fox": "think", "tiger": "stop", "monkey": "facepalm"}
+
+
 def draw_mascot(img, sc, t):
+    """The animal listens and reacts, with a small habit of its own."""
     _, ox = slots(sc)
-    emo = sc.get("emotion", "neutral")
-    gest = "cheer" if emo in HAPPY else "cheek" if emo in WIDE else "think" if emo in SAD | MAD else "wave"
-    hop = abs(math.sin(t * 5)) * H * 0.012 if emo in HAPPY else 0
-    col, a = puppet(CAST["mascot"], emo, gest, t + 1.3, 0, (t % 3.1) < 0.12, False, (FEET - CAST_TOP) * H * 0.76, ox > 0.5)
+    ch = CAST["mascot"]
+    act = direct(sc, "other", t, False)
+    if 2.9 < t % 5.0 < 4.2:
+        act.update(gesture=HABIT[ch["kind"]], gt=t % 5.0 - 2.9, prev=act["gesture"])
+    if ch["kind"] == "fox" and act["emotion"] in ("neutral", "happy"):
+        act["emotion"] = "smirk"
+    hop = abs(math.sin(t * 7)) * H * 0.014 if ch["kind"] == "rabbit" and act["emotion"] in HAPPY else 0
+    col, a = puppet(ch, t=t + 1.3, height=(FEET - CAST_TOP) * H * 0.76, flip=ox > 0.5, **act)
     xx, _w = _walk_x(sc, ox, max(0.0, t - 0.3))
     paste(img, col, a, xx * W, FEET * H - hop)
 
@@ -847,6 +948,7 @@ class VillageScene:
         self.lanterns, self.smoke, self.water, self.walkers = [], [], None, []
         self.base = np.zeros((h, w, 3), np.uint8)
         getattr(self, "_" + self.kind)()
+        self.clutter()
         self._finish()
         self.dust = [(self.rng.random() * w, self.rng.random() * h, self.rng.random() * 6) for _ in range(30)]
         self._wc = {}
@@ -951,6 +1053,8 @@ class VillageScene:
         self.roof(cx, y - ht * 1.94, wd * .72, ht * .42, roof)
         for f in (-.45, .45):
             self.lantern(cx + wd * f, y - ht * .93, 12 * k)
+        if 0 < cx < 1 and self.rng.random() < .45 and not self.night:
+            self.smoke.append((cx + wd * .4, y - ht * 2.35, self.rng.random()))
 
     def sky(self, night=False):
         if night:
@@ -1227,6 +1331,56 @@ class VillageScene:
         self.lantern(.30, .31, 24)
         self.lantern(.70, .31, 24)
 
+    def jar(self, x, y, k, col):
+        c = self.P(x, y)
+        r = int(34 * k * self.u)
+        cv2.ellipse(self.base, c, (r, int(r * 1.15)), 0, 0, 360, col, -1, cv2.LINE_AA)
+        cv2.ellipse(self.base, (c[0] - r // 3, c[1] - r // 3), (r // 5, r // 2), 20, 0, 360, _tone(col, 1.4), -1, cv2.LINE_AA)
+        cv2.ellipse(self.base, (c[0], c[1] - int(r * 1.1)), (int(r * .6), int(r * .2)), 0, 0, 360, _tone(col, .6), -1, cv2.LINE_AA)
+        cv2.ellipse(self.base, c, (r, int(r * 1.15)), 0, 0, 360, _tone(col, .45), 2, cv2.LINE_AA)
+
+    def crate(self, x, y, k):
+        wd, ht = .05 * k, .034 * k
+        self.rect(x - wd, y - ht, x + wd, y, (80, 126, 172))
+        for f in (.3, .65):
+            self.seg((x - wd, y - ht * f), (x + wd, y - ht * f), (52, 84, 122), 3)
+        self.seg((x - wd, y), (x + wd, y - ht), (60, 98, 140), 6 * k)
+
+    def clutter(self):
+        if self.kind in ("village", "market", "night_alley", "festival", "harbour"):
+            y = .80 if self.kind == "harbour" else .785
+            self.crate(.04, y, 1.1)
+            self.crate(.06, y - .037, .8)
+            self.jar(.95, y - .018, 1.0, (66, 92, 140))
+            self.jar(.885, y - .004, .7, (110, 120, 90))
+        else:
+            for x, k in ((.06, 1.3), (.94, 1.1)):
+                self.jar(x, .725, k, (160, 120, 90))
+                for i in range(14):
+                    self.seg((x, .70), (x + self.rng.uniform(-.06, .06), self.rng.uniform(.60, .66)), (70, 120, 76), 3)
+                    self.dot(x + self.rng.uniform(-.055, .055), self.rng.uniform(.60, .665), 9, self.rng.choice([(90, 150, 90), (180, 160, 240)]))
+
+    def life(self, out, pt, t):
+        for x, y, ph in self.smoke:
+            for i in range(4):
+                q = (t * .22 + i / 4 + ph) % 1
+                c = pt(x * self.w + (18 * q + 7 * math.sin(q * 7)) * self.u, y * self.h - 95 * q * self.u)
+                r = int(5 + 11 * q)
+                x0, y0 = max(0, c[0] - r), max(0, c[1] - r)
+                roi = out[y0:c[1] + r, x0:c[0] + r]
+                if roi.size:
+                    m = np.zeros(roi.shape[:2], np.uint8)
+                    cv2.circle(m, (c[0] - x0, c[1] - y0), r, 255, -1, cv2.LINE_AA)
+                    al = cv2.GaussianBlur(m, (0, 0), 3).astype(np.float32)[..., None] / 255 * .55 * (1 - q)
+                    roi[:] = (roi * (1 - al) + 232 * al).astype(np.uint8)
+        if self.kind not in ("bank_hall", "tea_room", "night_alley"):
+            for i in range(4):
+                x = ((t * .035 + i * .06) % 1.3 - .1) * out.shape[1]
+                y = out.shape[0] * (.17 + .025 * (i % 3)) + 7 * math.sin(t * 2 + i)
+                flap = 8 * math.sin(t * 9 + i * 2)
+                wing = np.array([(x - 13, y - flap), (x - 5, y - 2 - flap * .3), (x, y + 2), (x + 5, y - 2 - flap * .3), (x + 13, y - flap)], np.int32)
+                cv2.polylines(out, [wing], False, (70, 56, 60), 2, cv2.LINE_AA)
+
     def _finish(self):
         img = self.base
         sharp = img[int(.66 * self.h):].copy()
@@ -1287,6 +1441,7 @@ class VillageScene:
             col, al = self._wc[key]
             px, py = pt(((x0 + sp * t) % 1.2 - .1) * self.w, self.h * y)
             paste(out, col, al, px, py)
+        self.life(out, pt, t)
         indoor = self.kind in ("bank_hall", "tea_room")
         for j, (x, y, ph) in enumerate(self.dust):
             q = pt((x + (8 if indoor else 30) * t + 20 * math.sin(t + ph)) % self.w, (y + (-10 if indoor or self.night else 42) * t) % self.h)
@@ -1463,15 +1618,18 @@ def preview(path="upgrade_preview.png", video="upgrade_preview.mp4"):
         def camera_params(move, u):
             return 1.0 + .12 * (1 - u), 0.5, 0.5, 0.0, u, 1.0
 
-    cases = [(1, "market", "surprised", "point", "none", {"type": "candles", "trend": "down", "title": "How the price moved"}),
-             (2, "tea_room", "happy", "wave", "mei", {"type": "facts", "title": "Sample fact card", "lines": ["Sample line one", "Sample line two"]}),
-             (3, "bank_hall", "thinking", "think", "none", None), (4, "night_alley", "scared", "stop", "mei", None),
-             (5, "festival", "excited", "cheer", "none", None), (6, "harbour", "proud", "open", "mei", None),
-             (7, "village", "laughing", "open", "none", None), (8, "village", "sad", "facepalm", "mei", None)]
+    cases = [(1, "market", "surprised", "open", "none", {"type": "candles", "trend": "down", "title": "How the price moved"}, "haru", "Sample: the price fell sharply today."),
+             (2, "tea_room", "happy", "open", "mei", {"type": "facts", "title": "Sample fact card", "lines": ["Sample line one", "Sample line two"]}, "mei", "Sample: how much can you save?"),
+             (3, "bank_hall", "thinking", "think", "none", None, "haru", "Sample: what does this rate mean?"),
+             (4, "night_alley", "scared", "stop", "mei", None, "haru", "Sample: this scam asks for your code."),
+             (5, "festival", "excited", "cheer", "none", None, "haru", "Sample: a record first day."),
+             (6, "harbour", "proud", "open", "mei", None, "haru", "Sample: trade rose again."),
+             (7, "village", "laughing", "open", "none", None, "haru", "Sample: a happy ending."),
+             (8, "village", "sad", "facepalm", "mei", None, "haru", "Sample: many people lost money.")]
     frames, scenes = [], []
-    for ep, kind, emo, gest, comp, board in cases:
+    for ep, kind, emo, gest, comp, board, who, line in cases:
         new_cast(ep)
-        sc = {"set": kind, "emotion": emo, "gesture": gest, "position": "left" if ep % 2 else "right", "companion": comp, "board": board}
+        sc = {"set": kind, "emotion": emo, "gesture": gest, "position": "left" if ep % 2 else "right", "companion": comp, "board": board, "speaker": who, "narration": line}
         bg = VillageScene(sc, ep, int(W * 1.3), int(H * 1.3))
         scenes.append((ep, sc, bg))
 
@@ -1482,9 +1640,9 @@ def preview(path="upgrade_preview.png", video="upgrade_preview.mp4"):
         if sc["companion"] == "none":
             draw_mascot(img, sc, t)
         else:
-            c, a, cx, fy, _h = companion_state(sc, 0, 1, t, False, 0)
+            c, a, cx, fy, _h = companion_state(sc, 0, 1, t, False, talk if sc["speaker"] == "mei" else 0)
             paste(img, c, a, cx, fy)
-        c, a, cx, fy, _h, _l = character_state(sc, 0, 1, t, talk, False)
+        c, a, cx, fy, _h, _l = character_state(sc, 0, 1, t, talk if sc["speaker"] == "haru" else 0, False)
         paste(img, c, a, cx, fy)
         return img
 
@@ -1494,8 +1652,8 @@ def preview(path="upgrade_preview.png", video="upgrade_preview.mp4"):
     proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "24", "-i", "-",
                              "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", video], stdin=subprocess.PIPE)
     for ep, sc, bg in scenes[:5]:
-        for k in range(60):
-            proc.stdin.write(shot(ep, sc, bg, k / 24, 2 if 20 < k < 52 else 0).tobytes())
+        for k in range(108):
+            proc.stdin.write(shot(ep, sc, bg, k / 24, 1 + (k // 3) % 3 if 14 < k < 92 and k % 30 < 24 else 0).tobytes())
     proc.stdin.close()
     proc.wait()
 
