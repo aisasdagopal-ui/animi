@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import html
 import math
+import os
+import wave
 import random
 import re
 import sys
@@ -29,11 +31,18 @@ INK = (34, 30, 32)
 W, H = 720, 1280
 
 # screen zones (share of height): headline/caption < 0.31 | board 0.325-0.50 | characters 0.525-0.85
-BOARD_TOP, BOARD_BOT, CAST_TOP, FEET = 0.320, 0.490, 0.505, 0.878
+# screen zones (share of height): notepad board 0.145-0.345 (headline banner shows first) | actors: feet at FEET, head tops from ~0.37
+BOARD_TOP, BOARD_BOT, FEET = 0.145, 0.345, 0.835
+HERO_H, HERO_H_BOARD = 0.455, 0.455  # actor height as a share of the screen height
 
-SPECIES = ["rabbit", "fox", "panda", "cat", "tiger", "bear", "monkey"]
+
+def K():
+    """Pixel scale against the 720x1280 design size (1.5 for a 1080x1920 render)."""
+    return H / 1280.0
+
+SPECIES = ["rabbit", "fox", "panda", "cat", "tiger", "bear", "monkey", "bull"]
 FUR = {"rabbit": (240, 240, 244), "fox": (40, 118, 232), "panda": (244, 244, 244), "cat": (175, 205, 235),
-       "tiger": (35, 140, 242), "bear": (62, 92, 135), "monkey": (70, 110, 160)}
+       "tiger": (35, 140, 242), "bear": (62, 92, 135), "monkey": (70, 110, 160), "bull": (48, 72, 160)}
 SKINS = [(186, 214, 247), (160, 194, 238), (120, 164, 218), (90, 134, 192), (200, 224, 250)]
 HAIRS = [(30, 28, 34), (38, 52, 92), (40, 70, 150), (205, 205, 212), (48, 40, 110)]
 CLOTH = [(130, 70, 45), (60, 120, 60), (55, 60, 190), (140, 120, 40), (120, 60, 130), (50, 140, 220),
@@ -247,6 +256,9 @@ def _arms(gesture, t, walking, gt=None, prev="none"):
         "cheek": ((2, -24), (-2, -24)),
         "facepalm": (rest[0], (-38, -52)),
         "none": rest,
+        "count": (rest[0], (44, -20 + 2 * wag)),
+        "shrug": ((-66, 16 - 6 * abs(math.sin(t * 2))), (66, 16 - 6 * abs(math.sin(t * 2)))),
+        "clap": ((37 - 13 * abs(math.sin(t * 9)) - 1, 26), (-37 + 13 * abs(math.sin(t * 9)) + 1, 26)),
     }
     talk = ((-34, 80 + 6 * wag), (40, 58 - 14 * math.sin(t * 3.2)))
     goal, start = goals.get(gesture, talk), goals.get(prev, talk)
@@ -327,6 +339,45 @@ def _prop(p, kind, x, y, t):
     elif kind == "ledger":
         p.part([(x - 24, y - 32), (x + 20, y - 36), (x + 24, y + 12), (x - 20, y + 16)], (55, 60, 160), True, 1, smooth=False)
         p.part([(x - 8, y - 24), (x + 9, y - 26), (x + 11, y - 10), (x - 6, y - 8)], (225, 238, 246), False, .6, smooth=False)
+
+
+UPPER, FORE = 47.0, 45.0
+
+
+def _ik(sh, target, side):
+    """Two-bone arm: bone lengths never stretch and the elbow always bends outward or down."""
+    dx, dy = target[0] - sh[0], target[1] - sh[1]
+    d = math.hypot(dx, dy) or 1.0
+    dc = min(max(d, 26.0), UPPER + FORE - .5)
+    ux, uy = dx / d, dy / d
+    a = (UPPER * UPPER - FORE * FORE + dc * dc) / (2 * dc)
+    b = math.sqrt(max(0.0, UPPER * UPPER - a * a))
+    cands = [(sh[0] + ux * a - uy * b * k, sh[1] + uy * a + ux * b * k) for k in (1, -1)]
+    elbow = max(cands, key=lambda e: (e[0] - sh[0]) * side + (e[1] - sh[1]) * .6)
+    return elbow, (sh[0] + ux * dc, sh[1] + uy * dc)
+
+
+def _fingers(p, x, y, ang, skin, mode, side, count=3):
+    """Hand shape turned to the angle of the forearm (0 = right, -90 = up)."""
+    def at(r, off):
+        a = ang + off
+        return (x + r * math.cos(a), y + r * math.sin(a))
+    if mode in ("open", "wave", "stop", "cheer", "shrug", "clap"):
+        for off in (-.48, -.16, .16, .48):
+            p.limb([at(6, off * 1.3), at(24 - abs(off) * 6, off)], [8, 6.4], skin, .7)
+        p.limb([at(3, -side * 1.45), at(18, -side * 1.15)], [9, 6.5], skin, .7)
+    elif mode == "point":
+        p.limb([at(4, -.1), at(30, 0)], [10, 7], skin, .8)
+    elif mode == "count":
+        for i in range(count):
+            off = (i - (count - 1) / 2) * .42
+            p.limb([at(5, off), at(26, off)], [8, 6.4], skin, .7)
+    elif mode == "think":
+        p.limb([at(4, 0), at(21, 0)], [9, 7], skin, .8)
+    p.ell(x, y, 12, 12, skin, True, .8)
+    if mode in ("rest", "point", "count", "think"):
+        for off in (.35, .85):
+            p.stroke([at(4, off * side), at(11, off * side)], _tone(skin, .5), 1.3)
 
 
 def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, walking=False, height=420, flip=False,
@@ -452,15 +503,15 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
 
     # ---- arms, sleeves, hands
     hands = list(_arms(gesture, t, walking, gt, prev))
-    if hold and not walking and gesture not in ("cheer", "open", "cheek"):
+    if hold and not walking and gesture not in ("cheer", "open", "cheek", "shrug", "clap"):
         hands[0] = (-20, 44 + 3 * math.sin(t * 2.2))
     front = []
     for side, (dx, dy) in zip((-1, 1), hands):
         sh = (side * 37, sy + 14)
         hand = (sh[0] + dx + shake, sh[1] + dy)
-        elbow = ((sh[0] + hand[0]) / 2 + side * 19, (sh[1] + hand[1]) / 2 + 13)
+        elbow, hand = _ik(sh, hand, side)
         front.append((side, sh, elbow, hand))
-    mode_of = lambda side: gesture if (side == 1 or gesture in ("cheer", "open")) else "rest"
+    mode_of = lambda side: gesture if (side == 1 or gesture in ("cheer", "open", "shrug", "clap")) else "rest"
 
     def arm(side, sh, elbow, hand):
         wrist = (hand[0] * .86 + elbow[0] * .14, hand[1] * .86 + elbow[1] * .14)
@@ -468,13 +519,18 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
         p.limb([sh, elbow, wrist], [27, 25, wide], c1, 1.0, pat)
         if wide > 20:  # trimmed sleeve cuff
             p.limb([(wrist[0] * .72 + elbow[0] * .28, wrist[1] * .72 + elbow[1] * .28), wrist], [wide * .86, wide], c2, .7)
-        _hand(p, hand[0], hand[1], side, skin, mode_of(side), animal)
+        ang = math.atan2(hand[1] - elbow[1], hand[0] - elbow[0])
+        mode = mode_of(side)
+        if animal and mode in ("rest", "think", "cheek", "facepalm"):
+            _hand(p, hand[0], hand[1], side, skin, "rest", True)
+        else:
+            _fingers(p, hand[0], hand[1], ang, skin, mode, side, 1 + min(2, int(max(0, t - 1.0) / .7)))
 
     for a in front:
         if a[3][1] > sy + 6:  # low hands are drawn before the head
             arm(*a)
 
-    if hold and not walking and gesture not in ("cheer", "open", "cheek"):
+    if hold and not walking and gesture not in ("cheer", "open", "cheek", "shrug", "clap"):
         side, sh, elbow, hand = front[0]
         _prop(p, hold, hand[0], hand[1], t)
         _hand(p, hand[0] - 2, hand[1] + 6, side, skin, "rest", animal)
@@ -498,6 +554,10 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
             yy = hy - (2 if kind == "monkey" else 42)
             p.ell(hx + side * 49, yy, 23, 23, ear, True, 1)
             p.ell(hx + side * 49, yy + 2, 12, 12, (158, 188, 236) if kind != "panda" else (74, 66, 76))
+    if kind == "bull":
+        for side in (-1, 1):
+            p.limb([(hx + side * 30, hy - 40), (hx + side * 70, hy - 52), (hx + side * 66, hy - 94)], [22, 18, 4], (205, 228, 242))
+            p.ell(hx + side * 58, hy - 14, 20, 11, skin, True, 1, side * 20)
     if animal:  # fluffy cheeks
         head = [(hx, hy - ry), (hx + rx * .72, hy - ry * .76), (hx + rx, hy - 8), (hx + rx * 1.02, hy + 14), (hx + rx * 1.17, hy + 28),
                 (hx + rx * .86, hy + 31), (hx + rx * .80, hy + 45), (hx + rx * .42, hy + ry * .96), (hx, hy + ry), (hx - rx * .42, hy + ry * .96),
@@ -513,9 +573,9 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
                 p.ell(hx + side * (rx + 2), hy + 24, 4, 5, (80, 200, 250), True, .7)
     p.part(head, skin, True, 1.1)
     light = (236, 243, 248)
-    if kind in ("fox", "cat", "tiger", "bear", "rabbit"):
+    if kind in ("fox", "cat", "tiger", "bear", "rabbit", "bull"):
         p.part([(hx - 38, hy + 24), (hx - 13, hy + 9), (hx, hy + 16), (hx + 13, hy + 9), (hx + 38, hy + 24), (hx + 22, hy + 46), (hx, hy + 52), (hx - 22, hy + 46)],
-               light if kind != "bear" else _tone(skin, 1.45), False, 0)
+               light if kind not in ("bear", "bull") else _tone(skin, 1.45), False, 0)
     if kind == "monkey":
         p.part([(hx, hy - 24), (hx + 22, hy - 30), (hx + 42, hy - 4), (hx + 38, hy + 36), (hx, hy + 52), (hx - 38, hy + 36), (hx - 42, hy - 4), (hx - 22, hy - 30)], (168, 204, 242), False, .5)
     if kind == "panda":
@@ -670,7 +730,19 @@ def puppet(ch, emotion="neutral", gesture="none", t=0.0, mouth=0, blink=False, w
 
 
 class Sprite(np.ndarray):
-    pass
+    tint = None
+
+
+TINT = {"night_alley": (1.06, .93, .80), "tea_room": (.93, .98, 1.05), "festival": (.94, .98, 1.05), "harbour": (1.03, 1.0, .96),
+        "village": (.97, 1.0, 1.04), "temple": (.96, 1.0, 1.04), "bank_hall": (.93, .97, 1.05), "shop": (.94, .98, 1.05)}
+
+
+def tinted(col, sc):
+    k = TINT.get(sc.get("set"))
+    if not k:
+        return col
+    out = np.clip(np.asarray(col, np.float32) * np.array(k, np.float32), 0, 255).astype(np.uint8)
+    return out
 
 
 def paste(img, col, a, cx, fy):
@@ -698,10 +770,14 @@ def paste(img, col, a, cx, fy):
 def slots(sc):
     """(hero x, other x): always on opposite halves, so bodies never overlap."""
     left = sc.get("position") != "right"
-    return (0.28, 0.74) if left else (0.72, 0.26)
+    return (0.27, 0.735) if left else (0.73, 0.265)
 
 
 def _walk_x(sc, x, t):
+    if (sc.get("act") or {}).get("action") == "run" and t < 1.4:
+        k = t / 1.4
+        start = .5
+        return start + (x - start) * k, True
     if sc.get("action") != "walk" or t >= 1.6:
         return x, False
     k = t / 1.6
@@ -748,7 +824,7 @@ def direct(sc, role, t, talking):
             gaze = (-toward * .6, -.8)
         elif 2.8 < cyc < 3.6:
             gaze = (toward * .8, 0.0)
-        hold = {"night_alley": "phone", "bank_hall": "coins", "festival": "scroll", "tea_room": "ledger"}.get(sc.get("set")) if role == "hero" else None
+        hold = {"night_alley": "phone", "bank_hall": "coins", "festival": "scroll", "tea_room": "ledger", "shop": "coins", "temple": "scroll", "trading_floor": "scroll"}.get(sc.get("set")) if role == "hero" else None
     else:  # listener: watches the speaker, reacts a moment later, nods
         gaze = (toward * 1.0, -.6 if board and cyc < 1.2 else 0.0)
         if t < 0.7:
@@ -761,107 +837,282 @@ def direct(sc, role, t, talking):
                 gesture, gt = "open", None
         if 1.6 < cyc < 2.4 and emo not in WIDE:
             nod = 6 * abs(math.sin((cyc - 1.6) * math.pi / .4))
+    d = sc.get("act") or {}
+    if speaking:
+        if d.get("emotion") and not (bad and not good and d["emotion"] in HAPPY):
+            emo = d["emotion"]
+        if d.get("gesture"):
+            gesture, gt, prev = d["gesture"], None, "none"
+        if d.get("look"):
+            gaze = {"viewer": (0.0, 0.0), "board": (toward * .9, -1.0), "friend": (toward, 0.0)}[d["look"]]
+    elif t >= 0.7 and not talking:
+        emo = d.get("friend_emotion") or emo
+        if d.get("friend_gesture"):
+            gesture = d["friend_gesture"]
+    if d.get("action") == "give_coins" and role == "hero":
+        gesture, hold = "open", None
+    if d.get("action") == "run":
+        emo, gesture, hold = "scared", "none", None
     return {"emotion": emo, "gesture": gesture, "gaze": gaze, "nod": nod, "hold": hold, "gt": gt, "prev": prev}
 
 
 def _actor(sc, ch, x, t, mouth, blink, act, flip, scale=1.0):
     emotion = act["emotion"]
     xx, walking = _walk_x(sc, x, t)
-    full = (FEET - CAST_TOP) * H
+    full = (HERO_H_BOARD if sc.get("board") else HERO_H) * H
     col, a = puppet(ch, mouth=mouth, blink=blink, t=t, walking=walking, height=full * scale, flip=flip, **act)
     jump = 0.0
     if sc.get("action") == "jump":
-        jump = max(0.0, math.sin(t * 4.0)) * min(H * 0.022, full * (1 - scale) + H * 0.012)
+        jump = max(0.0, math.sin(t * 4.0)) * H * 0.02
     return col, a, xx * W, FEET * H - jump, jump
 
 
 def character_state(sc, k, nf, t, mouth, blink):
     hx, _ = slots(sc)
     act = direct(sc, "hero", t, mouth > 0)
-    col, a, cx, fy, lift = _actor(sc, CAST["hero"], hx, t, int(mouth), blink, act, hx > 0.5, 0.94)
-    return col.view(Sprite), a, cx, fy, a.shape[0], lift
+    scale = 1.0
+    if sc.get("_hook") and t < 2.2:  # first seconds: big close-up, head stays below the headline
+        hx, scale = 0.5, 1.32
+    col, a, cx, fy, lift = _actor(sc, CAST["hero"], hx, t, int(mouth), blink, act, hx > 0.5, scale)
+    if scale > 1:
+        fy = H * .955
+    return tinted(col, sc).view(Sprite), a, cx, fy, a.shape[0], lift
 
 
 def companion_state(sc, k, nf, t, blink, mouth_lv=0):
     _, ox = slots(sc)
     act = direct(sc, "other", t, mouth_lv > 0)
-    col, a, cx, fy, _ = _actor(sc, other_character(sc.get("companion", "mei")), ox, t + 0.0, int(mouth_lv), blink, act, ox > 0.5, 0.88)
-    return col.view(Sprite), a, cx, fy, a.shape[0]
+    col, a, cx, fy, _ = _actor(sc, other_character(sc.get("companion", "mei")), ox, t + 0.0, int(mouth_lv), blink, act, ox > 0.5, 0.90)
+    if sc.get("_hook") and t < 2.2:
+        cx = -W  # the hook belongs to the hero alone
+    return tinted(col, sc).view(Sprite), a, cx, fy, a.shape[0]
 
 
-HABIT = {"rabbit": "cheek", "panda": "think", "bear": "cheer", "cat": "wave", "fox": "think", "tiger": "stop", "monkey": "facepalm"}
+HABIT = {"rabbit": "cheek", "panda": "think", "bear": "cheer", "cat": "wave", "fox": "think", "tiger": "stop", "monkey": "facepalm", "bull": "cheer"}
 
 
 def draw_mascot(img, sc, t):
     """The animal listens and reacts, with a small habit of its own."""
+    if sc.get("_hook") and t < 2.2:
+        return
     _, ox = slots(sc)
     ch = CAST["mascot"]
+    trend = (sc.get("board") or {}).get("trend")
+    if trend in ("up", "down"):  # bull for a rising market, bear for a falling one
+        ch = CAST.setdefault(trend, make_animal(random.Random(CAST.get("episode", 0) + len(trend)), "bull" if trend == "up" else "bear"))
     act = direct(sc, "other", t, False)
     if 2.9 < t % 5.0 < 4.2:
         act.update(gesture=HABIT[ch["kind"]], gt=t % 5.0 - 2.9, prev=act["gesture"])
     if ch["kind"] == "fox" and act["emotion"] in ("neutral", "happy"):
         act["emotion"] = "smirk"
-    hop = abs(math.sin(t * 7)) * H * 0.014 if ch["kind"] == "rabbit" and act["emotion"] in HAPPY else 0
-    col, a = puppet(ch, t=t + 1.3, height=(FEET - CAST_TOP) * H * 0.76, flip=ox > 0.5, **act)
+    hop = abs(math.sin(t * 7)) * H * 0.016 if ch["kind"] == "rabbit" and act["emotion"] in HAPPY else 0
+    col, a = puppet(ch, t=t + 1.3, height=(HERO_H_BOARD if sc.get("board") else HERO_H) * H * 0.78, flip=ox > 0.5, **act)
     xx, _w = _walk_x(sc, ox, max(0.0, t - 0.3))
-    paste(img, col, a, xx * W, FEET * H - hop)
+    paste(img, tinted(col, sc), a, xx * W, FEET * H - hop)
 
 
 # ------------------------------------------------------------------ board: candles / facts
-def _text(img, s, x, y, size, col, th=2, maxw=None):
+_FONTS: dict = {}
+
+
+def _font(px):
+    from PIL import ImageFont
+    px = max(8, int(px))
+    if px not in _FONTS:
+        for f in ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                  "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"):
+            if os.path.exists(f):
+                _FONTS[px] = ImageFont.truetype(f, px)
+                break
+        else:
+            _FONTS[px] = ImageFont.load_default()
+    return _FONTS[px]
+
+
+def _text(img, s, x, y, px, col, maxw=None):
+    """Smooth anti-aliased text, px = font height in pixels, (x, y) = left / baseline."""
+    from PIL import Image, ImageDraw
     s = s.encode("ascii", "replace").decode()
-    (tw, _), _b = cv2.getTextSize(s, cv2.FONT_HERSHEY_DUPLEX, size, th)
+    f = _font(px)
+    d = ImageDraw.Draw(Image.new("L", (4, 4)))
+    tw = d.textlength(s, font=f)
     if maxw and tw > maxw:
-        size *= maxw / tw
-    cv2.putText(img, s, (int(x), int(y)), cv2.FONT_HERSHEY_DUPLEX, size, col, th, cv2.LINE_AA)
-
-
-def draw_board(img, sc, t):
-    b = sc.get("board") or {}
-    if not b:
+        f = _font(px * maxw / tw)
+        tw = maxw
+    h = int(px * 1.5)
+    x0, y0 = max(0, int(x) - 4), max(0, int(y - px * 1.1))
+    x1, y1 = min(img.shape[1], int(x + tw) + 6), min(img.shape[0], y0 + h)
+    if x1 <= x0 or y1 <= y0:
         return
-    pop = min(1.0, t / 0.35)
-    x0, x1 = int(W * 0.07), int(W * 0.93)
-    y0, y1 = int(H * BOARD_TOP), int(H * BOARD_BOT)
-    y0 += int((1 - pop) * 16)
-    cv2.rectangle(img, (x0, y0), (x1, y1), (222, 238, 247), -1)
-    cv2.rectangle(img, (x0, y0), (x1, y1), INK, 3, cv2.LINE_AA)
-    for y in (y0, y1):
-        cv2.line(img, (x0 - 14, y), (x1 + 14, y), (40, 62, 100), 11, cv2.LINE_AA)
-    _text(img, b.get("title", "").upper(), x0 + 18, y0 + 40, 0.85, (30, 45, 150), 2, x1 - x0 - 36)
+    roi = Image.fromarray(np.ascontiguousarray(img[y0:y1, x0:x1][..., ::-1]))
+    ImageDraw.Draw(roi).text((int(x) - x0, int(y) - y0), s, font=f, fill=tuple(col[::-1]), anchor="ls")
+    img[y0:y1, x0:x1] = np.asarray(roi)[..., ::-1]
+
+
+_NOISE: dict = {}
+INK_N, RED_N, PAPER_N = (84, 50, 30), (48, 52, 205), (228, 242, 250)
+
+
+def _wrap_px(txt, px, maxw, maxlines):
+    from PIL import Image, ImageDraw
+    d = ImageDraw.Draw(Image.new("L", (4, 4)))
+    for _try in range(5):
+        f = _font(px)
+        lines, cur = [], ""
+        for wd in txt.split():
+            nxt = (cur + " " + wd).strip()
+            if cur and d.textlength(nxt, font=f) > maxw:
+                lines.append(cur)
+                cur = wd
+            else:
+                cur = nxt
+        lines.append(cur)
+        if len(lines) <= maxlines:
+            return lines, px
+        px *= .88
+    return lines[:maxlines], px
+
+
+def _tick(img, x, y, sz, prog, col, th):
+    pts = [(x + sz * .08, y + sz * .52), (x + sz * .40, y + sz * .92), (x + sz * 1.10, y - sz * .22)]
+    seg = [math.dist(pts[0], pts[1]), math.dist(pts[1], pts[2])]
+    run, out = prog * sum(seg), [pts[0]]
+    for i in range(2):
+        if run >= seg[i]:
+            out.append(pts[i + 1])
+            run -= seg[i]
+        else:
+            f = run / seg[i]
+            out.append((pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f))
+            break
+    cv2.polylines(img, [np.array(out, np.int32)], False, col, th, cv2.LINE_AA)
+
+
+def _notepad(b, t, w, h):
+    """The notepad: spiral binding, ruled paper, news line, a checklist that ticks itself off, or a candle chart."""
+    k = K()
+    key = (w, h)
+    if key not in _NOISE:
+        _NOISE[key] = np.random.default_rng(1).normal(0, 2.2, (h, w, 1)).astype(np.float32)
+    g = np.linspace(1.03, .94, h, dtype=np.float32)[:, None, None]
+    paper = np.clip(np.array(PAPER_N, np.float32) * g + _NOISE[key], 0, 255).astype(np.uint8)
+    bind = int(h * .10)
+    def rule(y):
+        cv2.line(paper, (int(w * .02), int(y)), (int(w * .98), int(y)), (232, 208, 176), max(1, int(1.5 * k)), cv2.LINE_AA)
+
+    for dx in (0, int(5 * k)):
+        cv2.line(paper, (int(w * .085) + dx, bind), (int(w * .085) + dx, h), (150, 150, 232), max(1, int(1.6 * k)), cv2.LINE_AA)
+    cv2.rectangle(paper, (0, 0), (w, bind), (66, 60, 74), -1)
+    cv2.rectangle(paper, (0, bind - int(3 * k)), (w, bind), (96, 90, 104), -1)
+    for i in range(int(w / (30 * k))):
+        cx = int((i + .6) * 30 * k)
+        cv2.ellipse(paper, (cx, int(bind * .62)), (int(5.5 * k), int(4 * k)), 0, 0, 360, (24, 22, 30), -1, cv2.LINE_AA)
+        cv2.line(paper, (cx - int(2 * k), int(bind * .05)), (cx + int(2 * k), int(bind * 1.35)), (205, 205, 214), max(2, int(4 * k)), cv2.LINE_AA)
+        cv2.line(paper, (cx - int(2 * k), int(bind * .05)), (cx + int(2 * k), int(bind * 1.35)), (240, 240, 246), max(1, int(1.4 * k)), cv2.LINE_AA)
+    left, right = int(w * .13), int(w * .96)
+    head = str(b.get("head") or b.get("title") or "")
+    stamp = "MARKET" if b.get("type") == "candles" else "NEWS"
+    spx = h * .085
+    sw = int(spx * (4.4 if b.get("type") == "candles" else 3.3))
+    cv2.rectangle(paper, (left, int(bind + h * .045)), (left + sw, int(bind + h * .045 + spx * 1.35)), RED_N, -1, cv2.LINE_AA)
+    _text(paper, stamp, left + spx * .4, bind + h * .045 + spx * 1.05, spx * .9, (250, 250, 250), sw - spx * .8)
+    hx0 = left + sw + int(14 * k)
     if b.get("type") == "candles":
+        _text(paper, head, hx0, bind + h * .045 + spx * 1.12, h * .095, INK_N, right - hx0 - int(w * .16))
+        real = b.get("real")
         rng = random.Random(b.get("seed", 3))
         drift = {"up": 1.1, "down": -1.1}.get(b.get("trend"), 0.0)
         price, bars = 50.0, []
-        for _i in range(18):
+        for _i in range(20):
             o = price
             price = o + drift + rng.uniform(-4, 4)
             bars.append((o, price, max(o, price) + rng.uniform(.4, 3), min(o, price) - rng.uniform(.4, 3)))
+        if real:
+            bars = list(real[0])
+        up = bars[-1][1] >= bars[0][0]
+        chip = (70, 160, 40) if up else (50, 55, 215)
+        cx0, cx1 = int(w * .85), int(w * .96)
+        cv2.rectangle(paper, (cx0, int(bind + h * .04)), (cx1, int(bind + h * .04 + spx * 1.5)), chip, -1, cv2.LINE_AA)
+        label = f"{(bars[-1][1] / bars[0][0] - 1) * 100:+.1f}%" if real else ("UP" if up else "DOWN")
+        _text(paper, label, cx0 + int(8 * k), bind + h * .04 + spx * 1.15, spx * 1.0, (250, 250, 250), cx1 - cx0 - int(14 * k))
+        top, bot = int(bind + h * .22), int(h * .90)
         lo, hi = min(v[3] for v in bars), max(v[2] for v in bars)
-        top, bot = y0 + 56, y1 - 30
         yy = lambda v: int(bot - (v - lo) / (hi - lo) * (bot - top))
-        for g in range(4):
-            gy = int(top + (bot - top) * g / 3)
-            cv2.line(img, (x0 + 16, gy), (x1 - 16, gy), (190, 208, 218), 1)
-        step = (x1 - x0 - 44) / len(bars)
-        n = 1 + int(min(1.0, t / 2.2) * (len(bars) - 1))
-        for i, (o, c, h, l) in enumerate(bars[:n]):
-            if i == len(bars) - 1:
-                c += 0.8 * math.sin(t * 5)
-            cx = int(x0 + 22 + step * (i + 0.5))
+        for gi in range(4):
+            gy = int(top + (bot - top) * gi / 3)
+            cv2.line(paper, (left, gy), (right, gy), (214, 190, 160), max(1, int(1.2 * k)), cv2.LINE_AA)
+        step = (right - left) / len(bars)
+        n = 1 + int(min(1.0, t / 2.0) * (len(bars) - 1))
+        for i, (o, c, hh, ll) in enumerate(bars[:n]):
+            cxx = int(left + step * (i + .5))
             col = (70, 160, 40) if c >= o else (50, 55, 215)
-            cv2.line(img, (cx, yy(h)), (cx, yy(l)), col, 2, cv2.LINE_AA)
-            a, z = sorted((yy(o), yy(c)))
-            cv2.rectangle(img, (int(cx - step * 0.33), a), (int(cx + step * 0.33), max(z, a + 2)), col, -1)
-        _text(img, "ILLUSTRATION - not real price data", x0 + 18, y1 - 11, 0.45, (110, 110, 120), 1)
+            cv2.line(paper, (cxx, yy(hh)), (cxx, yy(ll)), col, max(2, int(2.4 * k)), cv2.LINE_AA)
+            a1, z1 = sorted((yy(o), yy(c)))
+            cv2.rectangle(paper, (int(cxx - step * .30), a1), (int(cxx + step * .30), max(z1, a1 + max(2, int(3 * k)))), col, -1)
+        _text(paper, f"{b.get('ticker')} daily candles to {real[1]} - Alpha Vantage" if real else "ILLUSTRATION - not real price data",
+              left, h * .965, h * .055, (120, 112, 112), right - left)
     else:
-        lines = b.get("lines", [])[:3]
-        for i, line in enumerate(lines):
-            if t < 0.3 + 0.5 * i:
-                break
-            y = y0 + 90 + i * 52
-            cv2.circle(img, (x0 + 30, y - 9), 7, (45, 60, 205), -1, cv2.LINE_AA)
-            _text(img, line, x0 + 50, y, 0.82, INK, 1, x1 - x0 - 70)
+        lines, hp = _wrap_px(head, h * .105, right - hx0, 2)
+        for i, ln in enumerate(lines):
+            _text(paper, ln, hx0, bind + h * .045 + spx * 1.12 + i * hp * 1.18, hp, INK_N)
+            rule(bind + h * .045 + spx * 1.12 + i * hp * 1.18 + hp * .22)
+        y0 = bind + h * .045 + spx * 1.12 + len(lines) * hp * 1.18 + h * .05
+        items = (b.get("items") or [])[:3]
+        rowh = (h - y0 - h * .03) / max(3, len(items))
+        ip = min(h * .092, rowh * .62)
+        for i, it in enumerate(items):
+            t0 = .9 + .85 * i
+            a_in = min(1.0, max(0.0, (t - t0) / .35))
+            if a_in <= 0:
+                continue
+            yb = y0 + rowh * (i + .78)
+            bx = left + int(6 * k)
+            box = int(ip * .86)
+            for (p1, p2) in (((0, 0), (1, .02)), ((1, .02), (.98, 1)), ((.98, 1), (.02, .97)), ((.02, .97), (0, 0))):
+                cv2.line(paper, (int(bx + box * p1[0]), int(yb - box + box * p1[1])), (int(bx + box * p2[0]), int(yb - box + box * p2[1])), INK_N, max(2, int(2.4 * k)), cv2.LINE_AA)
+            rule(yb + box * .16)
+            col = tuple(int(PAPER_N[c] * (1 - a_in) + INK_N[c] * a_in) for c in range(3))
+            _text(paper, it, bx + box + int(16 * k), yb - box * .08, ip, col, right - bx - box - int(24 * k))
+            _tick(paper, bx + box * .12, yb - box * .92, box * .98, min(1.0, max(0.0, (t - t0 - .45) / .3)), (60, 150, 40), max(3, int(4.6 * k)))
+    return paper
+
+
+def draw_board(img, sc, t):
+    """Notepad in the free space above the actors. Slides in, tilts a little, has a soft shadow."""
+    b = sc.get("board") or {}
+    if not b or (sc.get("_hook") and t < 3.7):  # the opening headline owns the top of the screen first
+        return
+    k = K()
+    w, h = int(W * .88), int((BOARD_BOT - BOARD_TOP) * H)
+    pop = min(1.0, t / .45)
+    pop = 1 - (1 - pop) ** 3
+    pad = int(26 * k)
+    canvas_w, canvas_h = w + 2 * pad, h + 2 * pad
+    paper = _notepad(b, t, w, h)
+    m = np.zeros((h, w), np.uint8)
+    cv2.rectangle(m, (0, 0), (w - 1, h - 1), 255, -1)
+    r = int(12 * k)
+    for cx, cy in ((r, r), (w - r - 1, r), (r, h - r - 1), (w - r - 1, h - r - 1)):
+        pass
+    m = cv2.GaussianBlur(m, (0, 0), 1.0)
+    big = np.zeros((canvas_h, canvas_w, 3), np.uint8)
+    am = np.zeros((canvas_h, canvas_w), np.uint8)
+    big[pad:pad + h, pad:pad + w] = paper
+    am[pad:pad + h, pad:pad + w] = m
+    Mx = cv2.getRotationMatrix2D((canvas_w / 2, canvas_h / 2), -.9, 1.0)
+    big = cv2.warpAffine(big, Mx, (canvas_w, canvas_h), flags=cv2.INTER_LINEAR)
+    am = cv2.warpAffine(am, Mx, (canvas_w, canvas_h), flags=cv2.INTER_LINEAR)
+    sh = cv2.GaussianBlur(np.roll(np.roll(am, int(8 * k), 0), int(5 * k), 1), (0, 0), 9 * k).astype(np.float32) / 255 * .38
+    x = int((W - canvas_w) / 2)
+    y = int(H * BOARD_TOP) - pad + int((1 - pop) * -50 * k)
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + canvas_w), min(H, y + canvas_h)
+    if x1 <= x0 or y1 <= y0:
+        return
+    sl = (slice(y0 - y, y1 - y), slice(x0 - x, x1 - x))
+    roi = img[y0:y1, x0:x1].astype(np.float32)
+    roi *= (1 - sh[sl])[..., None]
+    al = (am[sl].astype(np.float32) / 255 * pop)[..., None]
+    img[y0:y1, x0:x1] = np.clip(roi * (1 - al) + big[sl].astype(np.float32) * al, 0, 255).astype(np.uint8)
 
 
 def _wrap(text, n=34):
@@ -875,63 +1126,317 @@ def _wrap(text, n=34):
     return out + [cur]
 
 
+def _short(txt, n):
+    txt = re.sub(r"\s+", " ", str(txt)).strip(" .,;:-")
+    if len(txt) <= n:
+        return txt
+    return txt[:n].rsplit(" ", 1)[0].strip(" .,;:-")
+
+
+def _clauses(text):
+    parts = re.split(r"[.;:!?]|,| but | and | because | so ", text)
+    return [p.strip() for p in parts if len(p.split()) >= 3]
+
+
 def build_boards(story, raw, facts):
-    """Attach a board to each scene. Numbers on a board must appear in the news facts."""
+    """A notepad for every scene: the news line plus a checklist. Numbers on it must appear in the news facts."""
+    low = facts.lower()
     known = set(re.findall(r"\d+(?:\.\d+)?", facts.replace(",", "")))
+    nums_ok = lambda txt: set(re.findall(r"\d+(?:\.\d+)?", txt.replace(",", ""))) <= known
     n = len(story["scenes"])
+    charts = 0
+    auto_chart = not any(isinstance(x.get("board"), dict) and str(x["board"].get("type", "")).lower() == "candles" for x in raw)
     for i, sc in enumerate(story["scenes"]):
         rs = raw[i] if i < len(raw) else {}
         b = rs.get("board") if isinstance(rs.get("board"), dict) else {}
-        text = (sc.get("narration") or "").lower()
+        text = (sc.get("narration") or "")
+        tl = text.lower()
         kind = str(b.get("type", "")).lower()
-        lines = [str(x).strip()[:40] for x in (b.get("lines") or []) if str(x).strip()]
-        lines = [x for x in lines if set(re.findall(r"\d+(?:\.\d+)?", x.replace(",", ""))) <= known]
-        chart_words = re.search(r"\b(stocks?|shares?|price|market|index|nasdaq|dow|rally|selloff|yields?)\b", text)
-        if kind == "candles" or (not lines and chart_words and i % 2 == 1):
-            trend = b.get("trend") or ("down" if re.search(r"\b(fell|fall|drop|sank|slid|down|loss)", text)
-                                       else "up" if re.search(r"\b(rose|rise|jump|gain|surge|up|rally)", text) else "flat")
-            sc["board"] = {"type": "candles", "trend": trend, "title": str(b.get("title") or "How the price moves"), "seed": i + 3}
-        elif lines:
-            sc["board"] = {"type": "facts", "title": str(b.get("title") or "The news"), "lines": lines}
-        elif i in (1, 2) and sc.get("caption"):
-            sc["board"] = {"type": "facts", "title": "The news", "lines": _wrap(sc["caption"])[:3]}
+        head = _short(b.get("head") or b.get("title") or sc.get("caption") or (re.split(r"(?<=[.!?])\s", text)[0] if text else "The news"), 58)
+        if not nums_ok(head):
+            head = _short(sc.get("caption") or "The news", 58) if nums_ok(sc.get("caption") or "") else "The news"
+        items = [_short(x, 30) for x in (b.get("items") or b.get("lines") or []) if str(x).strip()]
+        if not items:
+            items = [_short(c, 30) for c in _clauses(text)]
+            items = sorted(items, key=lambda x: abs(len(x) - 22))[:3]
+            items = [x for x in _clauses(text) and [_short(c, 30) for c in _clauses(text)] if x in items]
+        items = [x for x in items if nums_ok(x)][:3]
+        moved = re.search(r"\b(fell|falls?|drop\w*|sank|slid|rose|rises?|jump\w*|gain\w*|surg\w*|plung\w*)\b", tl)
+        chart_words = re.search(r"\b(stocks?|shares?|share price|nasdaq|dow|s&p|rally|selloff)\b", tl)
+        if not charts and i and (kind == "candles" or (auto_chart and chart_words and moved)):
+            charts += 1
+            trend = b.get("trend") or ("down" if re.search(r"\b(fell|fall|drop|sank|slid|down|loss)", tl)
+                                       else "up" if re.search(r"\b(rose|rise|jump|gain|surge|up|rally)", tl) else "flat")
+            sc["board"] = {"type": "candles", "trend": trend, "head": _short(b.get("title") or head, 34), "seed": i + 3}
+            company, ticker = str(b.get("company", "")).strip(), str(b.get("ticker", "")).strip().upper()
+            if company and len(company) > 2 and company.lower() in low:  # only a company the news really names
+                real = real_prices(ticker)
+                if real:
+                    sc["board"].update(real=real, ticker=ticker, head=company[:34],
+                                       trend="up" if real[0][-1][1] >= real[0][-2][1] else "down")
         else:
-            sc["board"] = None
+            sc["board"] = {"type": "notepad", "head": head, "items": items}
         sc["crowd"] = False
+        sc["act"] = clean_act(rs)
+        sc["_hook"] = i == 0
+        shot = str(rs.get("shot", "")).lower()
+        sc["shot"] = shot if shot in SHOTS else ("closeup" if i % 4 == 2 else "medium" if i % 2 else "wide")
         # free every second narrator scene from the villager, so the animal mascot gets to act
         if i % 2 == 0 and sc.get("speaker") != "mei" and sc.get("companion") != "scammer":
             sc["companion"] = "none"
-        if i == n - 1:
-            sc["board"] = None
-    rotate = ["village", "market", "festival", "tea_room", "harbour", "bank_hall"]
-    last, run = None, 0
-    for i, sc in enumerate(story["scenes"]):
-        kind = pick_set(sc)
-        run = run + 1 if kind == last else 1
-        last = kind
-        if run > 2:  # never the same place three scenes in a row
-            kind = next(k for k in rotate[i % len(rotate):] + rotate if k != last)
-            last, run = kind, 1
-        sc["set"] = kind
     return story
+
+
+# ------------------------------------------------------------------ director data, real charts, fact check, sound, actions
+GESTURES = ["open", "point", "count", "wave", "cheer", "think", "stop", "shrug", "clap", "cheek", "facepalm", "none"]
+EMOTIONS = ["neutral", "happy", "laughing", "excited", "proud", "smirk", "wink", "surprised", "shocked", "scared", "worried", "sad",
+            "serious", "thinking", "suspicious", "determined", "angry"]
+LOOKS = {"viewer", "board", "friend"}
+ACTIONS = ["give_coins", "open_letter", "lock_box", "run", "ring_bell", "none"]
+SHOTS = ["wide", "medium", "closeup", "board"]
+
+DIRECT_RULES = (
+    "- DIRECT THE ACTING. EVERY scene object also has \"act\": {\"emotion\": one of " + "|".join(EMOTIONS) + ", \"gesture\": one of " + "|".join(GESTURES) +
+    ", \"look\": viewer|board|friend, \"friend_emotion\": ..., \"friend_gesture\": ..., \"action\": one of " + "|".join(ACTIONS) +
+    "} and \"shot\": one of " + "|".join(SHOTS) + ". The acting must match the words: count for listed points, point for a number on the board, "
+    "stop for a warning, never smile at bad news. Use 'action' only when the narration really describes it. Use closeup for emotion, board for a key number.\n"
+    "- EVERY scene object also has \"place\": village|shop|bank_hall|temple|market|tea_room|harbour|festival|night_alley|trading_floor, "
+    "matching what is said. Use at least four places; trading_floor in one scene at most, and only for exchange news.\n"
+    "- Scene 1 is the hook: the single most surprising supplied fact, in under 10 words if possible.\n"
+    "- When a scene is about one listed company's share price, its board may be {\"type\":\"candles\",\"company\":\"name as in the facts\",\"ticker\":\"US symbol\"}.\n"
+)
+
+
+def clean_act(rs):
+    a = rs.get("act") if isinstance(rs.get("act"), dict) else {}
+    pick = lambda key, ok: str(a.get(key, "")).lower() if str(a.get(key, "")).lower() in ok else None
+    return {"emotion": pick("emotion", EMOTIONS), "gesture": pick("gesture", GESTURES), "look": pick("look", LOOKS),
+            "friend_emotion": pick("friend_emotion", EMOTIONS), "friend_gesture": pick("friend_gesture", GESTURES), "action": pick("action", ACTIONS)}
+
+
+_PRICES: dict = {}
+
+
+def real_prices(ticker):
+    """Daily candles from Alpha Vantage (needs ALPHAVANTAGE_API_KEY). Returns (bars, last_date) or None."""
+    key = os.environ.get("ALPHAVANTAGE_API_KEY")
+    ticker = re.sub(r"[^A-Z.]", "", str(ticker).upper())[:6]
+    if not key or not ticker:
+        return None
+    if ticker not in _PRICES:
+        try:
+            r = requests.get("https://www.alphavantage.co/query", timeout=20,
+                             params={"function": "TIME_SERIES_DAILY", "symbol": ticker, "outputsize": "compact", "apikey": key})
+            series = r.json()["Time Series (Daily)"]
+            days = sorted(series)[-22:]
+            _PRICES[ticker] = ([tuple(float(series[d][k]) for k in ("1. open", "4. close", "2. high", "3. low")) for d in days], days[-1])
+        except Exception:  # noqa: BLE001
+            _PRICES[ticker] = None
+    return _PRICES[ticker]
+
+
+def number_problems(story, facts):
+    """Numbers spoken or shown that are not in the source facts. Imagined examples and counts up to 10 are ignored."""
+    clean = lambda s: s.replace(",", "")
+    known = set(re.findall(r"\d+(?:\.\d+)?", clean(facts)))
+    known |= {k.rstrip("0").rstrip(".") for k in known if "." in k}
+    bad = []
+    for sc in story.get("scenes", []):
+        texts = [s for s in re.split(r"(?<=[.!?])\s+", sc.get("narration", "")) if not re.search(r"\b(imagine|say you|suppose)\b", s, re.I)]
+        texts += (sc.get("board") or {}).get("lines", [])
+        for t in texts:
+            for n in re.findall(r"\d+(?:\.\d+)?", clean(t)):
+                if n in known or ("." not in n and int(n) <= 10) or n == "401":
+                    continue
+                bad.append(n)
+    return sorted(set(bad))
+
+
+def add_sound(path, story, bounds):
+    """Quiet ambience for each set plus small effects, mixed into the finished 16-bit WAV."""
+    with wave.open(str(path), "rb") as w:
+        pr = w.getparams()
+        if pr.sampwidth != 2:
+            return False
+        data = np.frombuffer(w.readframes(pr.nframes), "<i2").astype(np.float32).reshape(-1, pr.nchannels) / 32768.0
+    sr, n = pr.framerate, len(data)
+    out = np.zeros(n, np.float32)
+    rng = np.random.default_rng(11)
+
+    def smooth(x, hz):
+        k = max(1, int(sr / hz))
+        c = np.cumsum(np.concatenate([np.zeros(k), x]))
+        return ((c[k:] - c[:-k]) / k).astype(np.float32)
+
+    def add(at, sig, vol):
+        i = int(at * sr)
+        if 0 <= i < n:
+            m = min(len(sig), n - i)
+            out[i:i + m] += sig[:m] * vol
+
+    def tone(f, dur, decay):
+        t = np.arange(int(dur * sr)) / sr
+        return (np.sin(2 * np.pi * f * t) * np.exp(-t * decay)).astype(np.float32)
+
+    bell = tone(880, 1.0, 4) + .6 * tone(1320, 1.0, 5) + .3 * tone(2210, 1.0, 7)
+    coin = tone(2600, .18, 25) + tone(3900, .18, 30)
+    step = smooth(rng.normal(0, 1, int(.06 * sr)), 500) * np.exp(-np.linspace(0, 6, int(.06 * sr))).astype(np.float32)
+    for sc, (a, b) in zip(story["scenes"], bounds):
+        i0, i1 = int(a * sr), min(n, int(b * sr))
+        ln = i1 - i0
+        if ln <= 0:
+            continue
+        kind = sc.get("set", "village")
+        t = np.arange(ln) / sr
+        noise = rng.normal(0, 1, ln).astype(np.float32)
+        if kind == "temple":
+            add(a + .6, bell, .02)
+        if kind == "harbour":
+            amb = smooth(noise, 500) * (.6 + .4 * np.sin(2 * np.pi * .3 * t))
+        elif kind in ("market", "festival", "trading_floor"):
+            amb = smooth(noise, 900) * (.5 + .5 * np.abs(smooth(rng.normal(0, 1, ln), 6)) * 8)
+        elif kind == "night_alley":
+            amb = .25 * np.sin(2 * np.pi * 4200 * t) * (np.sin(2 * np.pi * 14 * t) > .3) * (np.sin(2 * np.pi * .9 * t) > 0)
+        else:
+            amb = smooth(noise, 350) * .35
+        fade = np.minimum(1, np.minimum(t, t[::-1]) / .3)
+        out[i0:i1] += (amb * fade).astype(np.float32) * .022
+        if kind in ("village", "market"):
+            for k in range(int((b - a) / 1.7)):
+                add(a + .5 + k * 1.7, tone(3100 + 300 * (k % 3), .12, 18), .012)
+        if sc.get("board"):
+            add(a + .25, bell, .018)
+        act = (sc.get("act") or {}).get("action")
+        if act == "ring_bell":
+            for k in range(3):
+                add(a + .6 + k * .35, bell, .045)
+        if act == "give_coins":
+            for k in range(6):
+                add(a + .9 + k * .16, coin, .03)
+        if act == "lock_box":
+            add(a + 1.4, step, .25)
+        if act == "run" or sc.get("action") == "walk":
+            for k in range(6):
+                add(a + .15 + k * .26, step, .10)
+    data = np.clip(data + out[:, None], -.98, .98)
+    with wave.open(str(path), "wb") as w:
+        w.setparams(pr)
+        w.writeframes((data * 32767).astype("<i2").tobytes())
+    return True
+
+
+def _coin(img, x, y, r):
+    cv2.circle(img, (int(x), int(y)), r, (50, 185, 240), -1, cv2.LINE_AA)
+    cv2.circle(img, (int(x), int(y)), r, (25, 90, 150), max(1, r // 8), cv2.LINE_AA)
+    cv2.circle(img, (int(x), int(y)), r // 2, (110, 220, 255), max(1, r // 8), cv2.LINE_AA)
+
+
+def draw_action(img, sc, t):
+    act = (sc.get("act") or {}).get("action")
+    if not act or act == "none" or t < .5:
+        return
+    k = K()
+    hx, ox = slots(sc)
+    th = lambda v: max(1, int(v * k))
+    if act == "give_coins":
+        y = H * (FEET - .17)
+        for i in range(6):
+            q = (t - .8 - i * .16) / .8
+            if 0 <= q <= 1:
+                _coin(img, (hx + (ox - hx) * q) * W, y - math.sin(q * math.pi) * H * .06, th(20))
+    elif act == "open_letter":
+        q = min(1.0, (t - .5) / .6)
+        cx, cy, w = int(W * .5), int(H * .60), th(44)
+        if q > .3:
+            cv2.rectangle(img, (cx - w + th(12), cy - int(th(100) * q)), (cx + w - th(12), cy + th(24)), (228, 240, 248), -1)
+            for i in range(4):
+                yy = cy - int(th(100) * q) + th(20) + i * th(20)
+                cv2.line(img, (cx - th(38), yy), (cx + th(38) - (i % 2) * th(22), yy), (80, 70, 80), th(3), cv2.LINE_AA)
+        body = np.array([(cx - w, cy - th(16)), (cx, cy + th(22)), (cx + w, cy - th(16)), (cx + w, cy + th(50)), (cx - w, cy + th(50))], np.int32)
+        cv2.fillPoly(img, [body], (150, 205, 232), cv2.LINE_AA)
+        cv2.polylines(img, [body], True, INK, th(3), cv2.LINE_AA)
+    elif act == "lock_box":
+        cx, cy = int(W * .5), int(H * .66)
+        cv2.rectangle(img, (cx - th(54), cy - th(34)), (cx + th(54), cy + th(36)), (60, 100, 150), -1)
+        cv2.rectangle(img, (cx - th(54), cy - th(34)), (cx + th(54), cy + th(36)), INK, th(3), cv2.LINE_AA)
+        lift = int(th(26) * max(0, 1 - max(0, t - 1.0) / .4))
+        cv2.ellipse(img, (cx, cy - th(8) - lift), (th(15), th(19)), 0, 180, 360, (190, 190, 196), th(7), cv2.LINE_AA)
+        cv2.rectangle(img, (cx - th(21), cy - th(8)), (cx + th(21), cy + th(25)), (50, 185, 240), -1)
+        cv2.circle(img, (cx, cy + th(8)), th(5), INK, -1, cv2.LINE_AA)
+    elif act == "ring_bell":
+        cx, cy = int(W * .5), int(H * .50)
+        a = math.sin(t * 14) * .35
+        pts = np.array([(-34, 40), (-24, 24), (-20, -16), (-8, -30), (8, -30), (20, -16), (24, 24), (34, 40)], np.float32) * k * 1.1
+        R = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]], np.float32)
+        pp = (pts @ R.T + (cx, cy)).astype(np.int32)
+        cv2.fillPoly(img, [pp], (50, 185, 240), cv2.LINE_AA)
+        cv2.polylines(img, [pp], True, INK, th(3), cv2.LINE_AA)
+        for sd in (-1, 1):
+            cv2.ellipse(img, (cx + int(sd * 50 * k), cy + th(6)), (th(9), th(24)), 0, 90 if sd < 0 else -90, 270 if sd < 0 else 90, (60, 210, 255), th(4), cv2.LINE_AA)
+
+
+def shot_zoom(img, sc, t):
+    """Camera shot on the finished frame: (zoom, focus x, focus y) eased in."""
+    shot = sc.get("shot", "wide")
+    if sc.get("_hook") or shot == "wide":
+        return img
+    hx, ox = slots(sc)
+    sx = hx if sc.get("speaker", "haru") == "haru" or sc.get("companion", "none") == "none" else ox
+    z, fx, fy = {"medium": (1.10, sx, .60), "closeup": (1.26 if sc.get("companion", "none") == "none" else 1.14, sx, .58), "board": (1.10, .5, BOARD_TOP + .05)}[shot]
+    k = min(1.0, t / .6)
+    z = 1 + (z - 1) * k * k * (3 - 2 * k)
+    h, w = img.shape[:2]
+    cw, ch = w / z, h / z
+    x0 = min(max(fx * w - cw / 2, 0), w - cw)
+    y0 = min(max(fy * h - ch / 2, 0), h - ch)
+    M = np.array([[z, 0, -x0 * z], [0, z, -y0 * z]], np.float32)
+    return cv2.warpAffine(img, M, (w, h), flags=cv2.INTER_LINEAR)
 
 
 # ------------------------------------------------------------------ story-based painted sets
 SETS = {
-    "night_alley": r"\b(scam|fraud|phishing|fake|steal|stolen|hack|password|code|impersonat)",
-    "bank_hall": r"\b(bank|loan|mortgage|credit|interest|rate|fed|federal|debt|apr)",
-    "tea_room": r"\b(budget|sav\w+|retire\w*|401|paycheck|rent|subscription|fees?|household|family)",
-    "harbour": r"\b(oil|trade|tariff|ship\w*|export|import|supply|global|china)",
-    "festival": r"\b(ipo|listing|debut|public offering|launch|first day|record)",
-    "market": r"\b(price|shop\w*|store|retail|food|inflation|sales|company|earnings|revenue)",
+    "night_alley": r"\b(scam\w*|fraud\w*|phishing|fake|steal\w*|stolen|hack\w*|password|impersonat\w*)",
+    "bank_hall": r"\b(banks?|loans?|mortgages?|credit|interest rates?|federal reserve|the fed|debt|apr)\b",
+    "tea_room": r"\b(budget\w*|sav\w+|retire\w*|401|paycheck|rent|subscription\w*|household|family)\b",
+    "shop": r"\b(shop\w*|stores?|retail\w*|buy\w*|sell\w*|price tags?|grocer\w*|consumer\w*|bill|fees?)\b",
+    "temple": r"\b(wait\w*|patien\w*|long[- ]term|rules?|law|regulat\w*|court|check|verify|official)\b",
+    "harbour": r"\b(oil|trade war|tariffs?|shipping|exports?|imports?|supply chain)\b",
+    "festival": r"\b(ipo|listing|debut|public offering|launch\w*|celebrat\w*)\b",
+    "market": r"\b(food|inflation|vendors?|farm\w*|harvest)\b",
+    "trading_floor": r"\b(stock exchange|stock market|nasdaq|dow jones|wall street|traders?|trading floor|s&p)\b",
 }
+TOUR = ["village", "shop", "temple", "market", "tea_room", "harbour", "festival", "bank_hall"]
 
 
 def pick_set(sc):
+    """Place named by the words of this scene; '' if the words name no place."""
     blob = " ".join([sc.get("narration", ""), sc.get("caption", ""), sc.get("stock_query", "")]).lower()
     scores = {k: len(re.findall(v, blob)) for k, v in SETS.items()}
     best = max(scores, key=scores.get)
-    return best if scores[best] else "village"
+    return best if scores[best] else ""
+
+
+def assign_places(story, raw, episode):
+    """At least four different places per video, never three scenes in a row, trading floor once at most."""
+    tour = TOUR[episode % len(TOUR):] + TOUR[:episode % len(TOUR)]
+    used, floor, history = [], 0, []
+    for i, sc in enumerate(story["scenes"]):
+        rs = raw[i] if i < len(raw) else {}
+        kind = str(rs.get("place", "")).lower()
+        kind = kind if kind in SETS or kind == "village" else pick_set(sc) or (history[-1] if i % 2 else "")
+        if i == 0 and not kind:
+            kind = "village"
+        too_long = len(history) >= 2 and history[-1] == history[-2] == kind
+        too_often = history.count(kind) >= 3
+        if not kind or too_long or too_often or (kind == "trading_floor" and floor):
+            kind = next((k for k in tour if k not in used), next(k for k in tour if not history or k != history[-1]))
+        floor += kind == "trading_floor"
+        used.append(kind)
+        history.append(kind)
+        sc["set"] = kind
+        if i and kind != history[-2] and (sc.get("act") or {}).get("action") in (None, "none") and i % 3 == 1:
+            sc["action"] = "walk"
+    return story
 
 
 class VillageScene:
@@ -945,7 +1450,7 @@ class VillageScene:
         self.night = self.kind == "night_alley" or sc.get("music") == "tense"
         self.rng = random.Random(CAST.get("episode", 0) * 37 + sum(map(ord, self.kind)))
         self.u = w / 936.0
-        self.lanterns, self.smoke, self.water, self.walkers = [], [], None, []
+        self.lanterns, self.smoke, self.water, self.walkers, self.cat_at = [], [], None, [], None
         self.base = np.zeros((h, w, 3), np.uint8)
         getattr(self, "_" + self.kind)()
         self.clutter()
@@ -1146,6 +1651,138 @@ class VillageScene:
                                  make_character(self.rng, self.rng.random() < .5), y + .008 * i, size))
 
     # ---- sets
+    def _shop(self):
+        wood = (44, 72, 112) if not self.cn else (40, 46, 132)
+        self._interior((178, 208, 230), wood, (82, 120, 164))
+        for x0 in (.035, .70):  # goods on shelves
+            self.rect(x0, .31, x0 + .265, .63, (46, 66, 100))
+            for r, y in enumerate((.375, .455, .535, .615)):
+                self.rect(x0, y, x0 + .265, y + .009, (70, 108, 156))
+                for i in range(5):
+                    x = x0 + .03 + i * .051
+                    if r % 2:
+                        self.jar(x, y - .017, .55, self.rng.choice([(130, 110, 70), (70, 90, 150), (90, 140, 100), (180, 190, 200)]))
+                    else:
+                        col = self.rng.choice([(60, 60, 180), (120, 90, 50), (80, 140, 90), (60, 160, 220), (150, 90, 150)])
+                        for k in range(3):
+                            self.rect(x - .02, y - .014 * (k + 1), x + .02, y - .014 * k, _tone(col, 1 + k * .12))
+        self.window(.385, .33, .615, .50, wood, (232, 214, 170))
+        for i in range(5):
+            x = .33 + i * .068
+            self.poly([(x, .29), (x + .064, .29), (x + .062, .345), (x + .032, .357), (x + .002, .345)], (60, 55, 185) if i % 2 == 0 else (222, 236, 244))
+        self.rect(.30, .565, .70, .66, (60, 94, 142))
+        self.rect(.285, .552, .715, .572, (96, 142, 196))
+        for i in range(3):
+            self.rect(.325 + i * .125, .59, .425 + i * .125, .645, (48, 76, 120))
+        for x, col in ((.35, (60, 70, 210)), (.39, (50, 150, 235)), (.43, (70, 170, 100))):
+            for r in range(2):
+                for i in range(3 - r):
+                    self.dot(x - .012 + i * .012 + r * .006, .547 - r * .008, 7, col)
+        self.jar(.66, .533, .7, (90, 120, 170))
+        self.cat_at = (.58 * self.w, .549 * self.h)
+        for x in (.31, .69):
+            self.lantern(x, .30, 21)
+
+    def _temple(self):
+        self.sky()
+        self.mountains()
+        self.paving(.64, (158, 180, 196))
+        self.tree(.07, .66, 1.1, True)
+        self.tree(.93, .66, 1.1, not self.cn)
+        red = (52, 62, 176)
+        for i in range(4):
+            self.rect(.20 - i * .016, .625 + i * .009, .80 + i * .016, .634 + i * .009, _tone((170, 190, 204), 1 - i * .05))
+        self.rect(.22, .50, .78, .625, (200, 222, 236))
+        self.rect(.43, .535, .57, .625, (46, 50, 84))
+        for x in (.245, .34, .43, .57, .66, .755):
+            self.rect(x - .011, .50, x + .011, .625, red)
+        for x in (.293, .707):
+            self.window(x - .028, .535, x + .028, .59, _tone(red, .8))
+        self.roof(.5, .502, .31, .055, (66, 70, 156) if self.cn else (84, 74, 66))
+        self.rect(.33, .405, .67, .447, (200, 222, 236))
+        for x in (.35, .44, .56, .65):
+            self.rect(x - .008, .405, x + .008, .447, red)
+        self.roof(.5, .408, .22, .05, (66, 70, 156) if self.cn else (84, 74, 66))
+        for x in (.14, .86):  # stone lanterns
+            stone = (140, 146, 150)
+            self.rect(x - .012, .69, x + .012, .76, stone)
+            self.rect(x - .032, .76, x + .032, .775, stone)
+            self.rect(x - .026, .655, x + .026, .692, stone)
+            self.rect(x - .012, .663, x + .012, .684, (110, 205, 250))
+            self.poly([(x - .048, .657), (x, .626), (x + .048, .657)], _tone(stone, .8))
+        self.poly([(.44, .715), (.56, .715), (.545, .742), (.455, .742)], (66, 100, 128))  # incense burner
+        self.rect(.43, .708, .57, .718, (80, 130, 165))
+        for x in (.47, .5, .53):
+            self.seg((x, .71), (x, .682), (70, 90, 190), 3)
+            self.smoke.append((x, .682, self.rng.random()))
+        for x in (.36, .64):
+            self.lantern(x, .505, 17)
+
+    def cat(self, out, pt, t, k):
+        """A shop cat asleep on the counter: it breathes and flicks its tail."""
+        x, y = pt(*self.cat_at)
+        u = self.u * k
+        col, line = (70, 140, 220), (25, 50, 90)
+        br = 2.5 * math.sin(t * 2.2)
+        tail = np.array([(x + 34 * u, y), (x + 62 * u, y - 4 * u), (x + (68 + 9 * math.sin(t * 3)) * u, y - (30 + 8 * math.sin(t * 3)) * u)], np.int32)
+        cv2.polylines(out, [tail], False, col, max(3, int(11 * u)), cv2.LINE_AA)
+        cv2.ellipse(out, (x, int(y - 14 * u)), (int(44 * u), int((23 + br) * u)), 0, 0, 360, col, -1, cv2.LINE_AA)
+        cv2.ellipse(out, (x, int(y - 14 * u)), (int(44 * u), int((23 + br) * u)), 0, 0, 360, line, 1, cv2.LINE_AA)
+        hx, hy = int(x - 34 * u), int(y - 24 * u)
+        for d in (-1, 1):
+            ear = np.array([(hx + d * 5 * u, hy - 15 * u), (hx + d * 17 * u, hy - 30 * u), (hx + d * 19 * u, hy - 7 * u)], np.int32)
+            cv2.fillPoly(out, [ear], col, cv2.LINE_AA)
+        cv2.circle(out, (hx, hy), int(20 * u), col, -1, cv2.LINE_AA)
+        for d in (-1, 1):
+            cv2.ellipse(out, (int(hx + d * 8 * u), int(hy - 1 * u)), (int(5 * u), int(3 * u)), 0, 0, 180, line, 2, cv2.LINE_AA)
+
+    def _trading_floor(self):
+        wood = (48, 60, 96) if not self.cn else (38, 40, 110)
+        self._interior((168, 196, 214), wood, (92, 108, 140))
+        self.rect(.08, .07, .92, .262, (40, 30, 28))
+        for r, y in enumerate((.115, .165, .215)):
+            x = .11
+            while x < .86:
+                up = self.rng.random() > .5
+                col = (90, 200, 80) if up else (70, 80, 230)
+                for k in range(3):
+                    self.rect(x + k * .014, y - .012, x + k * .014 + .009, y + .012, (170, 190, 205), False)
+                self.poly([(x + .052, y + (.009 if up else -.009)), (x + .07, y + (.009 if up else -.009)), (x + .061, y - (.011 if up else -.011))], col, False)
+                x += .13
+        for x0 in (.04, .76):  # screens with candles
+            self.rect(x0, .33, x0 + .20, .47, (52, 40, 34))
+            self.rect(x0 + .008, .337, x0 + .192, .463, (70, 46, 30), False)
+            price = .41
+            for i in range(11):
+                new = min(.44, max(.355, price + self.rng.uniform(-.022, .022)))
+                col = (90, 200, 80) if new < price else (70, 80, 230)
+                xx = x0 + .02 + i * .0158
+                self.seg((xx, min(price, new) - .01), (xx, max(price, new) + .01), col, 2)
+                self.rect(xx - .005, min(price, new), xx + .005, max(price, new) + .002, col, False)
+                price = new
+        self.pagoda(.5, .60, .7)
+        self.rect(.30, .60, .70, .66, (58, 80, 128))
+        for i in range(8):
+            self.rect(.32 + i * .047, .575, .355 + i * .047, .60, (70, 52, 40))
+            self.rect(.324 + i * .047, .579, .351 + i * .047, .596, (130, 180, 90) if i % 3 else (90, 100, 220), False)
+        for side, x in ((1, .13), (-1, .87)):  # bronze bull and bear statues
+            bronze = (60, 120, 170) if side == 1 else (70, 92, 116)
+            self.rect(x - .08, .655, x + .08, .70, (120, 130, 140))
+            self.poly([(x - .07, .63), (x - .05, .605), (x + .03 * side, .60), (x + .06 * side, .615), (x + .06, .645), (x - .06, .655)], bronze)
+            for dx in (-.045, -.02, .025, .048):
+                self.seg((x + dx, .635), (x + dx, .657), _tone(bronze, .8), 13)
+            hx = x + .07 * side
+            cv2.circle(self.base, self.P(hx, .612), int(30 * self.u), bronze, -1, cv2.LINE_AA)
+            if side == 1:
+                for d in (-1, 1):
+                    self.seg((hx + d * .02, .600), (hx + d * .045, .578), (200, 228, 242), 7)
+            else:
+                for d in (-1, 1):
+                    self.dot(hx + d * .022, .597, 11, bronze)
+            self.dot(hx + .008 * side, .608, 4, (30, 30, 36))
+        for x in (.25, .75):
+            self.lantern(x, .31, 20)
+
     def _village(self):
         self.sky()
         self.mountains()
@@ -1347,7 +1984,7 @@ class VillageScene:
         self.seg((x - wd, y), (x + wd, y - ht), (60, 98, 140), 6 * k)
 
     def clutter(self):
-        if self.kind in ("village", "market", "night_alley", "festival", "harbour"):
+        if self.kind in ("village", "market", "night_alley", "festival", "harbour", "temple"):
             y = .80 if self.kind == "harbour" else .785
             self.crate(.04, y, 1.1)
             self.crate(.06, y - .037, .8)
@@ -1365,7 +2002,7 @@ class VillageScene:
             for i in range(4):
                 q = (t * .22 + i / 4 + ph) % 1
                 c = pt(x * self.w + (18 * q + 7 * math.sin(q * 7)) * self.u, y * self.h - 95 * q * self.u)
-                r = int(5 + 11 * q)
+                r = max(2, int((5 + 11 * q) * K()))
                 x0, y0 = max(0, c[0] - r), max(0, c[1] - r)
                 roi = out[y0:c[1] + r, x0:c[0] + r]
                 if roi.size:
@@ -1373,13 +2010,14 @@ class VillageScene:
                     cv2.circle(m, (c[0] - x0, c[1] - y0), r, 255, -1, cv2.LINE_AA)
                     al = cv2.GaussianBlur(m, (0, 0), 3).astype(np.float32)[..., None] / 255 * .55 * (1 - q)
                     roi[:] = (roi * (1 - al) + 232 * al).astype(np.uint8)
-        if self.kind not in ("bank_hall", "tea_room", "night_alley"):
+        if self.kind not in ("bank_hall", "tea_room", "night_alley", "trading_floor", "shop"):
             for i in range(4):
                 x = ((t * .035 + i * .06) % 1.3 - .1) * out.shape[1]
                 y = out.shape[0] * (.17 + .025 * (i % 3)) + 7 * math.sin(t * 2 + i)
                 flap = 8 * math.sin(t * 9 + i * 2)
-                wing = np.array([(x - 13, y - flap), (x - 5, y - 2 - flap * .3), (x, y + 2), (x + 5, y - 2 - flap * .3), (x + 13, y - flap)], np.int32)
-                cv2.polylines(out, [wing], False, (70, 56, 60), 2, cv2.LINE_AA)
+                kk = K()
+                wing = (np.array([(x / kk - 13, y / kk - flap), (x / kk - 5, y / kk - 2 - flap * .3), (x / kk, y / kk + 2), (x / kk + 5, y / kk - 2 - flap * .3), (x / kk + 13, y / kk - flap)]) * kk).astype(np.int32)
+                cv2.polylines(out, [wing], False, (70, 56, 60), max(1, int(2 * kk)), cv2.LINE_AA)
 
     def _finish(self):
         img = self.base
@@ -1413,14 +2051,14 @@ class VillageScene:
             for j in range(70):
                 x = (j * 137 + t * (20 + j % 5 * 6)) % self.w
                 y = self.h * (y0 + (y1 - y0) * ((j * 0.618) % 1))
-                cv2.line(over, pt(x, y), pt(x + 16 + 12 * math.sin(t * 2 + j), y), (250, 240, 220), 2, cv2.LINE_AA)
+                cv2.line(over, pt(x, y), pt(x + 16 + 12 * math.sin(t * 2 + j), y), (250, 240, 220), max(1, int(2 * K())), cv2.LINE_AA)
         for x, y, r, ph in self.lanterns:
             a = math.sin(t * 1.8 + ph) * .22
             top, c = pt(x, y), pt(x + math.sin(a) * r * 2.3, y + math.cos(a) * r * 2.3)
             R = max(3, int(r * kx))
-            cv2.line(over, top, c, (40, 40, 48), 2, cv2.LINE_AA)
+            cv2.line(over, top, c, (40, 40, 48), max(1, int(2 * K())), cv2.LINE_AA)
             cv2.circle(over, c, int(R * 2.1), (90, 170, 250), -1, cv2.LINE_AA)
-        glow = cv2.GaussianBlur(over, (0, 0), 8)
+        glow = cv2.GaussianBlur(over, (0, 0), 8 * K())
         cv2.addWeighted(glow, .28 if not self.night else .45, out, .72 if not self.night else .55, 0, out)
         for x, y, r, ph in self.lanterns:
             a = math.sin(t * 1.8 + ph) * .22
@@ -1442,13 +2080,25 @@ class VillageScene:
             px, py = pt(((x0 + sp * t) % 1.2 - .1) * self.w, self.h * y)
             paste(out, col, al, px, py)
         self.life(out, pt, t)
-        indoor = self.kind in ("bank_hall", "tea_room")
+        if self.cat_at:
+            self.cat(out, pt, t, kx)
+        if self.kind == "trading_floor":
+            kk = K()
+            y = int(H_ * .285)
+            cv2.rectangle(out, (0, int(y - 17 * kk)), (W_, int(y + 17 * kk)), (36, 28, 26), -1)
+            for i in range(8):
+                x = int(((i * 170 - t * 70) % (W_ / kk + 170)) * kk) - int(150 * kk)
+                up = i % 3 != 1
+                col = (90, 200, 80) if up else (70, 80, 230)
+                _text(out, ("MARKET", "STOCKS", "TRADE", "SHARES")[i % 4], x, y + 8 * kk, 22 * kk, (225, 232, 240))
+                cv2.fillPoly(out, [(np.array([(92, 7 if up else -7), (110, 7 if up else -7), (101, -9 if up else 9)]) * kk + (x, y)).astype(np.int32)], col, cv2.LINE_AA)
+        indoor = self.kind in ("bank_hall", "tea_room", "trading_floor", "shop")
         for j, (x, y, ph) in enumerate(self.dust):
             q = pt((x + (8 if indoor else 30) * t + 20 * math.sin(t + ph)) % self.w, (y + (-10 if indoor or self.night else 42) * t) % self.h)
             if indoor or self.night:
-                cv2.circle(out, q, 2, (170, 230, 255), -1, cv2.LINE_AA)
+                cv2.circle(out, q, max(2, int(2 * K())), (170, 230, 255), -1, cv2.LINE_AA)
             elif self.kind != "harbour":
-                cv2.ellipse(out, q, (6, 3), int(ph * 60 + t * 90) % 360, 0, 360, (96, 170, 120) if self.cn and j % 2 else (206, 188, 250), -1, cv2.LINE_AA)
+                cv2.ellipse(out, q, (max(3, int(6 * K())), max(2, int(3 * K()))), int(ph * 60 + t * 90) % 360, 0, 360, (96, 170, 120) if self.cn and j % 2 else (206, 188, 250), -1, cv2.LINE_AA)
         return out
 
 
@@ -1460,9 +2110,9 @@ NEWS_RULES = (
     "- Cover the core: WHO did WHAT, WHEN, HOW MUCH (only if supplied), WHY, who is affected, what happens next.\n"
     "- Never invent figures, dates or quotes. Use your own words. Name the source once. No buy or sell advice.\n"
     "- $hero is a storyteller, not an adviser. Mei asks what the viewer is thinking in about one scene in three; set 'speaker' to haru or mei.\n"
-    "- EVERY scene object also has \"board\": {\"type\":\"facts\"|\"candles\"|\"none\",\"title\":\"max 22 chars\","
-    "\"lines\":[up to 3 short key facts, max 32 chars each],\"trend\":\"up\"|\"down\"|\"flat\"}. Use facts for names and numbers, "
-    "candles only when the scene is about a price or market move.\n"
+    "- EVERY scene object also has \"board\": {\"head\": the news of this scene in max 55 characters, \"items\": [up to 3 checklist points, max 28 characters each, "
+    "that the viewer can tick off: names, numbers, steps or things to check], \"type\": \"notepad\"|\"candles\", \"trend\": \"up\"|\"down\"|\"flat\"}. "
+    "Use candles in at most ONE scene, only when it is about a share price moving. All other scenes use notepad.\n"
 )
 NEWS_SPINES = [
     ("HEADLINE", "For about $seconds seconds: 1 the most surprising fact from the news; 2 exactly what happened (who, what, when); "
@@ -1520,7 +2170,7 @@ def install(g):
         new_cast(int(state.get("episode", 0)))
         cfg["voices"]["en"], cfg["voices"]["guest"] = CAST["voices"]
         angle = re.sub(r"(?:TALE CAST|VISUAL MASCOTS).*?(?=ENDING for|SOLO EPISODE|Build the episode|$)", "", brief.get("angle", ""), flags=re.S)
-        brief["angle"] = angle + NEWS_RULES.replace("$hero", cfg.get("character_name", "Haru"))
+        brief["angle"] = angle + NEWS_RULES.replace("$hero", cfg.get("character_name", "Haru")) + DIRECT_RULES
         text = article_text(brief.get("sources"))
         if text:
             brief["facts"] = list(brief.get("facts", [])) + ["SOURCE ARTICLE (use its facts, never copy its sentences): " + text]
@@ -1535,7 +2185,7 @@ def install(g):
     def clean_story(d):
         story = prev_clean(d)
         raw = [x for x in (d.get("scenes") or []) if str(x.get("narration", "")).strip()]
-        return build_boards(story, raw, run["facts"])
+        return assign_places(build_boards(story, raw, run["facts"]), raw, CAST.get("episode", 0))
 
     g["clean_story"] = clean_story
 
@@ -1556,10 +2206,9 @@ def install(g):
 
     def layout_props(sc, hero_x, comp_x):
         out = []
-        if sc.get("board"):
-            out.append(("@board", 0, 0, 1.0, 0.0, True))
         if comp_x is None:
             out.append(("@mascot", 0, 0, 1.0, 0.0, True))
+        out.append(("@action", 0, 0, 1.0, 0.0, False))
         for i, item in enumerate(out):  # keep each token tied to its own scene
             out[i] = (item[0] + ":" + str(id(sc)),) + item[1:]
         _SCENES[str(id(sc))] = sc
@@ -1573,7 +2222,7 @@ def install(g):
         kind, key = name.split(":")
         sc = _SCENES.get(key)
         if sc is not None:
-            (draw_board if kind == "@board" else draw_mascot)(img, sc, t)
+            {"@board": draw_board, "@mascot": draw_mascot, "@action": draw_action}[kind](img, sc, t)
 
     def paste_sprite(img, col, msk, cx, fy):
         if isinstance(col, Sprite):
@@ -1581,6 +2230,46 @@ def install(g):
         return prev_paste(img, col, msk, cx, fy)
 
     sb.layout_props = layout_props
+    sb.make_caption = lambda *a, **k: None  # the notepad replaces the old caption strip
+
+    prev_mix = g["make_mix"]
+
+    def make_mix(voice_wav, out_wav, seed, story=None, bounds=None):
+        result = prev_mix(voice_wav, out_wav, seed, story, bounds)
+        if story is not None and bounds is not None:
+            try:
+                if not add_sound(out_wav, story, bounds):
+                    log("  extra sound skipped: WAV is not 16-bit")
+            except Exception as e:  # noqa: BLE001
+                log(f"  extra sound skipped: {str(e)[:100]}")
+        return result
+
+    g["make_mix"] = make_mix
+
+    prev_process = sb._Fx.process
+
+    def process(self, fr, i):
+        fr = prev_process(self, fr, i)
+        t = i / g["FPS"]
+        si = self._scene(t)
+        sc, age = self.scenes[si], max(0.0, t - self.starts[si])
+        fr = np.ascontiguousarray(shot_zoom(fr, sc, age))
+        draw_board(fr, sc, age)
+        return fr
+
+    sb._Fx.process = process
+
+    prev_upload = g["upload_youtube"]
+
+    def upload(video, story, lang, credits, privacy, thumb=None):
+        bad = number_problems(story, run["facts"])
+        if bad:  # go straight to the base uploader, because studio_fix forces public
+            log(f"  FACT CHECK: numbers not found in the source: {', '.join(bad)} -> uploading PRIVATE for your review")
+            return sb.upload_youtube_v2(video, story, lang, credits, "private", thumb)
+        log("  fact check: every number found in the source")
+        return prev_upload(video, story, lang, credits, privacy, thumb)
+
+    g["upload_youtube"] = upload
     sb.draw_prop = draw_prop
     sb.paste_sprite = paste_sprite
     sb.character_state = character_state
@@ -1610,7 +2299,9 @@ _SCENES: dict = {}
 
 
 def preview(path="upgrade_preview.png", video="upgrade_preview.mp4"):
-    """Sample frames (all sets) and a short clip, with no API keys."""
+    """Sample frames (all sets) and a short clip, with no API keys, at 1080 x 1920."""
+    global W, H
+    W, H = 1080, 1920
     import subprocess
 
     class Cam:
@@ -1618,25 +2309,26 @@ def preview(path="upgrade_preview.png", video="upgrade_preview.mp4"):
         def camera_params(move, u):
             return 1.0 + .12 * (1 - u), 0.5, 0.5, 0.0, u, 1.0
 
-    cases = [(1, "market", "surprised", "open", "none", {"type": "candles", "trend": "down", "title": "How the price moved"}, "haru", "Sample: the price fell sharply today."),
-             (2, "tea_room", "happy", "open", "mei", {"type": "facts", "title": "Sample fact card", "lines": ["Sample line one", "Sample line two"]}, "mei", "Sample: how much can you save?"),
-             (3, "bank_hall", "thinking", "think", "none", None, "haru", "Sample: what does this rate mean?"),
-             (4, "night_alley", "scared", "stop", "mei", None, "haru", "Sample: this scam asks for your code."),
-             (5, "festival", "excited", "cheer", "none", None, "haru", "Sample: a record first day."),
-             (6, "harbour", "proud", "open", "mei", None, "haru", "Sample: trade rose again."),
-             (7, "village", "laughing", "open", "none", None, "haru", "Sample: a happy ending."),
-             (8, "village", "sad", "facepalm", "mei", None, "haru", "Sample: many people lost money.")]
+    note = lambda head, *items: {"type": "notepad", "head": head, "items": list(items)}
+    chart = {"type": "candles", "trend": "up", "head": "Sample company shares"}
+    cases = [(1, "village", "happy", "wave", "none", note("Sample: a headline of the news", "First point to check", "Second point", "Third point"), "haru", "Sample: good morning.", {}, "wide"),
+             (2, "shop", "serious", "count", "mei", note("Sample: prices changed this week", "Compare two prices", "Read the fee line", "Ask before paying"), "haru", "Sample: three fees to check.", {"gesture": "count"}, "wide"),
+             (3, "bank_hall", "happy", "open", "mei", note("Sample: the bank changed a rate", "Who sets the rate", "Who it affects"), "haru", "Sample: money changes hands.", {"action": "give_coins"}, "wide"),
+             (4, "temple", "thinking", "think", "none", note("Sample: a new rule explained", "Read the official page", "Wait for the date", "Check your account"), "haru", "Sample: what does the rule say?", {}, "wide"),
+             (5, "market", "surprised", "open", "mei", note("Sample: food costs moved", "Which items", "How big", "Why"), "mei", "Sample: food costs more?", {}, "wide"),
+             (6, "tea_room", "thinking", "shrug", "mei", note("Sample: a letter arrived", "Open the letter", "Check the sender"), "mei", "Sample: what does it say?", {"gesture": "shrug", "action": "open_letter"}, "wide"),
+             (7, "harbour", "proud", "open", "none", note("Sample: ships are moving again", "Ports reopen", "Costs may ease"), "haru", "Sample: ships are moving.", {}, "wide"),
+             (8, "trading_floor", "happy", "open", "none", chart, "haru", "Sample: shares rose.", {"gesture": "point", "look": "board", "action": "ring_bell"}, "wide")]
     frames, scenes = [], []
-    for ep, kind, emo, gest, comp, board, who, line in cases:
+    for ep, kind, emo, gest, comp, board, who, line, act, camera in cases:
         new_cast(ep)
-        sc = {"set": kind, "emotion": emo, "gesture": gest, "position": "left" if ep % 2 else "right", "companion": comp, "board": board, "speaker": who, "narration": line}
+        sc = {"set": kind, "emotion": emo, "gesture": gest, "position": "left" if ep % 2 else "right", "companion": comp, "board": board, "speaker": who, "narration": line, "act": act, "shot": camera}
         bg = VillageScene(sc, ep, int(W * 1.3), int(H * 1.3))
         scenes.append((ep, sc, bg))
 
-    def shot(ep, sc, bg, t, talk):
+    def shot(ep, sc, bg, t, talk, bt=0):
         new_cast(ep)
         img = bg.frame("zoom_in", min(1, t / 3), t, 0, W, H, Cam)
-        draw_board(img, sc, t + .4)
         if sc["companion"] == "none":
             draw_mascot(img, sc, t)
         else:
@@ -1644,16 +2336,21 @@ def preview(path="upgrade_preview.png", video="upgrade_preview.mp4"):
             paste(img, c, a, cx, fy)
         c, a, cx, fy, _h, _l = character_state(sc, 0, 1, t, talk if sc["speaker"] == "haru" else 0, False)
         paste(img, c, a, cx, fy)
+        draw_action(img, sc, t)
+        img = np.ascontiguousarray(shot_zoom(img, sc, t))
+        draw_board(img, sc, t + (bt or 0) + .5)
         return img
 
     for ep, sc, bg in scenes:
-        frames.append(shot(ep, sc, bg, 1.6, 0))
-    cv2.imwrite(path, np.vstack([np.hstack(frames[:4]), np.hstack(frames[4:])]))
+        frames.append(shot(ep, sc, bg, 1.3, 0, 2.2))
+    cv2.imwrite("upgrade_hd_frame.png", frames[1])
+    grid = np.vstack([np.hstack(frames[:4]), np.hstack(frames[4:])])
+    cv2.imwrite(path, cv2.resize(grid, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA))
     proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "24", "-i", "-",
                              "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", video], stdin=subprocess.PIPE)
-    for ep, sc, bg in scenes[:5]:
-        for k in range(108):
-            proc.stdin.write(shot(ep, sc, bg, k / 24, 1 + (k // 3) % 3 if 14 < k < 92 and k % 30 < 24 else 0).tobytes())
+    for ep, sc, bg in [scenes[i] for i in (1, 3, 4, 7)]:
+        for k in range(48):
+            proc.stdin.write(shot(ep, sc, bg, k / 24, 1 + (k // 3) % 3 if 6 < k < 48 and k % 20 < 16 else 0, 0).tobytes())
     proc.stdin.close()
     proc.wait()
 
