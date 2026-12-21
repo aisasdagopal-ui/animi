@@ -3780,6 +3780,8 @@ import studio_fix
 studio_fix.install(globals())
 import studio_upgrade
 studio_upgrade.install(globals())
+import studio_cinema
+studio_cinema.install(globals())
 
 if __name__ == "__main__":
     main()
